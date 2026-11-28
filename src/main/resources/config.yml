@@ -1,9 +1,9 @@
-# Every profile under `mobs` can be reused in any arena wave, and spawned on its own from
+# Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 9
+config-version: 11
 
-# Safety limit: reload fails if any wave would spawn more than this many mobs (1 to 500).
+# Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
 max-mobs-per-wave: 100
 
@@ -21,7 +21,7 @@ mobs:
     name-visible: true
     # Optional item shown in the spawn menu. Defaults to the entity's spawn egg.
     # icon: ZOMBIE_HEAD
-    # true: never despawns naturally and is saved with the chunk. Arena wave mobs never despawn either way.
+    # true: never despawns naturally and is saved with the chunk. Event mobs never despawn either way.
     persistent: true
     # Experience dropped on death (vanilla zombies drop 5).
     xp: 10
@@ -196,7 +196,7 @@ mobs:
     scoreboard-tags: [forsaken.champion]
     attributes:
       max-health: 215.0
-      attack-damage: 10.5
+      attack-damage: 12.0
       movement-speed: 0.28
       knockback-resistance: 0.6
       armor: 4.0
@@ -233,7 +233,7 @@ mobs:
       particle-count: 3
       death-message: "<gold>⚔ <yellow><killer></yellow> has slain <bold><mob></bold>!"
       abilities:
-        - { type: slam, cooldown: 10, radius: 4, damage: 5, power: 1.2, particle: CRIT, message: "<gold><mob> bashes with its shield!" }
+        - { type: slam, cooldown: 10, radius: 4, damage: 6, power: 1.2, particle: CRIT, message: "<gold><mob> bashes with its shield!" }
         - { type: empower, cooldown: 18, effect: strength, level: 1, duration: 5, particle: WAX_ON, message: "<gold><mob> lets out a war cry!" }
         - { type: teleport, cooldown: 12, range: 14, message: "<gold><mob> charges!" }
         - { type: summon, cooldown: 25, below-health: 60, summon: forsaken_guard, count: 2, max-alive: 4, radius: 3, message: "<gold><mob> rallies its guard!" }
@@ -289,7 +289,7 @@ mobs:
     scoreboard-tags: [forsaken.molten_warden]
     attributes:
       max-health: 260.0
-      attack-damage: 9.0
+      attack-damage: 10.5
       movement-speed: 0.25
       knockback-resistance: 0.8
       armor: 6.0
@@ -322,7 +322,7 @@ mobs:
       particle-count: 4
       death-message: "<gold>🔥 <yellow><killer></yellow> struck the final blow on <bold><mob></bold>!"
       abilities:
-        - { type: slam, cooldown: 9, radius: 5, damage: 7, power: 1.0, fire-seconds: 4, message: "<gold><mob> slams the ground!" }
+        - { type: slam, cooldown: 9, radius: 5, damage: 8, power: 1.0, fire-seconds: 4, message: "<gold><mob> slams the ground!" }
         - { type: fireball, cooldown: 6, range: 20, min-range: 6, count: 3 }
         - { type: aura, cooldown: 4, below-health: 50, radius: 4, fire-seconds: 3, damage: 2 }
         - { type: summon, cooldown: 25, below-health: 50, summon: molten_spawn, count: 2, max-alive: 4, radius: 4, message: "<gold><mob> calls magma from the ground!" }
@@ -354,7 +354,7 @@ mobs:
     scoreboard-tags: [forsaken.cosmic_wraith]
     attributes:
       max-health: 230.0
-      attack-damage: 8.0
+      attack-damage: 9.0
       movement-speed: 0.3
       knockback-resistance: 0.4
       armor: 8.0
@@ -391,7 +391,7 @@ mobs:
       abilities:
         - { type: teleport, cooldown: 8, range: 16, message: "<light_purple><mob> vanishes...</light_purple>" }
         - { type: aura, cooldown: 12, radius: 6, effect: blindness, duration: 2 }
-        - { type: lightning, cooldown: 10, range: 18, damage: 5 }
+        - { type: lightning, cooldown: 10, range: 18, damage: 6 }
         - { type: aura, cooldown: 15, below-health: 60, radius: 6, effect: levitation, level: 1, duration: 1.5, message: "<light_purple>Gravity bends around <mob>!" }
         - { type: summon, cooldown: 30, below-health: 30, summon: cosmic_shade, count: 2, max-alive: 2, radius: 3, message: "<light_purple><mob> splits into shadows!" }
 
@@ -434,7 +434,7 @@ mobs:
     scoreboard-tags: [forsaken.hollow_reaper]
     attributes:
       max-health: 240.0
-      attack-damage: 13.0
+      attack-damage: 14.5
       movement-speed: 0.27
       knockback-resistance: 0.5
       armor: 8.0
@@ -471,7 +471,7 @@ mobs:
       abilities:
         - { type: aura, cooldown: 10, radius: 5, effect: wither, level: 1, duration: 4, particle: SOUL, message: "<gray><mob> drains the life around it..." }
         - { type: aura, cooldown: 20, radius: 8, effect: darkness, duration: 4, particle: SCULK_SOUL }
-        - { type: slam, cooldown: 12, radius: 4, damage: 6, power: 0.4, effect: slowness, level: 2, duration: 3, particle: SOUL_FIRE_FLAME }
+        - { type: slam, cooldown: 12, radius: 4, damage: 7, power: 0.4, effect: slowness, level: 2, duration: 3, particle: SOUL_FIRE_FLAME }
         - { type: summon, cooldown: 25, below-health: 70, summon: lost_soul, count: 3, max-alive: 3, radius: 3, message: "<gray>Lost souls answer <mob>'s call!" }
 
   lost_soul:
@@ -501,7 +501,7 @@ mobs:
     scoreboard-tags: [forsaken.frost_jarl]
     attributes:
       max-health: 270.0
-      attack-damage: 8.0
+      attack-damage: 9.0
       movement-speed: 0.23
       knockback-resistance: 0.9
       armor: 10.0
@@ -533,7 +533,7 @@ mobs:
       particle-count: 5
       death-message: "<aqua>❄ <yellow><killer></yellow> shattered <bold><mob></bold>!"
       abilities:
-        - { type: slam, cooldown: 9, radius: 5, damage: 6, power: 0.8, freeze-seconds: 3, particle: SNOWFLAKE, message: "<aqua><mob> shatters the ground with ice!" }
+        - { type: slam, cooldown: 9, radius: 5, damage: 7, power: 0.8, freeze-seconds: 3, particle: SNOWFLAKE, message: "<aqua><mob> shatters the ground with ice!" }
         - { type: aura, cooldown: 12, radius: 6, effect: slowness, level: 2, duration: 3, particle: SNOWFLAKE }
         - { type: aura, cooldown: 18, below-health: 60, radius: 6, effect: mining_fatigue, level: 1, duration: 6, freeze-seconds: 2, particle: ITEM_SNOWBALL, message: "<aqua>A blizzard surrounds <mob>!" }
         - { type: summon, cooldown: 30, below-health: 50, summon: frost_wisp, count: 2, max-alive: 4, radius: 4 }
@@ -573,7 +573,7 @@ mobs:
     scoreboard-tags: [forsaken.storm_ronin]
     attributes:
       max-health: 220.0
-      attack-damage: 8.0
+      attack-damage: 9.0
       movement-speed: 0.33
       knockback-resistance: 0.3
       armor: 6.0
@@ -605,9 +605,9 @@ mobs:
       particle-count: 5
       death-message: "<yellow>⚡ <white><killer></white> outdueled <bold><mob></bold>!"
       abilities:
-        - { type: lightning, cooldown: 6, range: 20, damage: 5 }
+        - { type: lightning, cooldown: 6, range: 20, damage: 6 }
         - { type: teleport, cooldown: 9, range: 14, message: "<yellow><mob> flashes behind you!" }
-        - { type: slam, cooldown: 11, radius: 4, damage: 5, power: 1.4, particle: ELECTRIC_SPARK }
+        - { type: slam, cooldown: 11, radius: 4, damage: 6, power: 1.4, particle: ELECTRIC_SPARK }
         - { type: empower, cooldown: 25, below-health: 50, effect: speed, level: 2, duration: 8, particle: ELECTRIC_SPARK, message: "<yellow><mob> crackles with energy!" }
 
   # Venom: a fast assassin that poisons, pounces behind its target and vanishes when hurt.
@@ -623,7 +623,7 @@ mobs:
     scoreboard-tags: [forsaken.venom_stalker]
     attributes:
       max-health: 210.0
-      attack-damage: 9.0
+      attack-damage: 10.0
       movement-speed: 0.32
       knockback-resistance: 0.3
       armor: 6.0
@@ -679,69 +679,13 @@ mobs:
     health: 12.0
     effects: []
 
-# Each key under `arenas` is an arena (or any other spawn area). Arenas are listed in the menu,
-# can run at the same time, and each has its own waves. Start one with /femmobs start <arena>.
-arenas:
-  forsaken:
-    name: "Forsaken Arena"
-    description: "Five waves of the Forsaken." # Optional; shown in the arena list.
-    icon: NETHER_STAR # Optional item shown in the arena list.
-    # Exact Bukkit world name where this arena's coordinates are located.
-    world: world
-    # Default campaign pause after a wave is cleared. A wave can override it below.
-    wave-delay-seconds: 5
-    # Each wave contains display text, an optional next-wave delay, and spawn groups.
-    # Coordinates are world coordinates. amount spawns copies at that point. spread distributes
-    # copies randomly in a circle around the point. yaw/pitch set the mob's initial facing.
-    waves:
-      wave1:
-        name: "Opening Patrol"
-        description: "Two grunts and an archer." # Optional extra line in the wave menu.
-        delay-after-seconds: 5 # Optional; omitted uses the arena's wave-delay-seconds.
-        spawns:
-          - { profile: grunt, x: 106.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: grunt, x: 112.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 109.5, y: 75, z: -2791.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-      wave2:
-        name: "Crossfire"
-        description: "Grunts hold the arena while archers cover the ravager."
-        delay-after-seconds: 5
-        spawns:
-          - { profile: grunt, x: 105.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: grunt, x: 113.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 106.5, y: 75, z: -2790.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 112.5, y: 75, z: -2784.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: ravager, x: 109.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-      wave3:
-        name: "Heavy Fighters"
-        description: "Dreadbound, ravagers, and two archers."
-        delay-after-seconds: 5
-        spawns:
-          - { profile: dreadbound, x: 106.5, y: 75, z: -2790.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: dreadbound, x: 112.5, y: 75, z: -2784.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: ravager, x: 106.5, y: 75, z: -2784.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: ravager, x: 112.5, y: 75, z: -2790.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 109.5, y: 75, z: -2791.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 109.5, y: 75, z: -2783.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-      wave4:
-        name: "Final Assault"
-        description: "The main force attacks from every side."
-        delay-after-seconds: 5
-        spawns:
-          - { profile: dreadbound, x: 105.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: dreadbound, x: 113.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: dreadbound, x: 109.5, y: 75, z: -2791.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: ravager, x: 106.5, y: 75, z: -2790.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: ravager, x: 112.5, y: 75, z: -2784.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 109.5, y: 75, z: -2783.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 106.5, y: 75, z: -2784.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-          - { profile: archer, x: 112.5, y: 75, z: -2790.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
-      wave5:
-        name: "Champion"
-        description: "The champion enters alone."
-        delay-after-seconds: 5
-        spawns:
-          - { profile: champion, x: 109.5, y: 75, z: -2787.5, amount: 1, yaw: 0, pitch: 0, spread: 0 }
+# Event mobs never spawn inside these areas, nor within `buffer` blocks of them (e.g. the spawn region).
+# Each zone is an X/Z box over the full height of its world. Scheduled events also keep their whole
+# area clear of zones. Mobs from the spawn menu are not affected.
+no-spawn-zones:
+  buffer: 16
+  zones:
+    spawn: { world: world, min-x: -100, min-z: -100, max-x: 100, max-z: 100 }
 
 # Server events: start one where you stand with /femmobs event start <event> <radius>, or from
 # /femmobs gui -> Events. Mobs spawn on the ground within <radius> blocks of you, the whole server
@@ -776,8 +720,8 @@ events:
     #   - { profile: ravager, amount: 2 }
     # Optional: one extra mob that spawns once at the start. For no boss, remove the line or write: boss: none
     boss: none
-    # Announce how much time is left at these points (seconds remaining).
-    warnings-seconds: [300, 60]
+    # Announce how much time is left at these points (seconds remaining). The boss bar shows it anyway.
+    warnings-seconds: [60]
     # Boss bar color: PINK, BLUE, RED, GREEN, YELLOW, PURPLE or WHITE.
     boss-bar-color: RED
     # How many top killers the end message lists (0 hides it).
@@ -796,18 +740,9 @@ events:
     # After the event ends, unclaimed drops from regular mobs vanish after this many seconds (0 = keep).
     # Drops from bosses are never removed.
     drop-cleanup-seconds: 60
-    # Optional message overrides in MiniMessage format. Placeholders: <event>, <location>
-    # (rounded coordinates and biome), <time> (time left), <mobs> (mobs remaining), <radius>.
-    # The leaderboard also has <entries>; each entry has <player> and <kills>.
+    # Chat messages for all events are in messages.yml. To give one event its own text, add for example:
     # messages:
-    #   start: "<gold>⚔ <bold><event></bold></gold> <yellow>has begun around <white><location></white>! <time> to fight them off."
-    #   warning: "<gold>⚔ <event>:</gold> <yellow><time> left, <white><mobs></white> mobs remain!"
-    #   end-time: "<gray>⚔ <event> is over. The remaining mobs have retreated."
-    #   end-cleared: "<green>⚔ <event>: every mob was defeated!"
-    #   end-stopped: "<gray>⚔ <event> was stopped."
-    #   leaderboard: "<gold>🏆 Top hunters:</gold> <entries>"
-    #   leaderboard-entry: "<yellow><player></yellow> <white><kills></white>"
-    #   boss-bar: "<gold>⚔ <event></gold> <gray>·</gray> <white><time> left</white> <gray>·</gray> <red><mobs> mobs</red>"
+    #   start: "<difficulty> <gold>⚔ <event> is here!</gold> <yellow>at <location></yellow>"
 
   # The events below use exact amounts. Archer and ravager counts are tuned to feel about as hard as
   # 30 grunts: archers are fragile but shoot from range, ravagers are tanky and hit hard.
@@ -820,7 +755,7 @@ events:
     roster:
       - { profile: grunt, amount: 30 }
     boss: none
-    warnings-seconds: [300, 60]
+    warnings-seconds: [60]
     boss-bar-color: WHITE
     leaderboard-size: 3
     rewards:
@@ -838,7 +773,7 @@ events:
     roster:
       - { profile: archer, amount: 21 }
     boss: none
-    warnings-seconds: [300, 60]
+    warnings-seconds: [60]
     boss-bar-color: GREEN
     leaderboard-size: 3
     rewards:
@@ -856,7 +791,7 @@ events:
     roster:
       - { profile: ravager, amount: 12 }
     boss: none
-    warnings-seconds: [300, 60]
+    warnings-seconds: [60]
     boss-bar-color: RED
     leaderboard-size: 3
     rewards:
@@ -878,7 +813,7 @@ events:
       - { profile: archer, amount: 6 }
       - { profile: ravager, amount: 4 }
     boss: dreadbound
-    warnings-seconds: [300, 60]
+    warnings-seconds: [60]
     boss-bar-color: RED
     leaderboard-size: 3
     rewards:
@@ -897,7 +832,7 @@ events:
       - { profile: ravager, amount: 4 }
       - { profile: archer, amount: 4 }
     boss: champion
-    warnings-seconds: [600, 300, 60]
+    warnings-seconds: [60]
     boss-bar-color: YELLOW
     leaderboard-size: 3
     rewards:
@@ -916,7 +851,7 @@ events:
       - { profile: grunt, amount: 8 }
       - { profile: ravager, amount: 2 }
     boss: molten_warden
-    warnings-seconds: [600, 300, 60]
+    warnings-seconds: [60]
     boss-bar-color: RED
     leaderboard-size: 3
     rewards:
@@ -935,7 +870,7 @@ events:
       - { profile: archer, amount: 6 }
       - { profile: grunt, amount: 4 }
     boss: cosmic_wraith
-    warnings-seconds: [600, 300, 60]
+    warnings-seconds: [60]
     boss-bar-color: PURPLE
     leaderboard-size: 3
     rewards:
@@ -954,7 +889,7 @@ events:
       - { profile: grunt, amount: 8 }
       - { profile: archer, amount: 3 }
     boss: hollow_reaper
-    warnings-seconds: [600, 300, 60]
+    warnings-seconds: [60]
     boss-bar-color: WHITE
     leaderboard-size: 3
     rewards:
@@ -973,7 +908,7 @@ events:
       - { profile: archer, amount: 6 }
       - { profile: grunt, amount: 4 }
     boss: frost_jarl
-    warnings-seconds: [600, 300, 60]
+    warnings-seconds: [60]
     boss-bar-color: BLUE
     leaderboard-size: 3
     rewards:
@@ -992,7 +927,7 @@ events:
       - { profile: ravager, amount: 4 }
       - { profile: grunt, amount: 4 }
     boss: storm_ronin
-    warnings-seconds: [600, 300, 60]
+    warnings-seconds: [60]
     boss-bar-color: YELLOW
     leaderboard-size: 3
     rewards:
@@ -1011,7 +946,7 @@ events:
       - { profile: archer, amount: 6 }
       - { profile: grunt, amount: 4 }
     boss: venom_stalker
-    warnings-seconds: [600, 300, 60]
+    warnings-seconds: [60]
     boss-bar-color: GREEN
     leaderboard-size: 3
     rewards:

@@ -2,48 +2,48 @@
 
 ## Goal
 
-This project implements custom mob spawning, originally for the Forsaken arena mobs described in `C:\Users\texme\Documents\github\FemItems\arena-mobs-handoff.md`. It is not arena-specific: any number of arenas (named spawn areas with waves) can be configured, and any mob profile can be spawned on its own in front of an admin. Mob loot is handled by the separate FemItems plugin. FemMobs applies scoreboard tags that FemItems can match; it does not implement drops.
+FemMobs adds custom mobs and bosses to the server and runs them as **server events**: invasions and boss battles that spawn around an admin (or, when enabled, at random spots near 0 0 on a schedule), are announced server-wide, and clean up after themselves. It also has a custom trader builder. It started from the Forsaken arena mobs in `C:\Users\texme\Documents\github\FemItems\arena-mobs-handoff.md`; the fixed-spot arena waves were removed in 2.0.0 in favour of events.
+
+**Loot is not FemMobs' job.** FemMobs puts scoreboard tags on its mobs (`forsaken.<profile>`, plus `femmobs.event.<event>` on event mobs); the separate FemItems plugin matches those tags in its drop rules. The server's FemItems config holds the boss drops (custom weapons like `custom:molten_mace` exist only in the server's FemItems content pack, so they can't go in FemItems' bundled defaults). The Champion's Blade drop uses `enchants:`, which needs FemItems 2.9.0 or newer.
 
 ## Project and runtime
 
-- Kotlin JVM plugin, built against Paper API `26.3.build.230-stable` (pinned to match the server).
-- Java toolchain target: 25.
-- Paper `paper-plugin.yml` plugin entry point, with `api-version: '26.3'` and `folia-supported: true`.
-- Uses Folia region scheduling for spawning and global-region scheduling for wave timing. Mob deaths are observed via Bukkit's entity-death event.
-- Paper plugin packaging is intended for PlugManX Paper-plugin loading; verify behavior with the server's installed PlugManX build.
+- Kotlin JVM plugin, built against Paper API `26.3.build.230-stable` (pinned to match the server; build 258 added APIs such as `Mob.setPersistenceRequired` that crash on 230 with `NoSuchMethodError`, so bump the pin only after the server updates).
+- Java toolchain 25. `paper-plugin.yml` with `api-version: '26.3'` and `folia-supported: true`.
+- Folia-safe scheduling throughout: region schedulers for spawning, entity schedulers for boss behavior and per-player work, the global region scheduler for event timing.
+- Install updates with a full server restart. PlugManX unload/load/reload kept running the old classes of this Paper plugin.
+- GitHub Actions (`.github/workflows/build.yml`) builds every push and publishes a release `v<version>` with the jar when `version` in `build.gradle.kts` changes on `main`.
 
 ## Files
 
-- `build.gradle.kts`: Kotlin JVM and Paper API configuration.
-- `src/main/resources/paper-plugin.yml`: Paper plugin declaration. The `/femmobs` Brigadier command is registered through Paper's lifecycle API.
-- `src/main/resources/config.yml` (version 4; version 4 added `max-event-radius` and `events`): global spawn cap and spawn-menu distance, mob profiles, and `arenas.<key>` each with world, delay, and waves. The bundled `forsaken` arena has the five Forsaken waves. Version 1 and 2 configs are migrated automatically.
-- `src/main/kotlin/dev/femmobs/MobProfile.kt`: editable profile parser and application of entity settings, attributes, gear, enchantments, tags, and potion effects; also the wave and arena data classes.
-- `src/main/kotlin/dev/femmobs/Bosses.kt`: `boss:` profile sections (abilities slam/fireball/aura/summon/teleport/lightning, particles, health bar, death message) run from a per-boss entity-scheduler task, plus colored glow via scoreboard teams. Profile mobs carry `femmobs.profile.<key>` so bosses re-attach on chunk load.
-- `src/main/kotlin/dev/femmobs/Events.kt`: server events: `events.<key>` parsing, starting around a player with a radius, async-chunk ground spawning, fixed/keep-population modes, announcements, boss bar, kill leaderboard, and end/cleanup. Event mobs use a `femmobs_<id>` run tag so restart cleanup covers them.
-- `src/main/kotlin/dev/femmobs/Trader.kt`: trader/trade data, applying them to villagers and wandering traders, and `traders.yml` storage (items as base64 of Paper's `serializeAsBytes`).
-- `src/main/kotlin/dev/femmobs/TraderFeature.kt`: `/femmobs trader` commands, the clickable step-by-step chat builder (per-player in-memory drafts), and events that stop tagged traders from gaining trades or changing jobs.
-- `src/main/kotlin/dev/femmobs/Msg.kt`: chat styling shared with FemItems (`[FemMobs]` gradient prefix, success/error/muted colors, clickable `▸ /command — description` lines); `CommandSender.say(text)` picks the tone from the wording.
-- `src/main/kotlin/dev/femmobs/Menu.kt`: chest menu holder whose slots carry their own click handlers.
-- `src/main/kotlin/dev/femmobs/FemMobsPlugin.kt`: `/femmobs` commands, menus (main, arenas, waves, and spawn mobs), per-arena runs, despawn/removal tracking, orphan cleanup, config migration, and Folia scheduling.
-- `README.md`: player/admin usage and config reference.
+- `build.gradle.kts`, `build-plugin.bat` (Windows: `clean build` with the local Java 25 JDK, output `build/libs/FemMobs-2.0.0.jar`), `.github/workflows/build.yml`.
+- `src/main/resources/config.yml` (config version 11): `max-mobs-per-wave` (cap per event or free spawn; key name kept for old configs), `spawn-menu.distance`, `mobs` (profiles including bosses and minions), `max-event-radius`, `no-spawn-zones` (X/Z boxes plus a buffer where event mobs never spawn; default: spawn -100..100 in `world`, buffer 16), `events`, `event-schedule` (disabled by default). Existing configs upgrade themselves on load; each upgrade only fills in missing entries or replaces values still at their old defaults, and logs what it changed. Version 11 raises boss melee and ability damage by about 10-15%. Version 10 deletes the old `arenas` section, adds `no-spawn-zones`, and cuts default time warnings to `[60]`. Version 11 raises boss melee and ability damage by about 10-15%.
+- `MobProfile.kt`: profile parsing and applying entity settings, attributes, gear (trims, dyed leather, blocks as helmets), enchantments, effects, xp, slime size, glow color.
+- `Bosses.kt`: `boss:` profile sections. Abilities (slam, fireball, aura, summon, teleport, lightning, empower) with cooldowns, health thresholds, effects/fire/freeze and particles; particle trails; per-boss health bar; death announcement; colored glow via scoreboard teams (white on Folia). Profile mobs carry `femmobs.profile.<key>` so bosses re-attach when their chunk loads.
+- `Events.kt`: event templates (`events.<key>`), difficulty tiers (easy/medium/hard/boss), weighted or exact rosters, fixed or keep-population modes, async-chunk ground spawning around a center (skipping no-spawn zones; a manual start fully inside a zone is refused, scheduled centers keep their whole radius clear), compact announcements (each starts with the colored `[Easy]`/`[Medium]`/`[Hard]`/`[☠ Boss]` label; the end is one line with leaderboard, rewards and drop-cleanup parts appended), event boss bar, kill leaderboard, participation rewards (console commands, only when won with 2+ players), drop cleanup after the event, and the automatic schedule (random spot 200-500 blocks from 0 0, weighted chances, 3+ players, next start saved in `schedule.yml`).
+- `TraderFeature.kt` / `Trader.kt`: `/femmobs trader` chat builder for villagers and wandering traders (items taken from the player's hand), saved to `traders.yml` (items as base64 of Paper's `serializeAsBytes`); tagged traders never change job or gain trades. `create` still logs temporary `[trader]` diagnostic lines until the builder is confirmed working in-game.
+- `ChatMessages.kt` + `src/main/resources/messages.yml`: every player-facing message (prefix, difficulty labels, event announcements, boss bar, default boss kill line), created in the data folder on first start and reloaded with `/femmobs reload`. Start, warning and end lines always get the difficulty label (`ChatMessages.labeled`), even when a custom text omits `<difficulty>`. Per-event `messages:` in config.yml override single entries.
+- `Menu.kt`, `Msg.kt`: GUI and chat styling shared with FemItems (`[FemMobs]` pink-to-lavender prefix, success/error/muted colors, clickable `▸ /command — description` lines, "FemMobs • …" menu titles).
+- `FemMobsPlugin.kt`: lifecycle, `/femmobs` commands, config loading and upgrades, the GUI (Events, Spawn mobs, Traders), free spawning in front of a player, death/removal hooks (XP, events, bosses), and orphan cleanup on chunk load plus a sweep near players after enable.
+- `README.md`: admin usage and the full config reference.
 
 ## Usage
 
-1. Set `arena.world` in `config.yml` to the exact loaded world name.
-2. In IntelliJ, run the shared **Clean Build Plugin** configuration. On Windows, double-click `build-plugin.bat` or run it from a terminal; it runs `clean build` with the installed Java 25 JDK. The output JAR bundles Kotlin runtime.
-3. Install `build/libs/FemMobs-1.9.0.jar` in the server's `plugins` directory (remove older FemMobs jars) and fully restart. PlugManX unload/load/reload kept running the old classes of this Paper plugin in testing, so don't rely on it for updates.
-4. Grant `femmobs.admin` explicitly in LuckPerms (for example, `/lp group admins permission set femmobs.admin true`). All `/femmobs` commands require this node; its default is false.
-5. Use `/femmobs help` for instructions. `/femmobs gui` opens the main menu: **Arenas** (pick an arena, then spawn one wave or start/stop its campaign) and **Spawn mobs** (spawn any profile in front of you). `/femmobs start <arena>` starts a campaign; `/femmobs spawn <mob> [amount]` spawns a profile in front of you. `/femmobs event start <event> <radius>` (or GUI â†’ Events) starts a server event around you. `/femmobs trader create <name>` builds a custom villager/wandering trader in chat (items taken from your hand), saved to `traders.yml`; `/femmobs trader spawn <name>` spawns it in front of you.
-6. Ensure FemItems has matching `entity-tag` values: `forsaken.grunt`, `forsaken.archer`, `forsaken.ravager`, `forsaken.dreadbound`, and `forsaken.champion`.
+1. Install the jar in `plugins/` and restart. Grant `femmobs.admin` with LuckPerms (`/lp group admins permission set femmobs.admin true`); it defaults to false. The server console can always run `/femmobs`.
+2. `/femmobs gui`: **Events** (pick one, pick a radius, it starts around you), **Spawn mobs** (any profile or boss in front of you), **Traders**.
+3. `/femmobs event start <event> <radius>`, `/femmobs event stop [event]`, `/femmobs event list`, `/femmobs event schedule [now]`, `/femmobs spawn <mob> [amount]`, `/femmobs trader …`, `/femmobs status`, `/femmobs cleanup`, `/femmobs reload`.
+4. Automatic events: set `event-schedule.enabled: true` and `/femmobs reload` (60 ± 10 minutes by default).
 
-Mob profiles and arenas are fully configurable in `config.yml`; see `README.md` for every supported field. Arenas run independently and can run at the same time. Automatic waves advance once every mob in the current wave is gone (death or any non-unload removal), then wait the wave/arena delay. Menu-selected waves spawn once and do not advance the campaign. `/femmobs stop [arena]` removes mobs spawned by that run. Progress messages go only to the player who started the run (console log if started from console), never server-wide.
+## Bundled content
 
-Each spawn group can spawn multiple copies, rotate them, or distribute them within a horizontal radius. The configured per-wave mob cap limits queued Folia tasks. Active tracking stores only UUIDs and releases them on death, removal, stop, reload, and disable. Wave mobs always have persistence required, so they cannot despawn. Orphaned wave mobs (tag `femmobs_<id>` with no matching run) are removed on chunk entity load and by a sweep near players after enable (`/femmobs cleanup` runs it manually). Free-spawned mobs get `femmobs.spawned` and are never auto-removed. Plugin code avoids static plugin references and cached inventories.
-
-## Mob behavior
-
-Profiles follow the supplied handoff's stats and equipment for Grunt, Archer, Ravager, and Dreadbound. Champion keeps the supplied 250 health, 12 attack damage, 0.28 speed, 0.5 knockback resistance, diamond gear, and Resistance I. Armor and weapon drops are disabled so custom equipment does not duplicate rewards. Mob drops remain available to the other plugin.
+- Regular mobs: grunt, archer, ravager, dreadbound (an elite that leads the hard Dreadbound Assault).
+- Named bosses, each with a 15-minute battle event and a 12% custom weapon drop in FemItems: Forsaken Champion (Champion's Blade), Molten Warden (Molten Mace), Cosmic Wraith (Cosmic Sword), Hollow Reaper (Reaper's Scythe), Frost Jarl (Frost Axe), Storm Ronin (Storm Katana), Venom Stalker (Poison Dagger). Minions: forsaken_guard, molten_spawn, cosmic_shade, lost_soul, frost_wisp, venom_spider.
+- Events by tier: easy (grunt_invasion, archer_invasion), medium (ravager_invasion, invasion), hard (dreadbound_battle), boss (the 7 battles).
 
 ## Follow-up
 
-The Paper API dependency is pinned to `26.3.build.230-stable`, the build the server runs. Build 258 added APIs (e.g. `Mob.setPersistenceRequired`) that crash with `NoSuchMethodError` on 230, so bump the pin only after the server is updated. Builds cleanly (no warnings) against it. Still to do: an in-game smoke test on both Paper and Folia, verify PlugManX lifecycle behavior, check that FemItems sees each scoreboard tag, and playtest the wave difficulty. The original handoff says the proposed balance has not yet been player-tested. Automatic events (`event-schedule`, version 1.4.0) are built but disabled: random spot 200-500 blocks from 0 0, weighted event chances, 3+ players. Boss loot is FemItems' job: drop rules for the bosses' tags go in the server's FemItems config (custom items like `custom:molten_mace` can't be in FemItems' bundled defaults because that content pack only exists on the server).
+- Not yet seen in a real fight: boss abilities, participation rewards (need 2 players), the GUI menus, and the trader builder (`/femmobs trader create test`; then remove the `[trader]` log lines).
+- Playtest balance; abilities, escorts and chances are one-line config changes.
+- Not tested with players: a full end-of-event line (leaderboard, rewards) and the manual-start no-spawn-zone messages.
+- Open ideas: skip Lands claims when picking scheduled spots (needs the Lands API); glow colors (Hollow Reaper dark gray is hard to see at night; Champion and Molten Warden are both gold).
+- Reward commands run from the console; with `broadcast-console-to-ops=true` in server.properties, ops see their output in chat.

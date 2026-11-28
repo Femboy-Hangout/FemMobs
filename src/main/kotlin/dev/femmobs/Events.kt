@@ -121,21 +121,7 @@ class EventSpec(
     }
 }
 
-private val DEFAULT_MESSAGES = EventMessages(
-    start = "<gold>⚔ <bold><event></bold></gold> <yellow>has begun around <white><location></white>! <time> to fight them off.",
-    warning = "<gold>⚔ <event>:</gold> <yellow><time> left, <white><mobs></white> mobs remain!",
-    endTime = "<gray>⚔ <event> is over. The remaining mobs have retreated.",
-    endCleared = "<green>⚔ <event>: every mob was defeated!",
-    endStopped = "<gray>⚔ <event> was stopped.",
-    leaderboard = "<gold>🏆 Top hunters:</gold> <entries>",
-    leaderboardEntry = "<yellow><player></yellow> <white><kills></white>",
-    bossBar = "<gold>⚔ <event></gold> <gray>·</gray> <white><time> left</white> <gray>·</gray> <red><mobs> mobs</red>",
-    dropCleanup = "<gray>⚔ Leftover drops from <event> vanish in <seconds> seconds.",
-    rewards = "<gold>🎁 <count> players earned rewards for <event>! <yellow><player></yellow> got the top hunter bonus.",
-    rewardsSolo = "<gray>⚔ <event> was cleared solo: participation rewards need at least <min> players.",
-)
-
-fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, MobProfile>, maxMobs: Int): EventSpec {
+fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, MobProfile>, maxMobs: Int, defaults: EventMessages): EventSpec {
     val path = "events.$key"
     fun profile(name: String, at: String) = profiles[name] ?: throw IllegalArgumentException("Unknown profile '$name' at $at")
     val mode = when (val raw = section.getString("mode", "fixed")!!.lowercase().replace('_', '-')) {
@@ -202,19 +188,49 @@ fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, 
             )
         }?.takeIf { it.everyone.isNotEmpty() || it.top.isNotEmpty() },
         messages = EventMessages(
-            start = message("start", DEFAULT_MESSAGES.start),
-            warning = message("warning", DEFAULT_MESSAGES.warning),
-            endTime = message("end-time", DEFAULT_MESSAGES.endTime),
-            endCleared = message("end-cleared", DEFAULT_MESSAGES.endCleared),
-            endStopped = message("end-stopped", DEFAULT_MESSAGES.endStopped),
-            leaderboard = message("leaderboard", DEFAULT_MESSAGES.leaderboard),
-            leaderboardEntry = message("leaderboard-entry", DEFAULT_MESSAGES.leaderboardEntry),
-            bossBar = message("boss-bar", DEFAULT_MESSAGES.bossBar),
-            dropCleanup = message("drop-cleanup", DEFAULT_MESSAGES.dropCleanup),
-            rewards = message("rewards", DEFAULT_MESSAGES.rewards),
-            rewardsSolo = message("rewards-solo", DEFAULT_MESSAGES.rewardsSolo),
+            start = message("start", defaults.start),
+            warning = message("warning", defaults.warning),
+            endTime = message("end-time", defaults.endTime),
+            endCleared = message("end-cleared", defaults.endCleared),
+            endStopped = message("end-stopped", defaults.endStopped),
+            leaderboard = message("leaderboard", defaults.leaderboard),
+            leaderboardEntry = message("leaderboard-entry", defaults.leaderboardEntry),
+            bossBar = message("boss-bar", defaults.bossBar),
+            dropCleanup = message("drop-cleanup", defaults.dropCleanup),
+            rewards = message("rewards", defaults.rewards),
+            rewardsSolo = message("rewards-solo", defaults.rewardsSolo),
         ),
     )
+}
+
+/** An X/Z box (full height) where event mobs never spawn, e.g. the spawn region. */
+class NoSpawnZone(val name: String, val world: String, val minX: Int, val minZ: Int, val maxX: Int, val maxZ: Int)
+
+class NoSpawnZones(val buffer: Int, val zones: List<NoSpawnZone>) {
+    /** The zone (grown by [buffer] plus [extra] blocks) that contains this column, or null. */
+    fun blocking(world: World, x: Double, z: Double, extra: Double = 0.0): NoSpawnZone? = zones.firstOrNull { zone ->
+        val grow = buffer + extra
+        zone.world == world.name && x >= zone.minX - grow && x <= zone.maxX + 1 + grow && z >= zone.minZ - grow && z <= zone.maxZ + 1 + grow
+    }
+
+    /** True when every point within [radius] of the center is inside a zone (plus buffer). */
+    fun coversCircle(world: World, x: Double, z: Double, radius: Double): Boolean = zones.any { zone ->
+        zone.world == world.name &&
+            x - radius >= zone.minX - buffer && x + radius <= zone.maxX + 1 + buffer &&
+            z - radius >= zone.minZ - buffer && z + radius <= zone.maxZ + 1 + buffer
+    }
+}
+
+fun loadNoSpawnZones(section: ConfigurationSection?): NoSpawnZones {
+    val zones = section?.getConfigurationSection("zones")?.getKeys(false)?.map { key ->
+        val at = "no-spawn-zones.zones.$key"
+        val zone = section.getConfigurationSection("zones.$key") ?: throw IllegalArgumentException("$at must be a section")
+        fun coord(name: String) = if (zone.contains(name)) zone.getInt(name) else throw IllegalArgumentException("$at.$name is missing")
+        val (x1, x2) = coord("min-x") to coord("max-x")
+        val (z1, z2) = coord("min-z") to coord("max-z")
+        NoSpawnZone(key, zone.getString("world", "world")!!, minOf(x1, x2), minOf(z1, z2), maxOf(x1, x2), maxOf(z1, z2))
+    } ?: emptyList()
+    return NoSpawnZones((section?.getInt("buffer", 16) ?: 16).coerceIn(0, 500), zones)
 }
 
 /** Automatic events: a weighted random event at a random spot a set distance from a center (usually 0 0). */
@@ -314,6 +330,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             Placeholder.unparsed("time", humanTime(secondsLeft)),
             Placeholder.unparsed("mobs", remainingMobs.toString()),
             Placeholder.unparsed("radius", radius.toString()),
+            Placeholder.component("difficulty", mini.deserialize(plugin.chat.label(spec.difficulty))),
             *extra,
         )
     }
@@ -387,6 +404,16 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         if (radius !in MIN_RADIUS..maxRadius) { plugin.tell(player, "Radius must be between $MIN_RADIUS and $maxRadius blocks."); return }
         player.scheduler.run(plugin, {
             val center = player.location
+            val zones = plugin.noSpawnZones
+            if (zones.coversCircle(center.world, center.x, center.z, radius.toDouble())) {
+                val zone = zones.blocking(center.world, center.x, center.z)
+                plugin.tell(player, "Can't start ${spec.name} here: the whole area is inside the no-spawn zone '${zone?.name}'. " +
+                    "Mobs only spawn at least ${zones.buffer} blocks outside it; move away or use a bigger radius.")
+                return@run
+            }
+            zones.blocking(center.world, center.x, center.z)?.let { zone ->
+                plugin.tell(player, "You're in the no-spawn zone '${zone.name}', so mobs only spawn in the part of the area outside it.")
+            }
             val biome = runCatching { center.block.biome.key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) } }.getOrDefault("")
             val step = spec.locationRounding
             val roundedX = (center.x / step).roundToInt() * step
@@ -407,7 +434,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         if (active.containsKey(spec.key)) return false
         val event = ActiveEvent(spec, center.world, center.x, center.y, center.z, radius, locationText, starter)
         active[spec.key] = event
-        broadcast(mini.deserialize(spec.messages.start, event.resolver()))
+        broadcast(mini.deserialize(ChatMessages.labeled(spec.messages.start), event.resolver()))
         if (spec.exact) spec.roster.forEach { entry -> repeat(entry.amount!!) { queueSpawn(event, entry.profile) } }
         else repeat(spec.mobs) { queueSpawn(event, spec.pickProfile()) }
         spec.boss?.let { queueSpawn(event, it, boss = true) }
@@ -486,6 +513,9 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         world.getChunkAtAsync(x shr 4, z shr 4).whenComplete { _, error ->
             if (error != null) { retryScheduled(requester, attempt, "chunk load failed"); return@whenComplete }
             Bukkit.getRegionScheduler().execute(plugin, world, x shr 4, z shr 4) {
+                if (plugin.noSpawnZones.blocking(world, x + 0.5, z + 0.5, extra = schedule.radius.toDouble()) != null) {
+                    retryScheduled(requester, attempt, "too close to a no-spawn zone"); return@execute
+                }
                 val y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
                 if (!canStandOn(world, x, y, z)) { retryScheduled(requester, attempt, "no open ground (water or lava)"); return@execute }
                 val center = Location(world, x + 0.5, y + 1.0, z + 0.5)
@@ -603,6 +633,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
      */
     private fun groundSpot(event: ActiveEvent, x: Int, z: Int): Location? {
         val world = event.world
+        if (plugin.noSpawnZones.blocking(world, x + 0.5, z + 0.5) != null) return null
         val baseY = floor(event.centerY).toInt()
         val surface = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
         val candidates = if (abs(surface - baseY) <= SURFACE_TOLERANCE) listOf(surface)
@@ -631,7 +662,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         if (left <= 0) { end(event, EndReason.TIME); return }
         event.spec.warningsSeconds.firstOrNull { it >= left && it !in event.warned }?.let { warning ->
             event.spec.warningsSeconds.filter { it >= left }.forEach(event.warned::add)
-            broadcast(mini.deserialize(event.spec.messages.warning, event.resolver()))
+            broadcast(mini.deserialize(ChatMessages.labeled(event.spec.messages.warning), event.resolver()))
         }
         if (event.spec.mode == EventMode.KEEP_POPULATION && ++event.secondsSinceRespawn >= event.spec.respawnSeconds) {
             event.secondsSinceRespawn = 0
@@ -683,30 +714,31 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         event.alive.clear()
         hideBar(event)
         val messages = event.spec.messages
-        when (reason) {
-            EndReason.TIME -> broadcast(mini.deserialize(messages.endTime, event.resolver()))
-            EndReason.CLEARED -> broadcast(mini.deserialize(messages.endCleared, event.resolver()))
-            EndReason.STOPPED -> broadcast(mini.deserialize(messages.endStopped, event.resolver()))
-            EndReason.FAILED -> {
-                broadcast(mini.deserialize(messages.endStopped, event.resolver()))
-                event.starter?.let(Bukkit::getPlayer)?.let { plugin.tell(it, "${event.spec.name} couldn't find any ground to spawn on within ${event.radius} blocks. Try somewhere more open or a bigger radius.") }
-            }
+        // Everything about the end goes into one chat line.
+        var line = mini.deserialize(ChatMessages.labeled(when (reason) {
+            EndReason.TIME -> messages.endTime
+            EndReason.CLEARED -> messages.endCleared
+            EndReason.STOPPED, EndReason.FAILED -> messages.endStopped
+        }), event.resolver())
+        if (reason == EndReason.FAILED) {
+            event.starter?.let(Bukkit::getPlayer)?.let { plugin.tell(it, "${event.spec.name} couldn't find any ground to spawn on within ${event.radius} blocks. Try somewhere more open or a bigger radius.") }
+        } else {
+            leaderboard(event)?.let { line = line.append(it) }
         }
-        if (reason != EndReason.FAILED) leaderboard(event)?.let(::broadcast)
         // Rewards only for a won event: cleared, or survived to the end in keep-population mode.
         val won = reason == EndReason.CLEARED || (reason == EndReason.TIME && event.spec.mode == EventMode.KEEP_POPULATION)
-        if (won) giveRewards(event)
-        scheduleDropCleanup(event)
+        if (won) giveRewards(event)?.let { line = line.append(it) }
+        scheduleDropCleanup(event)?.let { line = line.append(it) }
+        broadcast(line)
     }
 
-    /** Runs on the global region, which may dispatch console commands. */
-    private fun giveRewards(event: ActiveEvent) {
-        val rewards = event.spec.rewards ?: return
+    /** Runs on the global region, which may dispatch console commands. Returns the part for the end line. */
+    private fun giveRewards(event: ActiveEvent): Component? {
+        val rewards = event.spec.rewards ?: return null
         val online = event.participants.keys.mapNotNull { Bukkit.getPlayer(it) }
         if (event.participants.size < rewards.minPlayers) {
-            if (event.participants.isNotEmpty()) broadcast(mini.deserialize(event.spec.messages.rewardsSolo,
-                event.resolver(Placeholder.unparsed("min", rewards.minPlayers.toString()))))
-            return
+            return if (event.participants.isEmpty()) null else mini.deserialize(event.spec.messages.rewardsSolo,
+                event.resolver(Placeholder.unparsed("min", rewards.minPlayers.toString())))
         }
         val console = Bukkit.getConsoleSender()
         fun run(commands: List<String>, player: Player) = commands.forEach { command ->
@@ -717,20 +749,21 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         val topId = event.kills.entries.filter { event.participants.containsKey(it.key) }.maxByOrNull { it.value.get() }?.key
         val top = topId?.let(Bukkit::getPlayer)
         if (top != null) run(rewards.top, top)
-        broadcast(mini.deserialize(event.spec.messages.rewards, event.resolver(
+        return mini.deserialize(event.spec.messages.rewards, event.resolver(
             Placeholder.unparsed("count", online.size.toString()),
             Placeholder.unparsed("player", top?.name ?: event.killerNames[topId] ?: "nobody"),
-        )))
+        ))
     }
 
-    private fun scheduleDropCleanup(event: ActiveEvent) {
+    /** Schedules removal of the regular mobs' leftover drops; returns the part for the end line. */
+    private fun scheduleDropCleanup(event: ActiveEvent): Component? {
         val seconds = event.spec.dropCleanupSeconds
         val drops = event.droppedItems.toList()
-        if (seconds <= 0 || drops.isEmpty()) return
-        broadcast(mini.deserialize(event.spec.messages.dropCleanup, event.resolver(Placeholder.unparsed("seconds", seconds.toString()))))
+        if (seconds <= 0 || drops.isEmpty()) return null
         Bukkit.getGlobalRegionScheduler().runDelayed(plugin, {
             drops.forEach { id -> Bukkit.getEntity(id)?.let { item -> item.scheduler.run(plugin, { item.remove() }, null) } }
         }, seconds * 20L)
+        return mini.deserialize(event.spec.messages.dropCleanup, event.resolver(Placeholder.unparsed("seconds", seconds.toString())))
     }
 
     private fun leaderboard(event: ActiveEvent): Component? {
@@ -834,7 +867,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
     }
 
     companion object {
-        /** Same prefix as arena runs, so the existing restart cleanup also removes leftover event mobs. */
+        /** Prefix of the per-event tag on event mobs; the restart cleanup removes leftovers that carry it. */
         const val EVENT_TAG_PREFIX = "femmobs_"
         /** Marks items dropped by regular event mobs (removed after the event). */
         const val DROP_TAG = "femmobs.event_drop"

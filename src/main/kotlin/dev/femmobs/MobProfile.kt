@@ -126,33 +126,6 @@ data class MobProfile(
     }
 }
 
-data class SpawnSpec(
-    val profile: MobProfile,
-    val x: Double,
-    val y: Double,
-    val z: Double,
-    val amount: Int,
-    val yaw: Float,
-    val pitch: Float,
-    val spread: Double,
-)
-data class WaveSpec(
-    val name: String,
-    val description: String,
-    val delayAfterSeconds: Long?,
-    val spawns: List<SpawnSpec>,
-)
-
-data class ArenaSpec(
-    val key: String,
-    val name: String,
-    val description: String,
-    val icon: Material,
-    val worldName: String,
-    val waveDelaySeconds: Long,
-    val waves: List<WaveSpec>,
-)
-
 fun loadMobProfile(key: String, section: ConfigurationSection): MobProfile {
     val entityType = enumValue<EntityType>(section.getString("entity-type"), "mobs.$key.entity-type")
     require(entityType.isSpawnable && entityType.entityClass?.let { LivingEntity::class.java.isAssignableFrom(it) } == true) {
