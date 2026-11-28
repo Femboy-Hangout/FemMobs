@@ -38,6 +38,7 @@ import org.bukkit.permissions.Permission
 import org.bukkit.permissions.PermissionDefault
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.util.Vector
+import java.io.File
 import java.util.UUID
 import kotlin.math.roundToInt
 import org.bukkit.attribute.Attribute
@@ -49,25 +50,16 @@ import java.util.logging.Level
 class FemMobsPlugin : JavaPlugin(), Listener {
     private class Settings(
         val profiles: Map<String, MobProfile>,
-        val arenas: Map<String, ArenaSpec>,
-        val maxMobsPerWave: Int,
+        /** Most mobs one event (or one free spawn) may create; config key `max-mobs-per-wave`. */
+        val maxMobs: Int,
         val spawnDistance: Double,
         val events: Map<String, EventSpec>,
         val maxEventRadius: Int,
         val schedule: ScheduleSpec,
+        val noSpawnZones: NoSpawnZones,
+        val chat: ChatMessages,
     )
 
-    /** One active campaign or single menu wave in one arena. Several arenas may run at the same time. */
-    private class ArenaRun(val arena: ArenaSpec, val manual: Boolean, val owner: UUID?) {
-        val tag = RUN_TAG_PREFIX + UUID.randomUUID().toString().replace("-", "")
-        val alive: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
-        val pendingSpawns = AtomicInteger(0)
-        @Volatile var active = true
-        @Volatile var wave = 0
-        @Volatile var nextWaveTask: ScheduledTask? = null
-    }
-
-    private val runs = ConcurrentHashMap<String, ArenaRun>()
     @Volatile private lateinit var settings: Settings
     private var ownsAdminPermission = false
     private lateinit var traders: TraderFeature
@@ -77,6 +69,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     internal val eventSpecs: Map<String, EventSpec> get() = settings.events
     internal val maxEventRadius: Int get() = settings.maxEventRadius
     internal val schedule: ScheduleSpec get() = settings.schedule
+    internal val noSpawnZones: NoSpawnZones get() = settings.noSpawnZones
+    internal val chat: ChatMessages get() = settings.chat
 
     internal fun profileFor(key: String): MobProfile? = settings.profiles[key]
 
@@ -85,17 +79,14 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         .firstOrNull { it.startsWith(BossFeature.PROFILE_TAG_PREFIX) }
         ?.let { settings.profiles[it.removePrefix(BossFeature.PROFILE_TAG_PREFIX)] }
 
-    /** A boss summoned [minion]: it joins the boss's event or arena run so it's tracked and cleaned up with it. */
+    /** A boss summoned [minion]: it joins the boss's event so it's tracked and cleaned up with it. */
     internal fun adoptMinion(boss: Entity, minion: LivingEntity) {
-        if (events.adopt(boss, minion)) return
-        val run = runFor(boss) ?: return
-        minion.addScoreboardTag(run.tag)
-        minion.removeWhenFarAway = false
-        run.alive.add(minion.uniqueId)
+        events.adopt(boss, minion)
     }
 
     override fun onEnable() {
         saveDefaultConfig()
+        if (!File(dataFolder, "messages.yml").exists()) saveResource("messages.yml", false)
         migrateConfigIfNeeded()
         settings = loadSettings()
         traders = TraderFeature(this, dataFolder)
@@ -115,7 +106,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(buildCommand(), "FemMobs admin commands")
         }
-        // After a PlugManX reload, wave mobs from the previous instance may still be loaded.
+        // After a PlugManX reload, event mobs from the previous instance may still be loaded.
         Bukkit.getGlobalRegionScheduler().runDelayed(this, { sweepOrphansNearPlayers(null) }, 20L)
     }
 
@@ -124,15 +115,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val folia = isFolia()
         if (::events.isInitialized) events.shutdown(folia)
         if (::bosses.isInitialized) bosses.shutdown()
-        runs.values.toList().forEach { run ->
-            endRun(run)
-            // On Paper the disabling thread owns every entity, so mobs can be removed now. Folia forbids
-            // touching entities here; leftovers are removed when their chunk loads again or by the
-            // sweep that runs on the next enable.
-            if (!folia) run.alive.forEach { id -> Bukkit.getEntity(id)?.remove() }
-            run.alive.clear()
-        }
-        runs.clear()
         if (ownsAdminPermission && server.pluginManager.getPermission(PERMISSION) != null) {
             server.pluginManager.removePermission(PERMISSION)
         }
@@ -142,14 +124,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     private fun buildCommand() = Commands.literal("femmobs")
         .requires { source -> isAdmin(source.sender) }
-        .then(Commands.literal("start")
-            .executes { ctx -> start(ctx.sender, null) }
-            .then(Commands.argument("arena", StringArgumentType.word()).suggests(arenaSuggestions)
-                .executes { ctx -> start(ctx.sender, StringArgumentType.getString(ctx, "arena")) }))
-        .then(Commands.literal("stop")
-            .executes { ctx -> stop(ctx.sender, null) }
-            .then(Commands.argument("arena", StringArgumentType.word()).suggests(arenaSuggestions)
-                .executes { ctx -> stop(ctx.sender, StringArgumentType.getString(ctx, "arena")) }))
         .then(Commands.literal("spawn")
             .then(Commands.argument("mob", StringArgumentType.word()).suggests(mobSuggestions)
                 .executes { ctx -> spawnCommand(ctx.sender, StringArgumentType.getString(ctx, "mob"), 1) }
@@ -172,71 +146,25 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     /** femmobs.admin defaults to false (grant it with LuckPerms); the server console is always allowed. */
     private fun isAdmin(sender: CommandSender) = sender is ConsoleCommandSender || sender.hasPermission(PERMISSION)
 
-    private val arenaSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
-        settings.arenas.keys.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
-        builder.buildFuture()
-    }
-
     private val mobSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
         settings.profiles.keys.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
         builder.buildFuture()
     }
 
-    private fun findArena(key: String): ArenaSpec? =
-        settings.arenas[key] ?: settings.arenas.values.firstOrNull { it.key.equals(key, ignoreCase = true) }
-
     private fun findProfile(key: String): MobProfile? =
         settings.profiles[key] ?: settings.profiles.values.firstOrNull { it.key.equals(key, ignoreCase = true) }
 
-    private fun arenaList(): String = settings.arenas.keys.joinToString(", ").ifEmpty { "(none configured)" }
-
-    private fun start(sender: CommandSender, arenaKey: String?): Int {
-        val arena = when {
-            arenaKey != null -> findArena(arenaKey)
-            settings.arenas.size == 1 -> settings.arenas.values.first()
-            else -> null
-        }
-        if (arena == null) {
-            sender.say(if (arenaKey == null) "Usage: /femmobs start <arena>. Arenas: ${arenaList()}"
-                else "Unknown arena '$arenaKey'. Arenas: ${arenaList()}")
-            return 0
-        }
-        startCampaign(sender, arena)
-        return Command.SINGLE_SUCCESS
-    }
-
-    private fun stop(sender: CommandSender, arenaKey: String?): Int {
-        if (arenaKey != null && findArena(arenaKey) == null) {
-            sender.say("Unknown arena '$arenaKey'. Arenas: ${arenaList()}")
-            return 0
-        }
-        Bukkit.getGlobalRegionScheduler().execute(this) {
-            val targets = if (arenaKey == null) runs.values.toList() else listOfNotNull(runs[findArena(arenaKey)!!.key])
-            if (targets.isEmpty()) { tell(sender, "Nothing is running."); return@execute }
-            targets.forEach(::stopRun)
-            tell(sender, "Stopped ${targets.joinToString(", ") { it.arena.name }}; their spawned wave mobs were removed.")
-        }
-        return Command.SINGLE_SUCCESS
-    }
-
     private fun status(sender: CommandSender): Int {
         sender.sendMessage(Msg.line("Status", Msg.Tone.INFO))
-        if (runs.isEmpty()) sender.sendMessage(Msg.detail("No arenas are running."))
-        else runs.values.forEach { sender.sendMessage(Msg.detail("Arena ${it.arena.name}: ${describeRun(it)}")) }
         val runningEvents = events.running
         if (runningEvents.isEmpty()) sender.sendMessage(Msg.detail("No events are running."))
         else runningEvents.forEach { sender.sendMessage(Msg.detail("Event $it")) }
         return Command.SINGLE_SUCCESS
     }
 
-    private fun describeRun(run: ArenaRun): String =
-        if (run.manual) "single wave, ${run.alive.size} mobs alive"
-        else "campaign wave ${run.wave.coerceAtLeast(1)}/${run.arena.waves.size}, ${run.alive.size} mobs alive"
-
     private fun reload(sender: CommandSender): Int {
         Bukkit.getGlobalRegionScheduler().execute(this) {
-            val stopped = runs.values.toList()
-            stopped.forEach(::stopRun)
+            val stopped = events.running.size
             events.stopAll()
             try {
                 reloadConfig()
@@ -244,8 +172,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 settings = loadSettings()
                 traders.load()
                 events.applySchedule()
-                val note = if (stopped.isEmpty()) "" else " Stopped ${stopped.size} running arena(s) first."
-                tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.arenas.size} arenas, ${settings.events.size} events, ${traders.count} traders.$note")
+                val note = if (stopped == 0) "" else " Stopped $stopped running event(s) first."
+                tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, messages.yml.$note")
             } catch (e: Exception) {
                 logger.warning("Reload failed: ${e.message}")
                 tell(sender, "Reload failed, keeping the previous config: ${e.message}")
@@ -275,21 +203,19 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val platform = if (isFolia()) "Folia" else "Paper"
         val bosses = settings.profiles.values.count { it.boss != null }
         sender.sendMessage(Msg.line("v${pluginMeta.version} on $platform", Msg.Tone.INFO))
-        sender.sendMessage(Msg.detail("${settings.profiles.size} mobs ($bosses bosses) · ${settings.arenas.size} arenas · " +
+        sender.sendMessage(Msg.detail("${settings.profiles.size} mobs ($bosses bosses) · " +
             "${settings.events.size} events · ${traders.count} traders · schedule ${if (settings.schedule.enabled) "on" else "off"}"))
         listOf(
-            "/femmobs gui" to "menu: arenas, events, mobs and traders",
+            "/femmobs gui" to "menu: events, mobs and traders",
             "/femmobs event start <event> <radius>" to "start an event around you",
             "/femmobs event stop [event]" to "end one or all events",
             "/femmobs event list" to "all events and what's running",
             "/femmobs event schedule [now]" to "automatic events (now = test one)",
             "/femmobs spawn <mob> [amount]" to "spawn a mob in front of you",
-            "/femmobs start <arena>" to "start an arena campaign",
-            "/femmobs stop [arena]" to "stop an arena and remove its mobs",
             "/femmobs trader" to "build and spawn custom traders",
-            "/femmobs status" to "running arenas and events",
+            "/femmobs status" to "running events",
             "/femmobs cleanup" to "remove leftover mobs near players",
-            "/femmobs reload" to "reload config.yml and traders.yml",
+            "/femmobs reload" to "reload config.yml, messages.yml and traders.yml",
         ).forEach { (command, description) -> sender.sendMessage(Msg.command(command, description)) }
         return Command.SINGLE_SUCCESS
     }
@@ -298,42 +224,60 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     private fun migrateConfigIfNeeded() {
         // contains(path, true) ignores the bundled defaults that reloadConfig() attaches.
-        if (config.contains("arenas", true)) {
-            var changed = false
-            if (!config.contains("max-mobs-per-wave", true)) { config.set("max-mobs-per-wave", 100); changed = true }
-            if (!config.contains("spawn-menu.distance", true)) { config.set("spawn-menu.distance", 3.0); changed = true }
-            if (addEventsIfMissing()) changed = true
-            if (addVersion5Content()) changed = true
-            if (changed) saveConfigFile()
-            return
+        var changed = false
+        val oldVersion = config.getInt("config-version", 0)
+        if (!config.contains("mobs", true)) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            copySection(bundled.getConfigurationSection("mobs")!!, config.createSection("mobs")); changed = true
         }
-
-        val bundled = YamlConfiguration()
-        getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
-        if (!config.contains("mobs", true)) config.set("mobs", bundled.get("mobs"))
-        migrateVersion1Waves(bundled)
-
-        // Version 2 had a single `arena` section; version 3 supports any number under `arenas`.
-        val legacy = config.getConfigurationSection("arena")
-        val maxMobs = legacy?.getInt("max-mobs-per-wave", 100) ?: 100
-        if (legacy != null) {
-            val target = config.createSection("arenas.forsaken")
-            target.set("name", "Forsaken Arena")
-            target.set("description", "Five waves of the Forsaken.")
-            target.set("icon", "NETHER_STAR")
-            target.set("world", legacy.getString("world", "world"))
-            target.set("wave-delay-seconds", legacy.getLong("wave-delay-seconds", 5))
-            legacy.getConfigurationSection("waves")?.let { copySection(it, target.createSection("waves")) }
-        } else {
-            copySection(bundled.getConfigurationSection("arenas")!!, config.createSection("arenas"))
+        if (!config.contains("max-mobs-per-wave", true)) { config.set("max-mobs-per-wave", 100); changed = true }
+        if (!config.contains("spawn-menu.distance", true)) { config.set("spawn-menu.distance", 3.0); changed = true }
+        if (addEventsIfMissing()) changed = true
+        if (addVersion5Content()) changed = true
+        // Version 10: only a 1-minute warning by default (the boss bar shows the time), to keep chat quiet.
+        if (oldVersion in 1 until 10) config.getConfigurationSection("events")?.getKeys(false)?.forEach { key ->
+            val path = "events.$key.warnings-seconds"
+            val warnings = config.getLongList(path)
+            if (warnings == listOf(300L, 60L) || warnings == listOf(600L, 300L, 60L)) { config.set(path, listOf(60)); changed = true }
         }
-        config.set("arena", null)
-        config.set("max-mobs-per-wave", maxMobs)
-        config.set("spawn-menu.distance", 3.0)
-        addEventsIfMissing()
-        addVersion5Content()
-        saveConfigFile()
-        logger.info("Updated FemMobs config to version 3 (multiple arenas). Your previous arena is now 'arenas.forsaken'.")
+        // Version 11: bosses hit a bit harder (melee and ability damage), where still at the old defaults.
+        if (oldVersion in 1 until 11) {
+            var harder = false
+            BOSS_DAMAGE_V11.forEach { (mob, change) ->
+                val path = "mobs.$mob.attributes.attack-damage"
+                if (config.contains(path, true) && config.getDouble(path) == change.first) {
+                    config.set(path, change.second); changed = true; harder = true
+                }
+            }
+            BOSS_ABILITY_DAMAGE_V11.groupBy { it.first }.forEach { (mob, rows) ->
+                val path = "mobs.$mob.boss.abilities"
+                val list = config.getMapList(path).map { LinkedHashMap(it.mapKeys { (key, _) -> key.toString() }) }
+                var touched = false
+                list.forEach { ability ->
+                    val row = rows.firstOrNull { it.second == ability["type"]?.toString() && ability["damage"]?.toString()?.toDoubleOrNull() == it.third }
+                    if (row != null) { ability["damage"] = row.fourth; touched = true }
+                }
+                if (touched) { config.set(path, list); changed = true; harder = true }
+            }
+            if (harder) logger.info("Bosses now hit a bit harder (config version 11).")
+        }
+        // Version 10 added no-spawn zones, with the server's spawn region as the default.
+        if (oldVersion in 1 until 10 && !config.contains("no-spawn-zones", true)) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            copySection(bundled.getConfigurationSection("no-spawn-zones")!!, config.createSection("no-spawn-zones"))
+            changed = true
+            logger.info("Added no-spawn-zones to config.yml: event mobs stay out of spawn (-100..100) plus 16 blocks.")
+        }
+        // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
+        if (config.contains("arenas", true) || config.contains("arena", true)) {
+            config.set("arenas", null)
+            config.set("arena", null)
+            changed = true
+            logger.info("Removed the old 'arenas' section from config.yml: arenas were replaced by server events in FemMobs 2.0.0.")
+        }
+        if (changed) saveConfigFile()
     }
 
     /** Version 4 added server events; older configs get the bundled example event. Returns true if it changed anything. */
@@ -488,48 +432,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
     }
 
-    /** Converts the original list-based `arena.waves` format (version 1) into wave sections. */
-    private fun migrateVersion1Waves(bundled: YamlConfiguration) {
-        if (config.getConfigurationSection("arena") == null && config.get("arena") == null) return
-        if (config.getConfigurationSection("arena.waves") != null) return
-        val waveRows = when (val savedWaves = config.get("arena.waves")) {
-            is Map<*, *> -> savedWaves.entries.mapNotNull { entry ->
-                val key = entry.key?.toString() ?: return@mapNotNull null
-                val row = entry.value as? Map<*, *> ?: return@mapNotNull null
-                key to row
-            }
-            is List<*> -> savedWaves.mapIndexedNotNull { index, rawWave ->
-                val entries = rawWave as? List<*> ?: return@mapIndexedNotNull null
-                val spawns = entries.mapNotNull { rawEntry ->
-                    val row = rawEntry as? Map<*, *> ?: return@mapNotNull null
-                    val profile = row["mob"]?.toString()?.lowercase() ?: return@mapNotNull null
-                    mapOf(
-                        "profile" to profile,
-                        "x" to (row["x"] ?: return@mapNotNull null),
-                        "y" to (row["y"] ?: return@mapNotNull null),
-                        "z" to (row["z"] ?: return@mapNotNull null),
-                        "amount" to 1, "yaw" to 0, "pitch" to 0, "spread" to 0,
-                    )
-                }
-                "wave${index + 1}" to mapOf("name" to "Wave ${index + 1}", "spawns" to spawns)
-            }
-            else -> emptyList()
-        }
-        config.set("arena.waves", null)
-        if (waveRows.isEmpty()) {
-            copySection(bundled.getConfigurationSection("arenas.forsaken.waves")!!, config.createSection("arena.waves"))
-            return
-        }
-        val waveSection = config.createSection("arena.waves")
-        waveRows.forEach { (key, row) ->
-            val section = waveSection.createSection(key)
-            section.set("name", row["name"]?.toString() ?: key)
-            row["description"]?.let { section.set("description", it.toString()) }
-            row["delay-after-seconds"]?.let { section.set("delay-after-seconds", it) }
-            section.set("spawns", row["spawns"] as? List<*> ?: emptyList<Any>())
-        }
-    }
-
     private fun copySection(from: ConfigurationSection, to: ConfigurationSection) {
         from.getKeys(false).forEach { key ->
             when (val value = from.get(key)) {
@@ -542,8 +444,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private fun saveConfigFile() = config.save(dataFolder.toPath().resolve("config.yml").toFile())
 
     private fun loadSettings(): Settings {
-        val maxMobsPerWave = config.getInt("max-mobs-per-wave", 100)
-        require(maxMobsPerWave in 1..500) { "max-mobs-per-wave must be between 1 and 500" }
+        val maxMobs = config.getInt("max-mobs-per-wave", 100)
+        require(maxMobs in 1..500) { "max-mobs-per-wave must be between 1 and 500" }
         val spawnDistance = config.getDouble("spawn-menu.distance", 3.0)
         require(spawnDistance in 1.0..16.0) { "spawn-menu.distance must be between 1 and 16" }
 
@@ -555,14 +457,11 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             loadMobProfile(key, section)
         }
 
-        val arenaSection = config.getConfigurationSection("arenas")
-            ?: throw IllegalArgumentException("Missing 'arenas' section in config.yml")
-        val arenas = LinkedHashMap<String, ArenaSpec>()
-        arenaSection.getKeys(false).forEach { key ->
-            val section = arenaSection.getConfigurationSection(key)
-                ?: throw IllegalArgumentException("arenas.$key must be a configuration section")
-            arenas[key] = loadArena(key, section, profiles, maxMobsPerWave)
-        }
+        val bundledMessages = YamlConfiguration()
+        getResource("messages.yml")!!.bufferedReader().use { bundledMessages.load(it) }
+        val messagesFile = File(dataFolder, "messages.yml")
+        if (!messagesFile.exists()) saveResource("messages.yml", false)
+        val chat = ChatMessages.load(messagesFile, bundledMessages)
         val maxEventRadius = config.getInt("max-event-radius", 200)
         require(maxEventRadius in EventFeature.MIN_RADIUS..1000) { "max-event-radius must be between ${EventFeature.MIN_RADIUS} and 1000" }
         val eventSection = config.getConfigurationSection("events")
@@ -570,7 +469,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         eventSection?.getKeys(false)?.forEach { key ->
             val section = eventSection.getConfigurationSection(key)
                 ?: throw IllegalArgumentException("events.$key must be a configuration section")
-            events[key.lowercase()] = loadEvent(key.lowercase(), section, profiles, maxMobsPerWave)
+            events[key.lowercase()] = loadEvent(key.lowercase(), section, profiles, maxMobs, chat.events)
         }
         profiles.values.forEach { profile ->
             profile.boss?.abilities?.mapNotNull { it.summon }?.forEach { summon ->
@@ -578,196 +477,17 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
         }
         val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius)
-        return Settings(profiles, arenas, maxMobsPerWave, spawnDistance, events, maxEventRadius, schedule)
+        Msg.prefix = chat.prefix
+        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), chat)
     }
 
-    private fun loadArena(arenaKey: String, section: ConfigurationSection, profiles: Map<String, MobProfile>, maxMobsPerWave: Int): ArenaSpec {
-        val path = "arenas.$arenaKey"
-        val icon = section.getString("icon")?.let { name ->
-            Material.matchMaterial(name)?.takeIf { it.isItem && !it.isAir }
-                ?: throw IllegalArgumentException("Unknown or non-item icon '$name' in $path.icon")
-        } ?: Material.NETHER_STAR
-        val waveSection = section.getConfigurationSection("waves")
-        val waves = waveSection?.getKeys(false)?.mapNotNull { waveKey ->
-            val row = waveSection.getConfigurationSection(waveKey)?.getValues(false) ?: return@mapNotNull null
-            val wavePath = "$path.waves.$waveKey"
-            val rawSpawns = row["spawns"] as? List<*> ?: emptyList<Any>()
-            val spawns = rawSpawns.mapIndexed { index, rawSpawn ->
-                val at = "$wavePath.spawns[$index]"
-                val spawnRow = (rawSpawn as? Map<*, *>) ?: throw IllegalArgumentException("Invalid spawn at $at")
-                val profileKey = spawnRow["profile"]?.toString() ?: throw IllegalArgumentException("Missing profile at $at")
-                val profile = profiles[profileKey] ?: throw IllegalArgumentException("Unknown profile '$profileKey' at $at")
-                val amount = if (spawnRow.containsKey("amount")) {
-                    spawnRow["amount"]?.toString()?.toIntOrNull() ?: throw IllegalArgumentException("Invalid amount at $at")
-                } else 1
-                require(amount > 0) { "amount must be at least 1 at $at" }
-                val spread = spawnRow.optionalNumber("spread", 0.0, at)
-                require(spread >= 0.0) { "spread cannot be negative at $at" }
-                SpawnSpec(
-                    profile = profile,
-                    x = spawnRow.number("x", at),
-                    y = spawnRow.number("y", at),
-                    z = spawnRow.number("z", at),
-                    amount = amount,
-                    yaw = spawnRow.optionalNumber("yaw", 0.0, at).toFloat(),
-                    pitch = spawnRow.optionalNumber("pitch", 0.0, at).toFloat(),
-                    spread = spread,
-                )
-            }
-            val mobCount = spawns.sumOf { it.amount.toLong() }
-            require(mobCount <= maxMobsPerWave) { "$wavePath contains $mobCount mobs, exceeding max-mobs-per-wave ($maxMobsPerWave)" }
-            WaveSpec(
-                name = row["name"]?.toString() ?: waveKey,
-                description = row["description"]?.toString() ?: "",
-                delayAfterSeconds = row["delay-after-seconds"]?.toString()?.toLongOrNull()?.coerceAtLeast(0),
-                spawns = spawns,
-            )
-        } ?: emptyList()
-        return ArenaSpec(
-            key = arenaKey,
-            name = section.getString("name", arenaKey)!!,
-            description = section.getString("description", "")!!,
-            icon = icon,
-            worldName = section.getString("world", "world")!!,
-            waveDelaySeconds = section.getLong("wave-delay-seconds", 5).coerceAtLeast(0),
-            waves = waves,
-        )
-    }
-
-    private fun Map<*, *>.number(key: String, at: String): Double =
-        this[key]?.toString()?.toDoubleOrNull() ?: throw IllegalArgumentException("Invalid/missing coordinate '$key' at $at")
-
-    private fun Map<*, *>.optionalNumber(key: String, default: Double, at: String): Double =
-        this[key]?.toString()?.toDoubleOrNull()
-            ?: if (containsKey(key)) throw IllegalArgumentException("Invalid '$key' at $at") else default
-
-    // ---------------------------------------------------------------- arena runs
-
-    private fun startCampaign(sender: CommandSender, arena: ArenaSpec) {
-        Bukkit.getGlobalRegionScheduler().execute(this) {
-            if (runs.containsKey(arena.key)) { tell(sender, "${arena.name} is already running."); return@execute }
-            if (arena.waves.isEmpty()) { tell(sender, "${arena.name} has no waves configured."); return@execute }
-            val world = Bukkit.getWorld(arena.worldName)
-            if (world == null) { tell(sender, "World '${arena.worldName}' for ${arena.name} is not loaded."); return@execute }
-            val run = ArenaRun(arena, manual = false, owner = (sender as? Player)?.uniqueId)
-            runs[arena.key] = run
-            tell(sender, "Starting ${arena.name}: ${arena.waves.size} waves.")
-            spawnNextCampaignWave(run, world)
-        }
-    }
-
-    private fun spawnSelectedWave(player: Player, arena: ArenaSpec, waveIndex: Int) {
-        Bukkit.getGlobalRegionScheduler().execute(this) {
-            if (runs.containsKey(arena.key)) { tell(player, "Stop ${arena.name} before spawning a single wave there."); return@execute }
-            val world = Bukkit.getWorld(arena.worldName)
-            if (world == null) { tell(player, "World '${arena.worldName}' for ${arena.name} is not loaded."); return@execute }
-            val selected = arena.waves.getOrNull(waveIndex) ?: return@execute
-            val run = ArenaRun(arena, manual = true, owner = player.uniqueId)
-            runs[arena.key] = run
-            tell(player, "Spawning ${arena.name} wave ${waveIndex + 1}: ${selected.name} (${selected.spawns.sumOf { it.amount }} mobs).")
-            spawnBatch(run, world, selected.spawns) { if (run.alive.isEmpty()) endRun(run) }
-        }
-    }
-
-    private fun spawnNextCampaignWave(run: ArenaRun, world: World) {
-        if (!run.active || run.manual) return
-        val waves = run.arena.waves
-        if (run.wave >= waves.size) {
-            notifyOwner(run, "${run.arena.name} complete!")
-            endRun(run)
-            return
-        }
-        val current = run.wave++
-        val selected = waves[current]
-        spawnBatch(run, world, selected.spawns) {
-            notifyOwner(run, "${run.arena.name}: wave ${current + 1}/${waves.size} (${selected.name}) spawned.")
-            if (run.alive.isEmpty()) finishWave(run, world)
-        }
-    }
-
-    /** Spawns every mob of a wave on its owning region; [onSpawned] runs on the global region afterwards. */
-    private fun spawnBatch(run: ArenaRun, world: World, spawns: List<SpawnSpec>, onSpawned: () -> Unit) {
-        val total = spawns.sumOf { it.amount }
-        run.pendingSpawns.set(total)
-        val done = { if (run.active) Bukkit.getGlobalRegionScheduler().execute(this) { if (run.active) onSpawned() } }
-        if (total == 0) { done(); return }
-        spawns.forEach { spawn ->
-            repeat(spawn.amount) {
-                val location = spawnLocation(world, spawn)
-                Bukkit.getRegionScheduler().execute(this, location) {
-                    if (run.active) runCatching {
-                        spawnProfile(spawn.profile, location) { entity ->
-                            entity.addScoreboardTag(run.tag)
-                            // Wave mobs must never despawn, or the wave would wait for them forever.
-                            entity.removeWhenFarAway = false
-                            run.alive.add(entity.uniqueId)
-                        }
-                    }.onFailure { error ->
-                        logger.log(Level.WARNING, "Failed to spawn '${spawn.profile.key}' for ${run.arena.name}", error)
-                        notifyOwner(run, "Failed to spawn ${spawn.profile.name}: ${error}. See the console.")
-                    }
-                    // Always count the attempt, or a failed spawn would leave the wave waiting forever.
-                    if (run.pendingSpawns.decrementAndGet() == 0) done()
-                }
-            }
-        }
-    }
-
-    private fun spawnLocation(world: World, spawn: SpawnSpec): Location {
-        val angle = ThreadLocalRandom.current().nextDouble(0.0, Math.PI * 2.0)
-        val radius = kotlin.math.sqrt(ThreadLocalRandom.current().nextDouble()) * spawn.spread
-        return Location(world, spawn.x + kotlin.math.cos(angle) * radius, spawn.y, spawn.z + kotlin.math.sin(angle) * radius, spawn.yaw, spawn.pitch)
-    }
-
-    private fun finishWave(run: ArenaRun, world: World) {
-        if (!run.active || run.alive.isNotEmpty()) return
-        if (run.manual) { endRun(run); return }
-        val delay = run.arena.waves.getOrNull(run.wave - 1)?.delayAfterSeconds ?: run.arena.waveDelaySeconds
-        run.nextWaveTask?.cancel()
-        run.nextWaveTask = Bukkit.getGlobalRegionScheduler().runDelayed(this, {
-            run.nextWaveTask = null
-            if (run.active && run.alive.isEmpty()) spawnNextCampaignWave(run, world)
-        }, (delay * 20).coerceAtLeast(1))
-    }
-
-    /** Marks a run finished without touching its mobs. */
-    private fun endRun(run: ArenaRun) {
-        run.active = false
-        run.nextWaveTask?.cancel()
-        run.nextWaveTask = null
-        runs.remove(run.arena.key, run)
-    }
-
-    /** Ends a run and removes the mobs it spawned. */
-    private fun stopRun(run: ArenaRun) {
-        endRun(run)
-        run.alive.toList().forEach { id ->
-            Bukkit.getEntity(id)?.let { entity -> entity.scheduler.run(this, { entity.remove() }, null) }
-        }
-        run.alive.clear()
-    }
-
-    private fun runFor(entity: Entity): ArenaRun? {
-        val tag = entity.scoreboardTags.firstOrNull { it.startsWith(RUN_TAG_PREFIX) } ?: return null
-        return runs.values.firstOrNull { it.tag == tag }
-    }
-
-    /** A wave mob from a run that no longer exists (server restart, plugin reload, crash). */
+    /** An event mob whose event no longer exists (server restart, plugin reload, crash). */
     private fun isOrphan(entity: Entity): Boolean =
-        entity.scoreboardTags.any { it.startsWith(RUN_TAG_PREFIX) } && runFor(entity) == null && !events.ownsEntity(entity)
-
-    private fun release(entity: Entity) {
-        val run = runFor(entity) ?: return
-        if (!run.alive.remove(entity.uniqueId)) return
-        if (run.alive.isNotEmpty() || !run.active || run.pendingSpawns.get() != 0) return
-        val world = entity.world
-        Bukkit.getGlobalRegionScheduler().execute(this) { finishWave(run, world) }
-    }
+        entity.scoreboardTags.any { it.startsWith(RUN_TAG_PREFIX) } && !events.ownsEntity(entity)
 
     @EventHandler
     fun onDeath(event: EntityDeathEvent) {
         profileOf(event.entity)?.xp?.let { event.droppedExp = it }
-        release(event.entity)
         events.onDeath(event.entity, event.entity.killer)
         bosses.onDeath(event.entity, event.entity.killer)
         bosses.releaseGlow(event.entity)
@@ -791,23 +511,14 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     @EventHandler
     fun onRemove(event: EntityRemoveEvent) {
         if (event.cause == EntityRemoveEvent.Cause.UNLOAD) return
-        release(event.entity)
         events.onGone(event.entity)
         bosses.onGone(event.entity)
         bosses.releaseGlow(event.entity)
     }
 
-    /** A wave mob that converts (husk to zombie, zombie to drowned, ...) keeps counting for its wave. */
+    /** An event mob that converts (husk to zombie, zombie to drowned, ...) keeps counting for its event. */
     @EventHandler(ignoreCancelled = true)
-    fun onTransform(event: EntityTransformEvent) {
-        events.onTransform(event)
-        val run = runFor(event.entity) ?: return
-        if (event.entity.uniqueId !in run.alive) return
-        event.transformedEntities.forEach { converted ->
-            converted.addScoreboardTag(run.tag)
-            run.alive.add(converted.uniqueId)
-        }
-    }
+    fun onTransform(event: EntityTransformEvent) = events.onTransform(event)
 
     @EventHandler
     fun onEntitiesLoad(event: EntitiesLoadEvent) {
@@ -820,7 +531,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
     }
 
-    /** Removes orphaned wave mobs near every online player, each on the thread that owns that player. */
+    /** Removes orphaned event mobs near every online player, each on the thread that owns that player. */
     private fun sweepOrphansNearPlayers(sender: CommandSender?) {
         val found = AtomicInteger(0)
         val players = Bukkit.getOnlinePlayers().toList()
@@ -836,9 +547,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 } catch (e: IllegalStateException) {
                     logger.fine("Skipped part of the cleanup sweep near ${player.name}: ${e.message}")
                 }
-                if (remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover wave mob(s) near online players.")
-            }, { if (remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover wave mob(s).") })
-            if (scheduled == null && remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover wave mob(s).")
+                if (remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover event mob(s) near online players.")
+            }, { if (remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover event mob(s).") })
+            if (scheduled == null && remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover event mob(s).")
         }
     }
 
@@ -858,9 +569,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         return entity
     }
 
-    /** Spawns a profile a few blocks in front of the player, facing them. Not tied to any arena run. */
+    /** Spawns a profile a few blocks in front of the player, facing them. Not tied to any event. */
     private fun spawnInFront(player: Player, profile: MobProfile, amount: Int) {
-        val count = amount.coerceAtMost(settings.maxMobsPerWave)
+        val count = amount.coerceAtMost(settings.maxMobs)
         spawnInFront(player, profile.name, count) { location ->
             spawnProfile(profile, location) { it.addScoreboardTag(FREE_SPAWN_TAG) }
         }
@@ -909,7 +620,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     internal fun openMainMenu(player: Player) {
         val menu = Menu(3, "FemMobs")
         val bossBattles = settings.events.values.count { it.difficulty == Difficulty.BOSS }
-        menu.set(10, Menu.icon(Material.IRON_SWORD, "Events", lore = listOf(
+        menu.set(11, Menu.icon(Material.IRON_SWORD, "Events", lore = listOf(
             Menu.field("Configured", "${settings.events.size} ($bossBattles boss battles)"),
             Menu.field("Running", "${events.running.size}"),
             Component.empty(),
@@ -918,7 +629,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: browse events"),
         ))) { p, _ -> openEventList(p, 0) }
-        menu.set(12, Menu.icon(Material.SPAWNER, "Spawn mobs", lore = listOf(
+        menu.set(13, Menu.icon(Material.SPAWNER, "Spawn mobs", lore = listOf(
             Menu.field("Mob profiles", "${settings.profiles.size} (${settings.profiles.values.count { it.boss?.abilities?.isNotEmpty() == true }} with boss abilities)"),
             Component.empty(),
             Menu.line("Spawn any mob or boss a few"),
@@ -926,7 +637,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: browse mobs"),
         ))) { p, _ -> openMobMenu(p, 0) }
-        menu.set(14, Menu.icon(Material.EMERALD, "Traders", lore = listOf(
+        menu.set(15, Menu.icon(Material.EMERALD, "Traders", lore = listOf(
             Menu.field("Saved", "${traders.count}"),
             Component.empty(),
             Menu.line("Spawn your custom villagers and"),
@@ -934,14 +645,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: browse traders"),
         ))) { p, _ -> openTraderMenu(p, 0) }
-        menu.set(16, Menu.icon(Material.COMPASS, "Arenas", lore = listOf(
-            Menu.field("Configured", "${settings.arenas.size}"),
-            Menu.field("Running", "${runs.size}"),
-            Component.empty(),
-            Menu.line("Wave campaigns at fixed spots."),
-            Component.empty(),
-            Menu.hint("Click: browse arenas"),
-        ))) { p, _ -> openArenaList(p, 0) }
         menu.set(22, Menu.icon(Material.BOOK, "FemMobs v${pluginMeta.version}", NamedTextColor.YELLOW, listOf(
             Menu.field("Automatic events", if (settings.schedule.enabled) "on, every ${settings.schedule.everyMinutes} min" else "off"),
             Menu.field("Commands", "/femmobs help"),
@@ -1028,56 +731,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         return menu.also { it.open(player) }
     }
 
-    private fun openArenaList(player: Player, page: Int) {
-        pagedMenu(player, "Arenas", settings.arenas.values.toList(), page, ::openArenaList, ::openMainMenu, "Back to menu") { menu, slot, arena ->
-            val run = runs[arena.key]
-            val lore = mutableListOf<Component>()
-            if (arena.description.isNotBlank()) { lore += Menu.line(arena.description); lore += Component.empty() }
-            lore += Menu.field("World", arena.worldName)
-            lore += Menu.field("Waves", "${arena.waves.size}")
-            lore += Component.empty()
-            lore += if (run == null) Menu.line("○ Idle", NamedTextColor.DARK_GRAY) else Menu.line("● Running · ${describeRun(run)}", NamedTextColor.RED)
-            lore += Component.empty()
-            lore += Menu.hint("Click: view waves")
-            menu.set(slot, Menu.icon(arena.icon, arena.name, lore = lore)) { p, _ -> openWaveMenu(p, arena.key, 0) }
-        }
-    }
-
-    private fun openWaveMenu(player: Player, arenaKey: String, page: Int) {
-        val arena = settings.arenas[arenaKey] ?: return openArenaList(player, 0)
-        val menu = pagedMenu(player, arena.name, arena.waves.withIndex().toList(), page,
-            { p, newPage -> openWaveMenu(p, arenaKey, newPage) }, { p -> openArenaList(p, 0) }, "Back to arenas") { menu, slot, (waveIndex, wave) ->
-            val lore = mutableListOf<Component>()
-            if (wave.description.isNotBlank()) { lore += Menu.line(wave.description); lore += Component.empty() }
-            lore += Menu.field("Mobs", "${wave.spawns.sumOf { it.amount }}")
-            wave.spawns.groupBy { it.profile }.forEach { (profile, spawns) ->
-                lore += Menu.line("  • ${spawns.sumOf { it.amount }}x ${profile.name}")
-            }
-            lore += Menu.field("Next wave after", "${wave.delayAfterSeconds ?: arena.waveDelaySeconds}s")
-            lore += Component.empty()
-            lore += Menu.hint("Click: spawn only this wave")
-            menu.set(slot, Menu.icon(Material.NETHER_STAR, "Wave ${waveIndex + 1}: ${wave.name}", lore = lore)) { p, _ ->
-                p.closeInventory()
-                spawnSelectedWave(p, arena, waveIndex)
-            }
-        }
-        val run = runs[arena.key]
-        menu.set(49, Menu.icon(Material.BOOK, arena.name, NamedTextColor.YELLOW, listOf(
-            Menu.field("World", arena.worldName),
-            if (run == null) Menu.line("○ Idle", NamedTextColor.DARK_GRAY) else Menu.line("● Running · ${describeRun(run)}", NamedTextColor.RED),
-        )))
-        menu.set(52, Menu.icon(Material.LIME_DYE, "Start campaign", NamedTextColor.GREEN, listOf(
-            Menu.line("Runs all ${arena.waves.size} waves in order."),
-            Component.empty(),
-            Menu.hint("Click: start"),
-        ))) { p, _ -> p.closeInventory(); startCampaign(p, arena) }
-        menu.set(53, Menu.icon(Material.BARRIER, "Stop arena", NamedTextColor.RED, listOf(
-            Menu.line("Stops it and removes its wave mobs."),
-            Component.empty(),
-            Menu.hint("Click: stop"),
-        ))) { p, _ -> p.closeInventory(); stop(p, arena.key) }
-    }
-
     private fun openMobMenu(player: Player, page: Int) {
         val summoners = settings.profiles.values.flatMap { boss -> boss.boss?.abilities.orEmpty().mapNotNull { it.summon }.map { it to boss } }
             .groupBy({ it.first }, { it.second.name })
@@ -1151,13 +804,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     // ---------------------------------------------------------------- messaging
 
-    /** Sends run progress only to whoever started it (console log if it was started from the console). */
-    private fun notifyOwner(run: ArenaRun, message: String) {
-        val owner = run.owner
-        if (owner == null) logger.info(message)
-        else Bukkit.getPlayer(owner)?.let { tell(it, message) }
-    }
-
     /** Sends a styled `[FemMobs]` line on the player's own thread (or straight to the console). */
     internal fun tell(sender: CommandSender, message: String) {
         if (sender is Player) sender.scheduler.run(this, { sender.say(message) }, null)
@@ -1169,7 +815,24 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     private companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 9
+        const val CONFIG_VERSION = 11
+
+        /** Version 11 melee damage per boss: old default to new. */
+        val BOSS_DAMAGE_V11 = mapOf(
+            "champion" to (10.5 to 12.0), "molten_warden" to (9.0 to 10.5), "cosmic_wraith" to (8.0 to 9.0),
+            "hollow_reaper" to (13.0 to 14.5), "frost_jarl" to (8.0 to 9.0), "storm_ronin" to (8.0 to 9.0),
+            "venom_stalker" to (9.0 to 10.0),
+        )
+
+        private data class AbilityDamage(val first: String, val second: String, val third: Double, val fourth: Int)
+
+        /** Version 11 ability damage: mob, ability type, old default, new. */
+        private val BOSS_ABILITY_DAMAGE_V11 = listOf(
+            AbilityDamage("champion", "slam", 5.0, 6), AbilityDamage("molten_warden", "slam", 7.0, 8),
+            AbilityDamage("cosmic_wraith", "lightning", 5.0, 6), AbilityDamage("hollow_reaper", "slam", 6.0, 7),
+            AbilityDamage("frost_jarl", "slam", 6.0, 7), AbilityDamage("storm_ronin", "slam", 5.0, 6),
+            AbilityDamage("storm_ronin", "lightning", 5.0, 6),
+        )
         /** Boss battle rosters from earlier versions; replaced on upgrade only if still unchanged. */
         val OLD_BOSS_ESCORTS = mapOf(
             "molten_warden_battle" to listOf(mapOf("profile" to "grunt", "amount" to "6")),
@@ -1191,7 +854,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             listOf("frost_jarl", "aura", "slowness", "3", "3", "2", "3"),
             listOf("frost_jarl", "aura", "mining_fatigue", "2", "6", "1", "6"),
         )
-        /** Prefix of the per-run scoreboard tag on wave mobs; unchanged from earlier versions so old leftovers are found. */
+        /** Prefix of the per-event scoreboard tag on event mobs (same as older versions, so old leftovers are found). */
         const val RUN_TAG_PREFIX = "femmobs_"
         /** Marks mobs spawned from the mob menu or /femmobs spawn. They are not tracked or cleaned up. */
         const val FREE_SPAWN_TAG = "femmobs.spawned"

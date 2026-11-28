@@ -26,13 +26,14 @@ object Msg {
     val MUTED_COLOR: TextColor = TextColor.fromHexString(MUTED)!!
 
     private val mm = MiniMessage.miniMessage()
-    private const val PREFIX = "<dark_gray>[</dark_gray><gradient:$PINK:$LAVENDER>FemMobs</gradient><dark_gray>]</dark_gray> "
+    /** From messages.yml (`prefix`); this is the built-in default. */
+    @Volatile var prefix = "<dark_gray>[</dark_gray><gradient:$PINK:$LAVENDER>FemMobs</gradient><dark_gray>]</dark_gray> "
 
     enum class Tone(val color: String) { INFO(LAVENDER), SUCCESS(Msg.SUCCESS), ERROR(Msg.ERROR), MUTED(Msg.MUTED) }
 
     /** A prefixed line. [text] is plain text (never parsed), so player and config names are safe in it. */
     fun line(text: String, tone: Tone = Tone.INFO): Component =
-        mm.deserialize("$PREFIX<color:${tone.color}><text></color>", Placeholder.unparsed("text", text))
+        mm.deserialize("$prefix<color:${tone.color}><text></color>", Placeholder.unparsed("text", text))
 
     /** A prefixed line whose tone is guessed from its wording: problems in red, finished actions in green. */
     fun auto(text: String): Component = line(text, toneOf(text))
@@ -42,7 +43,7 @@ object Msg {
         "aren't", "must ", "usage:", "not loaded", "already", "look at", "hold the item", "lack permission",
         "no trader", "stop it first", "stop ",
     )
-    private val mutedWords = listOf("no arenas are running", "no events are running", "nothing is running", "no traders saved")
+    private val mutedWords = listOf("no events are running", "nothing is running", "no traders saved")
     private val successWords = listOf(
         "started", "starting", "stopped", "spawned", "spawning", "saved", "deleted", "replaced", "reloaded",
         "cleanup removed", "discarded",

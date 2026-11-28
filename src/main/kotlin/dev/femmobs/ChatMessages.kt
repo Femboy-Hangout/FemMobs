@@ -1,0 +1,45 @@
+package dev.femmobs
+
+import org.bukkit.configuration.file.YamlConfiguration
+import java.io.File
+
+/** Everything from messages.yml: the chat prefix, the difficulty labels, event announcements, and boss kills. */
+class ChatMessages(
+    val prefix: String,
+    private val labels: Map<Difficulty, String>,
+    /** Server-wide defaults; an event's own `messages:` in config.yml overrides single entries. */
+    val events: EventMessages,
+    val bossDeath: String,
+) {
+    fun label(difficulty: Difficulty): String = labels[difficulty] ?: "[${difficulty.label}]"
+
+    companion object {
+        /** Reads [file]; any message missing there falls back to the bundled messages.yml. */
+        fun load(file: File, bundled: YamlConfiguration): ChatMessages {
+            val yaml = YamlConfiguration.loadConfiguration(file)
+            fun text(path: String): String = yaml.getString(path) ?: bundled.getString(path)
+                ?: throw IllegalArgumentException("messages.yml is missing '$path'")
+            return ChatMessages(
+                prefix = text("prefix"),
+                labels = Difficulty.entries.associateWith { text("difficulty.${it.name.lowercase()}") },
+                events = EventMessages(
+                    start = text("events.start"),
+                    warning = text("events.warning"),
+                    endTime = text("events.end-time"),
+                    endCleared = text("events.end-cleared"),
+                    endStopped = text("events.end-stopped"),
+                    leaderboard = text("events.leaderboard"),
+                    leaderboardEntry = text("events.leaderboard-entry"),
+                    bossBar = text("events.boss-bar"),
+                    dropCleanup = text("events.drop-cleanup"),
+                    rewards = text("events.rewards"),
+                    rewardsSolo = text("events.rewards-solo"),
+                ),
+                bossDeath = text("boss-death"),
+            )
+        }
+
+        /** Start, warning and end lines always carry the label, even when a custom text leaves it out. */
+        fun labeled(template: String): String = if ("<difficulty>" in template) template else "<difficulty> $template"
+    }
+}

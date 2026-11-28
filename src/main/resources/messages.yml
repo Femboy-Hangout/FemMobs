@@ -1,0 +1,44 @@
+# FemMobs chat messages, in MiniMessage format: https://docs.advntr.dev/minimessage/format.html
+# Edit, then run /femmobs reload. One event can still use its own text under events.<event>.messages
+# in config.yml; anything it doesn't set comes from here.
+
+# Put in front of FemMobs' replies to commands.
+prefix: "<dark_gray>[</dark_gray><gradient:#ff7eb6:#c084fc>FemMobs</gradient><dark_gray>]</dark_gray> "
+
+# The label at the start of every event announcement (the <difficulty> placeholder below).
+difficulty:
+  easy: "<green>[Easy]</green>"
+  medium: "<gold>[Medium]</gold>"
+  hard: "<red>[Hard]</red>"
+  boss: "<dark_red><bold>[☠ Boss]</bold></dark_red>"
+
+# Server-wide event announcements. The start, warning and end lines always begin with the difficulty
+# label: if you leave <difficulty> out, it is added in front automatically.
+# Placeholders: <difficulty>, <event> (name), <location> (coordinates and biome), <time> (time left),
+# <mobs> (mobs remaining), <radius>.
+events:
+  start: "<difficulty> <gold>⚔ <bold><event></bold></gold> <yellow>at <white><location></white> · <time></yellow>"
+  warning: "<difficulty> <gold>⚔ <event></gold> <gray>· <yellow><time> left</yellow> · <white><mobs></white> mobs</gray>"
+  # When the time runs out.
+  end-time: "<difficulty> <gray>⚔ <event> is over</gray>"
+  # When every mob was killed (fixed mode).
+  end-cleared: "<difficulty> <green>⚔ <event> cleared!</green>"
+  # When an admin stopped it.
+  end-stopped: "<difficulty> <gray>⚔ <event> was stopped</gray>"
+
+  # The end is one line: these parts are added after the end message when they apply.
+  # Top killers. <entries> is the list of leaderboard-entry, each with <player> and <kills>.
+  leaderboard: "<dark_gray> · </dark_gray><gold>🏆</gold> <entries>"
+  leaderboard-entry: "<yellow><player></yellow> <white><kills></white>"
+  # Participation rewards were given. <count> = players rewarded, <player> = top killer.
+  rewards: "<dark_gray> · </dark_gray><gold>🎁</gold> <gray><count> rewarded</gray>"
+  # Too few players took part for rewards. <min> = players needed.
+  rewards-solo: "<dark_gray> · </dark_gray><gray>rewards need <min>+ players</gray>"
+  # Leftover drops will be removed. <seconds>.
+  drop-cleanup: "<dark_gray> · </dark_gray><gray>drops vanish in <seconds>s</gray>"
+
+  # Boss bar for players near the event. <time> here is minutes:seconds.
+  boss-bar: "<gold>⚔ <event></gold> <gray>·</gray> <white><time> left</white> <gray>·</gray> <red><mobs> mobs</red>"
+
+# Kill announcement for bosses that don't set their own death-message in config.yml. <mob>, <killer>.
+boss-death: "<gold>⚔ <yellow><killer></yellow> defeated <bold><mob></bold>!"

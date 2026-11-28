@@ -158,7 +158,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
     /** The boss died: announce it, remove its summons, hide its bar. */
     fun onDeath(entity: LivingEntity, killer: Player?) {
         val state = bosses[entity.uniqueId] ?: return
-        state.spec.deathMessage?.let { message ->
+        (state.spec.deathMessage ?: plugin.chat.bossDeath).let { message ->
             Bukkit.getServer().sendMessage(mini.deserialize(message, TagResolver.resolver(
                 Placeholder.unparsed("mob", state.profile.name),
                 Placeholder.unparsed("killer", killer?.name ?: "an unknown hero"),
