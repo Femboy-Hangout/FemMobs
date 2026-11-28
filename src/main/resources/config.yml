@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 11
+config-version: 12
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -984,3 +984,112 @@ event-schedule:
     frost_battle: 3
     storm_battle: 3
     venom_battle: 3
+
+# ---------------------------------------------------------------- structure respawns
+# Mobs come back to structures (woodland mansions, strongholds, ...) when a player walks in, so every
+# visitor gets a fight. Nothing runs for structures nobody is in, and the mobs are never saved with the
+# world. A structure counts as cleared once clear-percent of its mobs-per-clear are killed; it then rests
+# for cooldown-minutes, and players who walk in meanwhile get one message saying when its mobs return.
+# Turn it on or off in-game: /femmobs structures toggle [type], or /femmobs gui -> World mobs.
+# Structure mobs carry the tags femmobs.structure and femmobs.structure.<type> (for FemItems drops).
+structures:
+  enabled: true
+  # How often (seconds) FemMobs checks which players are inside a structure.
+  check-interval-seconds: 8
+  # Most structure mobs alive on the whole server, all structures together (a stack counts as its size).
+  max-mobs-total: 80
+  # Most new mobs per structure per check, so they arrive in small waves as players explore.
+  spawn-per-check: 3
+  # New mobs appear this far (blocks) from a player inside, never right next to them.
+  min-spawn-distance: 10
+  max-spawn-distance: 40
+  # With nobody inside for this long, the structure's mobs are removed. Its progress (kills) is kept for
+  # 30 minutes, so the next visitor carries on where the last one left off.
+  despawn-after-empty-seconds: 120
+  # No new structure mobs while the server's TPS (1-minute average) is below this. 0 = never pause.
+  # (Paper only: Folia has no server-wide TPS, so there it never pauses.)
+  min-tps: 17
+  types:
+    mansion:
+      enabled: true
+      name: Woodland Mansion
+      # Minecraft structure ids this type covers.
+      structures: [minecraft:mansion]
+      # How long it rests after being cleared.
+      cooldown-minutes: 45
+      # Mobs one clear has in total; cleared once clear-percent of them are killed.
+      mobs-per-clear: 30
+      clear-percent: 80
+      # Alive at once for one player, plus extra-per-player for each other player inside.
+      max-alive: 10
+      extra-per-player: 2
+      # FemMobs mob profiles (from 'mobs' above) or vanilla mob types, with relative chances.
+      mobs:
+        vindicator: 5
+        pillager: 3
+        evoker: 1
+        grunt: 2
+    stronghold:
+      enabled: true
+      name: Stronghold
+      structures: [minecraft:stronghold]
+      cooldown-minutes: 60
+      mobs-per-clear: 25
+      clear-percent: 80
+      max-alive: 8
+      extra-per-player: 2
+      mobs:
+        zombie: 3
+        skeleton: 3
+        grunt: 3
+        archer: 2
+        dreadbound: 1
+    temple:
+      enabled: false
+      name: Temple
+      structures: [minecraft:desert_pyramid, minecraft:jungle_pyramid]
+      cooldown-minutes: 30
+      mobs-per-clear: 8
+      clear-percent: 75
+      max-alive: 5
+      extra-per-player: 1
+      mobs:
+        husk: 3
+        skeleton: 2
+        grunt: 2
+    ancient_city:
+      enabled: false
+      name: Ancient City
+      structures: [minecraft:ancient_city]
+      cooldown-minutes: 60
+      mobs-per-clear: 20
+      clear-percent: 80
+      max-alive: 8
+      extra-per-player: 2
+      mobs:
+        skeleton: 3
+        stray: 2
+        archer: 2
+        dreadbound: 1
+
+# ---------------------------------------------------------------- mob stacking
+# Mobs of the same kind standing close together merge into one mob with a count ("x5 Zombie"), so the
+# server has fewer entities to run. Killing a stack kills one mob; the rest stay (x4). Only mobs from
+# natural spawning, mob spawners and structure respawns stack. Event mobs, bosses, FemMobs mobs spawned
+# by hand, and named, tamed, leashed or ridden mobs never do.
+# Turn it on or off in-game: /femmobs stacking toggle, or /femmobs gui -> World mobs.
+mob-stacking:
+  enabled: true
+  # Mobs this close (blocks) merge.
+  merge-radius: 5
+  # New mobs merge as they spawn. Every this many seconds, mobs near players that walked together merge
+  # too. 0 = only when they spawn.
+  check-interval-seconds: 10
+  # Biggest stack for each source (1 = don't stack mobs from it). Natural stays low on purpose: vanilla's
+  # mob cap counts a stack as one mob, so big natural stacks would mean many more mobs at night.
+  max-stack:
+    natural: 4
+    spawner: 30
+    structure: 5
+  # Never stacked.
+  ignore-types: [VILLAGER, WANDERING_TRADER, IRON_GOLEM, SNOW_GOLEM, ALLAY, ENDER_DRAGON, WITHER, WARDEN, ELDER_GUARDIAN, SHULKER, PIGLIN_BRUTE]
