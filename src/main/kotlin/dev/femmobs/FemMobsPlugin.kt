@@ -58,6 +58,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val schedule: ScheduleSpec,
         val noSpawnZones: NoSpawnZones,
         val chat: ChatMessages,
+        val structures: StructureSettings,
+        val stacking: StackSettings,
     )
 
     @Volatile private lateinit var settings: Settings
@@ -65,12 +67,16 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private lateinit var traders: TraderFeature
     private lateinit var events: EventFeature
     private lateinit var bosses: BossFeature
+    internal lateinit var structures: StructureFeature
+    internal lateinit var stacker: StackFeature
 
     internal val eventSpecs: Map<String, EventSpec> get() = settings.events
     internal val maxEventRadius: Int get() = settings.maxEventRadius
     internal val schedule: ScheduleSpec get() = settings.schedule
     internal val noSpawnZones: NoSpawnZones get() = settings.noSpawnZones
     internal val chat: ChatMessages get() = settings.chat
+    internal val structureSettings: StructureSettings get() = settings.structures
+    internal val stackSettings: StackSettings get() = settings.stacking
 
     internal fun profileFor(key: String): MobProfile? = settings.profiles[key]
 
@@ -93,9 +99,15 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         traders.load()
         events = EventFeature(this)
         bosses = BossFeature(this)
+        structures = StructureFeature(this)
+        structures.load()
+        stacker = StackFeature(this)
         events.applySchedule()
+        structures.applySettings()
+        stacker.applySettings()
         server.pluginManager.registerEvents(this, this)
         server.pluginManager.registerEvents(traders, this)
+        server.pluginManager.registerEvents(stacker, this)
         val adminPermission = server.pluginManager.getPermission(PERMISSION)
         if (adminPermission == null) {
             server.pluginManager.addPermission(Permission(PERMISSION, PermissionDefault.FALSE))
@@ -115,6 +127,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val folia = isFolia()
         if (::events.isInitialized) events.shutdown(folia)
         if (::bosses.isInitialized) bosses.shutdown()
+        if (::structures.isInitialized) structures.shutdown()
+        if (::stacker.isInitialized) stacker.shutdown()
         if (ownsAdminPermission && server.pluginManager.getPermission(PERMISSION) != null) {
             server.pluginManager.removePermission(PERMISSION)
         }
@@ -137,6 +151,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         .then(Commands.literal("gui").executes { ctx -> openGui(ctx.sender) })
         .then(traders.command())
         .then(events.command())
+        .then(structures.command())
+        .then(stacker.command())
         .then(Commands.literal("help").executes { ctx -> sendHelp(ctx.sender) })
         .executes { ctx -> sendHelp(ctx.sender) }
         .build()
@@ -159,6 +175,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val runningEvents = events.running
         if (runningEvents.isEmpty()) sender.sendMessage(Msg.detail("No events are running."))
         else runningEvents.forEach { sender.sendMessage(Msg.detail("Event $it")) }
+        sender.sendMessage(Msg.detail("Structure respawns ${if (settings.structures.enabled) "on" else "off"}: " +
+            "${structures.activeCount} active, ${structures.aliveTotal}/${settings.structures.maxMobsTotal} mobs, ${structures.restingCount} resting"))
+        sender.sendMessage(Msg.detail("Mob stacking ${if (settings.stacking.enabled) "on" else "off"}"))
         return Command.SINGLE_SUCCESS
     }
 
@@ -172,6 +191,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 settings = loadSettings()
                 traders.load()
                 events.applySchedule()
+                structures.applySettings()
+                stacker.applySettings()
                 val note = if (stopped == 0) "" else " Stopped $stopped running event(s) first."
                 tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, messages.yml.$note")
             } catch (e: Exception) {
@@ -212,8 +233,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "/femmobs event list" to "all events and what's running",
             "/femmobs event schedule [now]" to "automatic events (now = test one)",
             "/femmobs spawn <mob> [amount]" to "spawn a mob in front of you",
+            "/femmobs structures [toggle|reset]" to "mobs that come back to structures",
+            "/femmobs stacking [toggle]" to "merge nearby mobs into stacks",
             "/femmobs trader" to "build and spawn custom traders",
-            "/femmobs status" to "running events",
+            "/femmobs status" to "events, structures and stacking",
             "/femmobs cleanup" to "remove leftover mobs near players",
             "/femmobs reload" to "reload config.yml, messages.yml and traders.yml",
         ).forEach { (command, description) -> sender.sendMessage(Msg.command(command, description)) }
@@ -269,6 +292,17 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             copySection(bundled.getConfigurationSection("no-spawn-zones")!!, config.createSection("no-spawn-zones"))
             changed = true
             logger.info("Added no-spawn-zones to config.yml: event mobs stay out of spawn (-100..100) plus 16 blocks.")
+        }
+        // Version 12 added structure respawns and mob stacking.
+        if (oldVersion in 1 until 12) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            for (section in listOf("structures", "mob-stacking")) if (!config.contains(section, true)) {
+                copySection(bundled.getConfigurationSection(section)!!, config.createSection(section))
+                config.setComments(section, bundled.getComments(section))
+                changed = true
+                logger.info("Added '$section' to config.yml (config version 12). Turn it off with $section.enabled: false.")
+            }
         }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
@@ -438,6 +472,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 is ConfigurationSection -> copySection(value, to.createSection(key))
                 else -> to.set(key, value)
             }
+            // Carry the explanations along, so upgraded configs get the same notes as new ones (after the value:
+            // setting a value starts the entry fresh).
+            from.getComments(key).takeIf { it.isNotEmpty() }?.let { to.setComments(key, it) }
+            from.getInlineComments(key).takeIf { it.isNotEmpty() }?.let { to.setInlineComments(key, it) }
         }
     }
 
@@ -478,7 +516,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius)
         Msg.prefix = chat.prefix
-        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), chat)
+        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), chat,
+            loadStructureSettings(config.getConfigurationSection("structures"), profiles), loadStackSettings(config.getConfigurationSection("mob-stacking")))
     }
 
     /** An event mob whose event no longer exists (server restart, plugin reload, crash). */
@@ -488,6 +527,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     @EventHandler
     fun onDeath(event: EntityDeathEvent) {
         profileOf(event.entity)?.xp?.let { event.droppedExp = it }
+        // A stack loses one mob; the rest of it takes its place before anything else counts the death.
+        structures.onDeath(event.entity, stacker.onDeath(event.entity))
         events.onDeath(event.entity, event.entity.killer)
         bosses.onDeath(event.entity, event.entity.killer)
         bosses.releaseGlow(event.entity)
@@ -510,6 +551,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     /** Despawns, void falls, /kill and other removals also count as the mob being gone; chunk unloads do not. */
     @EventHandler
     fun onRemove(event: EntityRemoveEvent) {
+        structures.onGone(event.entity)
         if (event.cause == EntityRemoveEvent.Cause.UNLOAD) return
         events.onGone(event.entity)
         bosses.onGone(event.entity)
@@ -523,7 +565,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     @EventHandler
     fun onEntitiesLoad(event: EntitiesLoadEvent) {
         event.entities.forEach { entity ->
-            if (isOrphan(entity)) entity.scheduler.run(this, { entity.remove() }, null)
+            if (isOrphan(entity) || (StructureFeature.TAG in entity.scoreboardTags && !structures.tracks(entity))) entity.scheduler.run(this, { entity.remove() }, null)
             // Bosses lose their behavior task when their chunk unloads; restore it when it loads again.
             else if (entity is LivingEntity) profileOf(entity)?.takeIf { it.boss != null || it.glowColor != null }?.let { profile ->
                 entity.scheduler.run(this, { bosses.attach(entity, profile) }, null)
@@ -620,7 +662,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     internal fun openMainMenu(player: Player) {
         val menu = Menu(3, "FemMobs")
         val bossBattles = settings.events.values.count { it.difficulty == Difficulty.BOSS }
-        menu.set(11, Menu.icon(Material.IRON_SWORD, "Events", lore = listOf(
+        menu.set(10, Menu.icon(Material.IRON_SWORD, "Events", lore = listOf(
             Menu.field("Configured", "${settings.events.size} ($bossBattles boss battles)"),
             Menu.field("Running", "${events.running.size}"),
             Component.empty(),
@@ -629,7 +671,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: browse events"),
         ))) { p, _ -> openEventList(p, 0) }
-        menu.set(13, Menu.icon(Material.SPAWNER, "Spawn mobs", lore = listOf(
+        menu.set(12, Menu.icon(Material.SPAWNER, "Spawn mobs", lore = listOf(
             Menu.field("Mob profiles", "${settings.profiles.size} (${settings.profiles.values.count { it.boss?.abilities?.isNotEmpty() == true }} with boss abilities)"),
             Component.empty(),
             Menu.line("Spawn any mob or boss a few"),
@@ -637,7 +679,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: browse mobs"),
         ))) { p, _ -> openMobMenu(p, 0) }
-        menu.set(15, Menu.icon(Material.EMERALD, "Traders", lore = listOf(
+        menu.set(14, Menu.icon(Material.EMERALD, "Traders", lore = listOf(
             Menu.field("Saved", "${traders.count}"),
             Component.empty(),
             Menu.line("Spawn your custom villagers and"),
@@ -645,6 +687,15 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: browse traders"),
         ))) { p, _ -> openTraderMenu(p, 0) }
+        menu.set(16, Menu.icon(Material.MOSSY_STONE_BRICKS, "World mobs", lore = listOf(
+            Menu.field("Structure respawns", if (settings.structures.enabled) "on" else "off"),
+            Menu.field("Mob stacking", if (settings.stacking.enabled) "on" else "off"),
+            Component.empty(),
+            Menu.line("Mobs that come back to mansions,"),
+            Menu.line("strongholds and more, and stacking."),
+            Component.empty(),
+            Menu.hint("Click: settings"),
+        ))) { p, _ -> openWorldMenu(p) }
         menu.set(22, Menu.icon(Material.BOOK, "FemMobs v${pluginMeta.version}", NamedTextColor.YELLOW, listOf(
             Menu.field("Automatic events", if (settings.schedule.enabled) "on, every ${settings.schedule.everyMinutes} min" else "off"),
             Menu.field("Commands", "/femmobs help"),
@@ -712,6 +763,58 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Menu.line("Any radius from 5 to ${settings.maxEventRadius} blocks."),
         )))
         menu.open(player)
+    }
+
+    private fun onOff(on: Boolean) = if (on) "on" else "off"
+    private fun toggleIcon(on: Boolean) = if (on) Material.LIME_DYE else Material.GRAY_DYE
+
+    /** Structure respawns (all, and per type) and mob stacking, each a click to turn on or off. */
+    private fun openWorldMenu(player: Player) {
+        val s = settings.structures
+        val menu = Menu(4, "FemMobs • World mobs")
+        menu.set(10, Menu.icon(if (s.enabled) Material.MOSSY_STONE_BRICKS else Material.CRACKED_STONE_BRICKS, "Structure respawns · ${onOff(s.enabled)}",
+            if (s.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
+            Menu.field("Active now", "${structures.activeCount} structures, ${structures.aliveTotal}/${s.maxMobsTotal} mobs"),
+            Menu.field("Resting (cleared)", "${structures.restingCount}"),
+            Component.empty(),
+            Menu.line("Mobs come back when a player"),
+            Menu.line("walks into a structure."),
+            Component.empty(),
+            Menu.hint("Click: turn ${onOff(!s.enabled)}"),
+        ))) { p, _ -> structures.toggle(p, null); reopenWorldMenu(p) }
+        s.types.values.take(6).forEachIndexed { index, type ->
+            menu.set(12 + index, Menu.icon(toggleIcon(type.enabled), "${type.name} · ${onOff(type.enabled)}",
+                if (type.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
+                Menu.field("Mobs", "${type.mobsPerClear} per clear, ${type.maxAlive} at once (+${type.extraPerPlayer}/player)"),
+                Menu.field("Rests", "${type.cooldownMinutes} min after a clear"),
+                Menu.field("Spawns", type.mobs.joinToString(", ") { it.profile?.name ?: it.key }),
+                Component.empty(),
+                Menu.line("More settings: structures.types.${type.key}", NamedTextColor.DARK_GRAY),
+                Menu.hint("Click: turn ${onOff(!type.enabled)}"),
+            ))) { p, _ -> structures.toggle(p, type.key); reopenWorldMenu(p) }
+        }
+        val st = settings.stacking
+        menu.set(19, Menu.icon(if (st.enabled) Material.SLIME_BALL else Material.GRAY_DYE, "Mob stacking · ${onOff(st.enabled)}",
+            if (st.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
+            Menu.field("Biggest stacks", "natural ${st.max(StackSource.NATURAL)}, spawners ${st.max(StackSource.SPAWNER)}, structures ${st.max(StackSource.STRUCTURE)}"),
+            Menu.field("Merge distance", "${st.mergeRadius} blocks"),
+            Component.empty(),
+            Menu.line("Close mobs of the same kind merge"),
+            Menu.line("into one (\"x5 Zombie\"). Never event mobs."),
+            Component.empty(),
+            Menu.hint("Click: turn ${onOff(!st.enabled)}"),
+        ))) { p, _ -> stacker.toggle(p); reopenWorldMenu(p) }
+        menu.set(27, Menu.back("Back to menu")) { p, _ -> openMainMenu(p) }
+        menu.set(31, Menu.icon(Material.PAPER, "Fine-tuning", NamedTextColor.YELLOW, listOf(
+            Menu.line("Edit 'structures' and 'mob-stacking'"),
+            Menu.line("in config.yml, then /femmobs reload."),
+        )))
+        menu.open(player)
+    }
+
+    /** Toggles save on the global thread; show the new state once that has run. */
+    private fun reopenWorldMenu(player: Player) {
+        player.scheduler.runDelayed(this, { if (player.openInventory.topInventory.holder is Menu) openWorldMenu(player) }, null, 5L)
     }
 
     /** Fills a 6-row menu with one page of [items] and adds back/previous/next on the bottom row, like FemItems. */
@@ -813,9 +916,28 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private fun isFolia(): Boolean =
         runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isSuccess
 
-    private companion object {
+    /** Sets one config value (a toggle), saves config.yml and applies it without stopping running events. */
+    internal fun setConfigValue(sender: CommandSender, path: String, value: Any, done: String) {
+        Bukkit.getGlobalRegionScheduler().execute(this) {
+            val old = config.get(path)
+            try {
+                config.set(path, value)
+                settings = loadSettings()
+                saveConfigFile()
+                structures.applySettings()
+                stacker.applySettings()
+                tell(sender, done)
+            } catch (e: Exception) {
+                config.set(path, old)
+                logger.warning("Couldn't change $path: ${e.message}")
+                tell(sender, "Couldn't change $path: ${e.message}")
+            }
+        }
+    }
+
+    internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 11
+        const val CONFIG_VERSION = 12
 
         /** Version 11 melee damage per boss: old default to new. */
         val BOSS_DAMAGE_V11 = mapOf(

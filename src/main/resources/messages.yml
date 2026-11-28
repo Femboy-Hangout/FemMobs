@@ -42,3 +42,17 @@ events:
 
 # Kill announcement for bosses that don't set their own death-message in config.yml. <mob>, <killer>.
 boss-death: "<gold>⚔ <yellow><killer></yellow> defeated <bold><mob></bold>!"
+
+# Structure respawns (structures: in config.yml). Sent only to the players inside. Placeholders:
+# <structure> (the type's name), <time> (until its mobs return). Set a message to "" to turn it off.
+structures:
+  # A player walks into a structure whose mobs just came back.
+  activated: "<red>⚔</red> <gray>Something stirs in this <white><structure></white>...</gray>"
+  # Enough of its mobs were killed.
+  cleared: "<green>✔ <structure> cleared!</green> <gray>Its mobs return in <yellow><time></yellow>.</gray>"
+  # A player walks into a structure that was cleared recently (once per player per cooldown).
+  recently-cleared: "<gray>This <white><structure></white> was cleared recently. Its mobs return in <yellow><time></yellow>.</gray>"
+
+# Mob stacking (mob-stacking: in config.yml). The name above a stack. <count>, <mob> (the mob's own name).
+stacking:
+  name: "<gold>x<count></gold> <mob>"

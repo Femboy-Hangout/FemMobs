@@ -33,6 +33,10 @@ To revoke access, set the node to `false` for that group or user. Players withou
 | `/femmobs event stop [event]` | Ends one event, or every event without an argument, and removes its mobs. |
 | `/femmobs event schedule [now]` | Shows the automatic event schedule (enabled or not, next start, chances), or with `now` starts a scheduled event immediately for testing. |
 | `/femmobs event list` | Lists configured events and whether they're running. |
+| `/femmobs structures [list]` | Structure respawns: on or off, each type, how many structures are active or resting, and the state of the structure you're standing in. See [Structure respawns](#structure-respawns). |
+| `/femmobs structures toggle [type]` | Turns structure respawns as a whole, or one type (`mansion`, `stronghold`, ...), on or off. Saved to `config.yml`; running events keep going. |
+| `/femmobs structures reset` | Makes the structure you're standing in ready again (drops its cooldown and current mobs), for testing. |
+| `/femmobs stacking [toggle]` | Shows mob stacking settings, or turns it on or off. See [Mob stacking](#mob-stacking). |
 | `/femmobs trader ...` | Builds, saves, and spawns custom villager and wandering traders. See [Custom traders](#custom-traders). |
 | `/femmobs status` | Lists running events and how many of their mobs remain. |
 | `/femmobs cleanup` | Removes leftover event mobs from earlier runs (after a restart or plugin reload) within 64 blocks of any online player. |
@@ -215,6 +219,25 @@ no-spawn-zones:
 | `events` | Relative chances per event key, e.g. `grunt_invasion: 35`, `cosmic_wraith_battle: 2`. |
 
 Scheduled events announce their **exact** coordinates and biome so players can head straight there. `/femmobs event schedule` shows the state, the next start, and each event's chance; `/femmobs event schedule now` starts one immediately (ignoring `enabled` and `min-players`) for testing.
+
+## Structure respawns
+
+The `structures:` section brings mobs back to woodland mansions, strongholds and other structures, so every player who explores one gets a fight. Turn it on or off with `structures.enabled`, `/femmobs structures toggle`, or `/femmobs gui` → **World mobs**. Each type under `structures.types` has its own `enabled` switch too.
+
+- **Triggered by players, not timers.** Every `check-interval-seconds`, FemMobs looks up which configured structure each online player is standing in (once per chunk, then cached). Structures nobody is in cost nothing.
+- **Waves, not a crowd.** Up to `spawn-per-check` mobs at a time appear on a floor inside the structure's rooms, `min-spawn-distance` to `max-spawn-distance` blocks from a player, until `max-alive` are alive (plus `extra-per-player` for each other player inside). One visit has `mobs-per-clear` mobs in total.
+- **Cleared and resting.** Once `clear-percent` of them are killed, the structure rests for `cooldown-minutes`. Players inside get the `structures.cleared` message; anyone who walks in while it rests gets `structures.recently-cleared` once, saying when the mobs return. Cooldowns are saved in `structures.yml`.
+- **Light on the server.** `max-mobs-total` caps structure mobs server-wide. Their mobs are never saved with the chunk, are removed after `despawn-after-empty-seconds` with nobody inside (progress is kept for 30 minutes), and stop spawning while TPS is below `min-tps` (Paper only). Players in creative or spectator don't trigger anything.
+- **Mobs** are FemMobs profiles or vanilla mob types with relative chances. They carry the tags `femmobs.structure` and `femmobs.structure.<type>`, so FemItems drop rules can match them.
+
+## Mob stacking
+
+The `mob-stacking:` section merges mobs of the same kind standing within `merge-radius` blocks into one mob with a count, shown as its name (`x5 Zombie`, text in `messages.yml` under `stacking.name`). Killing it kills one; the rest stand up in its place with the same tags. Turn it on or off with `mob-stacking.enabled`, `/femmobs stacking toggle`, or the **World mobs** menu.
+
+- Only mobs from **natural spawning**, **mob spawners** and **structure respawns** stack, each up to its own `max-stack` size. Event mobs, bosses, mobs from `/femmobs spawn`, and named, tamed, leashed or ridden mobs never stack, nor do the types in `ignore-types`.
+- New mobs merge as they spawn. Every `check-interval-seconds`, mobs near players that walked together merge too (0 = only at spawn).
+- `max-stack.natural` is kept low on purpose: vanilla's mob cap counts a stack as one mob, so big natural stacks would mean many more mobs at night.
+- A stack can't be named with a name tag. The count is saved on the mob, so stacks survive restarts.
 
 ## Custom traders
 

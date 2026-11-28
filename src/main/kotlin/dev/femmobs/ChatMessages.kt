@@ -10,6 +10,9 @@ class ChatMessages(
     /** Server-wide defaults; an event's own `messages:` in config.yml overrides single entries. */
     val events: EventMessages,
     val bossDeath: String,
+    val structures: StructureMessages,
+    /** Name of a stacked mob: <count> and <mob>. */
+    val stackName: String,
 ) {
     fun label(difficulty: Difficulty): String = labels[difficulty] ?: "[${difficulty.label}]"
 
@@ -36,6 +39,12 @@ class ChatMessages(
                     rewardsSolo = text("events.rewards-solo"),
                 ),
                 bossDeath = text("boss-death"),
+                structures = StructureMessages(
+                    activated = text("structures.activated"),
+                    cleared = text("structures.cleared"),
+                    recentlyCleared = text("structures.recently-cleared"),
+                ),
+                stackName = text("stacking.name"),
             )
         }
 
@@ -43,3 +52,6 @@ class ChatMessages(
         fun labeled(template: String): String = if ("<difficulty>" in template) template else "<difficulty> $template"
     }
 }
+
+/** Sent only to the players inside a structure. Empty text turns a message off. */
+class StructureMessages(val activated: String, val cleared: String, val recentlyCleared: String)
