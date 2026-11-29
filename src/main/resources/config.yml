@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 17
+config-version: 18
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -23,6 +23,9 @@ mobs:
     # icon: ZOMBIE_HEAD
     # true: never despawns naturally and is saved with the chunk. Event mobs never despawn either way.
     persistent: true
+    # Glowing outline (seen through walls) so players can find every FemMobs mob; glow-color colors it.
+    glowing: true
+    glow-color: gray
     # Experience dropped on death (vanilla zombies drop 5).
     xp: 10
     # Optional: true spawns the baby form for mobs that have one. Defaults to false (always adult).
@@ -72,6 +75,8 @@ mobs:
     name-color: green
     name-visible: true
     persistent: true
+    glowing: true
+    glow-color: green
     xp: 10
     scoreboard-tags: [forsaken.archer]
     attributes:
@@ -107,6 +112,8 @@ mobs:
     name-color: dark_red
     name-visible: true
     persistent: true
+    glowing: true
+    glow-color: red
     xp: 25
     scoreboard-tags: [forsaken.ravager]
     attributes:
@@ -251,6 +258,8 @@ mobs:
     name-color: gold
     name-visible: true
     persistent: true
+    glowing: true
+    glow-color: gold
     xp: 5
     scoreboard-tags: [forsaken.forsaken_guard]
     attributes:
@@ -343,6 +352,8 @@ mobs:
     name-color: red
     name-visible: false
     persistent: true
+    glowing: true
+    glow-color: red
     xp: 5
     slime-size: 2
     scoreboard-tags: [forsaken.molten_spawn]
@@ -492,6 +503,8 @@ mobs:
     name-color: gray
     name-visible: false
     persistent: true
+    glowing: true
+    glow-color: gray
     xp: 5
     scoreboard-tags: [forsaken.lost_soul]
     attributes:
@@ -557,6 +570,8 @@ mobs:
     name-color: aqua
     name-visible: true
     persistent: true
+    glowing: true
+    glow-color: aqua
     xp: 5
     scoreboard-tags: [forsaken.frost_wisp]
     attributes:
@@ -686,6 +701,8 @@ mobs:
     name-color: dark_green
     name-visible: false
     persistent: true
+    glowing: true
+    glow-color: dark_green
     xp: 5
     scoreboard-tags: [forsaken.venom_spider]
     attributes:

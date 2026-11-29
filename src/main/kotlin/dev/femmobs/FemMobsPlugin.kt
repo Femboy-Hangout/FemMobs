@@ -420,6 +420,17 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (notes.isNotEmpty()) { changed = true; logger.info("Config version 17: ${notes.joinToString("; ")}.") }
         }
+        // Version 18: every FemMobs mob glows in its own color, not just in events, so players can see what's left.
+        if (oldVersion in 1 until 18) {
+            val glowing = mapOf("grunt" to "gray", "archer" to "green", "ravager" to "red", "forsaken_guard" to "gold", "molten_spawn" to "red", "lost_soul" to "gray", "frost_wisp" to "aqua", "venom_spider" to "dark_green").filter { (mob, _) ->
+                config.contains("mobs.$mob", true) && !config.contains("mobs.$mob.glowing", true)
+            }
+            glowing.forEach { (mob, color) ->
+                config.set("mobs.$mob.glowing", true)
+                if (!config.contains("mobs.$mob.glow-color", true)) config.set("mobs.$mob.glow-color", color)
+            }
+            if (glowing.isNotEmpty()) { changed = true; logger.info("These mobs now glow (config version 18): ${glowing.keys.joinToString(", ")}.") }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1082,7 +1093,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 17
+        const val CONFIG_VERSION = 18
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
