@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 19
+config-version: 20
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -117,14 +117,13 @@ mobs:
     xp: 25
     scoreboard-tags: [forsaken.ravager]
     attributes:
-      max-health: 55.0
+      max-health: 45.0
       attack-damage: 5.0
       movement-speed: 0.26
-    health: 55.0
+    health: 45.0
     equipment:
       main-hand:
         material: DIAMOND_AXE
-        enchantments: { sharpness: 2 }
         drop-chance: 0.0
       helmet:
         material: IRON_HELMET
@@ -790,7 +789,7 @@ events:
     mode: fixed
     duration-seconds: 600
     roster:
-      - { profile: grunt, amount: 18 }
+      - { profile: grunt, amount: 12 }
     boss: none
     warnings-seconds: [60]
     boss-bar-color: WHITE
@@ -827,6 +826,7 @@ events:
     duration-seconds: 600
     roster:
       - { profile: ravager, amount: 8 }
+      - { profile: grunt, amount: 2 }
     boss: none
     warnings-seconds: [60]
     boss-bar-color: RED

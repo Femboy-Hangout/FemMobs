@@ -443,6 +443,29 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (notes.isNotEmpty()) { changed = true; logger.info("Config version 19: ${notes.joinToString(", ")}.") }
         }
+        // Version 20: Ravagers go down faster and hit a little softer; the Ravager Invasion brings some grunts.
+        if (oldVersion in 1 until 20) {
+            val notes = mutableListOf<String>()
+            if (config.getDouble("mobs.ravager.attributes.max-health", -1.0) == 55.0) {
+                config.set("mobs.ravager.attributes.max-health", 45.0)
+                if (config.getDouble("mobs.ravager.health", -1.0) == 55.0) config.set("mobs.ravager.health", 45.0)
+                notes += "ravager 55 -> 45 HP"
+            }
+            val axe = config.getConfigurationSection("mobs.ravager.equipment.main-hand.enchantments")
+            if (axe != null && axe.getKeys(false) == setOf("sharpness") && axe.getInt("sharpness") == 2) {
+                config.set("mobs.ravager.equipment.main-hand.enchantments", null); notes += "ravager axe without Sharpness II"
+            }
+            val roster = config.getMapList("events.ravager_invasion.roster")
+            if (roster.size == 1 && roster[0]["profile"]?.toString() == "ravager" && roster[0]["amount"]?.toString() in setOf("8", "12")) {
+                config.set("events.ravager_invasion.roster", listOf(mapOf("profile" to "ravager", "amount" to 8), mapOf("profile" to "grunt", "amount" to 2)))
+                notes += "ravager_invasion 8 ravagers + 2 grunts"
+            }
+            val grunts = config.getMapList("events.grunt_invasion.roster")
+            if (grunts.size == 1 && grunts[0]["profile"]?.toString() == "grunt" && grunts[0]["amount"]?.toString() in setOf("18", "30")) {
+                config.set("events.grunt_invasion.roster", listOf(mapOf("profile" to "grunt", "amount" to 12))); notes += "grunt_invasion 12 grunts"
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 20: ${notes.joinToString(", ")}.") }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1105,7 +1128,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 19
+        const val CONFIG_VERSION = 20
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
