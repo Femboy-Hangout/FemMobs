@@ -245,7 +245,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "/femmobs spawn <mob> [amount]" to "spawn a mob in front of you",
             "/femmobs structures [toggle|reset]" to "mobs that come back to structures",
             "/femmobs stacking [toggle]" to "merge nearby mobs into stacks",
-            "/femmobs simulate <boss|all> <sharpness|smite|iron|both|all>" to "balance test: a test knight fights bosses",
+            "/femmobs simulate [event] <name|all> <kit>" to "balance test: a test knight fights a boss or a whole event",
             "/femmobs trader" to "build and spawn custom traders",
             "/femmobs status" to "events, structures and stacking",
             "/femmobs cleanup" to "remove leftover mobs near players",
@@ -627,6 +627,18 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val bonus = 2.5 * level
         val full = (player.getAttribute(Attribute.ATTACK_DAMAGE)?.value ?: 1.0) + bonus
         event.damage = event.damage * (full - bonus * resistance) / full
+    }
+
+    /**
+     * FemMobs mobs never hurt each other: an archer's stray arrow (or a boss's own summoned wisp) used to wear
+     * down grunts and bosses, and once finished off the Frost Jarl.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    fun onFriendlyFire(event: EntityDamageByEntityEvent) {
+        val attacker = (event.damager as? Projectile)?.shooter as? Entity ?: event.damager
+        if (attacker === event.entity) return
+        fun femMob(entity: Entity) = entity.scoreboardTags.any { it.startsWith(BossFeature.PROFILE_TAG_PREFIX) }
+        if (femMob(attacker) && femMob(event.entity)) event.isCancelled = true
     }
 
     /** Tracks who takes part in events (melee or projectiles). */
