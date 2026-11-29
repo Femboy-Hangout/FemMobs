@@ -43,9 +43,15 @@ import kotlin.math.min
  * knight could actually hit, and how long the boss lasted. Bosses treat knights like players, abilities included.
  */
 class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
-    enum class Weapon(val label: String, val bonus: Double, val enchantment: Enchantment) {
-        SHARPNESS("Sharpness V", 3.0, Enchantment.SHARPNESS),
-        SMITE("Smite V", 12.5, Enchantment.SMITE),
+    /** What the test knight wears and wields. [sword] is the sword's attack damage, [bonus] its enchantment's. */
+    enum class Weapon(
+        val label: String, val sword: Double, val bonus: Double, val swordItem: Material, val enchantment: Enchantment, val level: Int,
+        val armor: String, val protection: Int,
+    ) {
+        SHARPNESS("maxed netherite, Sharpness V", 8.0, 3.0, Material.NETHERITE_SWORD, Enchantment.SHARPNESS, 5, "NETHERITE", 4),
+        SMITE("maxed netherite, Smite V", 8.0, 12.5, Material.NETHERITE_SWORD, Enchantment.SMITE, 5, "NETHERITE", 4),
+        /** A mid-game player: full iron with Protection II, iron sword with Sharpness III. */
+        IRON("iron Protection II, Sharpness III iron sword", 6.0, 2.0, Material.IRON_SWORD, Enchantment.SHARPNESS, 3, "IRON", 2),
     }
 
     private inner class Duel(val profile: MobProfile, val weapon: Weapon, val boss: LivingEntity, val knight: LivingEntity, val origin: Location) {
@@ -68,7 +74,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         builder.buildFuture()
     }
     private val weaponSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
-        listOf("sharpness", "smite", "both").filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
+        listOf("sharpness", "smite", "iron", "both", "all").filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
         builder.buildFuture()
     }
 
@@ -76,12 +82,12 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
 
     fun command(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("simulate")
         .then(Commands.argument("boss", StringArgumentType.word()).suggests(bossSuggestions)
-            .then(Commands.argument("weapon", StringArgumentType.word()).suggests(weaponSuggestions)
+            .then(Commands.argument("kit", StringArgumentType.word()).suggests(weaponSuggestions)
                 .executes { ctx ->
                     val sender = ctx.source.sender
-                    if (sender !is Player) { sender.say("From the console, add coordinates: /femmobs simulate <boss> <weapon> <x> <y> <z>"); return@executes 0 }
+                    if (sender !is Player) { sender.say("From the console, add coordinates: /femmobs simulate <boss> <kit> <x> <y> <z>"); return@executes 0 }
                     sender.scheduler.run(plugin, { start(sender, sender.location.clone().add(sender.location.direction.setY(0).normalize().multiply(16.0)),
-                        StringArgumentType.getString(ctx, "boss"), StringArgumentType.getString(ctx, "weapon")) }, null)
+                        StringArgumentType.getString(ctx, "boss"), StringArgumentType.getString(ctx, "kit")) }, null)
                     1
                 }
                 .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
@@ -89,7 +95,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
                         val sender = ctx.source.sender
                         val world = (sender as? Player)?.world ?: Bukkit.getWorlds().first()
                         start(sender, Location(world, IntegerArgumentType.getInteger(ctx, "x").toDouble(), IntegerArgumentType.getInteger(ctx, "y").toDouble(),
-                            IntegerArgumentType.getInteger(ctx, "z").toDouble()), StringArgumentType.getString(ctx, "boss"), StringArgumentType.getString(ctx, "weapon"))
+                            IntegerArgumentType.getInteger(ctx, "z").toDouble()), StringArgumentType.getString(ctx, "boss"), StringArgumentType.getString(ctx, "kit"))
                         1
                     })))))
 
@@ -99,8 +105,10 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         val weapons = when (weaponArg.lowercase()) {
             "sharpness" -> listOf(Weapon.SHARPNESS)
             "smite" -> listOf(Weapon.SMITE)
-            "both" -> Weapon.entries.toList()
-            else -> { plugin.tell(sender, "Weapon must be sharpness, smite or both."); return }
+            "iron" -> listOf(Weapon.IRON)
+            "both" -> listOf(Weapon.SHARPNESS, Weapon.SMITE)
+            "all" -> Weapon.entries.toList()
+            else -> { plugin.tell(sender, "Kit must be sharpness, smite, iron, both (sharpness and smite) or all."); return }
         }
         var index = 0
         for (key in keys) for (weapon in weapons) {
@@ -156,11 +164,12 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         knight.health = 1024.0
         val equipment = knight.equipment
         fun item(material: Material, enchantment: Enchantment, level: Int) = ItemStack(material).also { it.addUnsafeEnchantment(enchantment, level) }
-        equipment.setItem(EquipmentSlot.HEAD, item(Material.NETHERITE_HELMET, Enchantment.PROTECTION, 4))
-        equipment.setItem(EquipmentSlot.CHEST, item(Material.NETHERITE_CHESTPLATE, Enchantment.PROTECTION, 4))
-        equipment.setItem(EquipmentSlot.LEGS, item(Material.NETHERITE_LEGGINGS, Enchantment.PROTECTION, 4))
-        equipment.setItem(EquipmentSlot.FEET, item(Material.NETHERITE_BOOTS, Enchantment.PROTECTION, 4))
-        equipment.setItem(EquipmentSlot.HAND, item(Material.NETHERITE_SWORD, weapon.enchantment, 5))
+        fun armor(piece: String) = item(Material.valueOf("${weapon.armor}_$piece"), Enchantment.PROTECTION, weapon.protection)
+        equipment.setItem(EquipmentSlot.HEAD, armor("HELMET"))
+        equipment.setItem(EquipmentSlot.CHEST, armor("CHESTPLATE"))
+        equipment.setItem(EquipmentSlot.LEGS, armor("LEGGINGS"))
+        equipment.setItem(EquipmentSlot.FEET, armor("BOOTS"))
+        equipment.setItem(EquipmentSlot.HAND, item(weapon.swordItem, weapon.enchantment, weapon.level))
         EquipmentSlot.entries.filter { it != EquipmentSlot.BODY && it != EquipmentSlot.SADDLE }.forEach { runCatching { equipment.setDropChance(it, 0f) } }
     }
 
@@ -185,11 +194,11 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         if (event.entity != duel.boss) return
         val boss = duel.boss
         val weakness = duel.knight.getPotionEffect(PotionEffectType.WEAKNESS)?.let { 4.0 * (it.amplifier + 1) } ?: 0.0
-        val sword = max(0.0, PLAYER_SWORD - weakness)
+        val sword = max(0.0, duel.weapon.sword - weakness)
         fun hit(raw: Double): Double {
             var d = raw
             if (duel.weapon == Weapon.SMITE && duel.profile.smiteResistance > 0) {
-                val full = PLAYER_SWORD + duel.weapon.bonus
+                val full = duel.weapon.sword + duel.weapon.bonus
                 d *= (full - duel.weapon.bonus * duel.profile.smiteResistance) / full
             }
             val armor = boss.getAttribute(Attribute.ARMOR)?.value ?: 0.0
@@ -264,8 +273,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         const val TAG = "femmobs.simulation"
         const val DUMMY_TAG = "femmobs.test_knight"
         private const val TIMEOUT_SECONDS = 300
-        /** Netherite sword attack damage, and full-charge swings per second (attack speed 1.6). */
-        private const val PLAYER_SWORD = 8.0
+        /** Full-charge sword swings per second (attack speed 1.6). */
         private const val SWINGS_PER_SECOND = 1.6
 
         fun isDummy(entity: Entity) = DUMMY_TAG in entity.scoreboardTags

@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 14
+config-version: 15
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -708,6 +708,11 @@ no-spawn-zones:
 # is told roughly where, nearby players see a boss bar, and leftover mobs are removed when time runs out.
 # Largest radius allowed when starting an event (blocks).
 max-event-radius: 200
+
+# true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty
+# still reduce it. Armor shrinks small hits the most, so without this a 6-damage lightning strike does
+# about a quarter heart to netherite. false: abilities hit like melee.
+boss-abilities-ignore-armor: true
 events:
   invasion:
     name: "Forsaken Invasion"
