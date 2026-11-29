@@ -205,11 +205,15 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         for ((i, ability) in state.spec.abilities.withIndex()) {
             if (state.cooldowns[i] > 0 || fraction > ability.belowHealth) continue
             val target = target(boss, ability.range) ?: continue
-            val used = runCatching { use(state, ability, target) }.getOrElse { error ->
-                plugin.logger.log(Level.WARNING, "Boss ability ${ability.type} of '${state.profile.key}' failed", error)
-                true
-            }
+            inAbility.set(true)
+            val used = try {
+                runCatching { use(state, ability, target) }.getOrElse { error ->
+                    plugin.logger.log(Level.WARNING, "Boss ability ${ability.type} of '${state.profile.key}' failed", error)
+                    true
+                }
+            } finally { inAbility.set(false) }
             if (used) {
+                plugin.simulation.onAbility(boss, ability.type)
                 state.cooldowns[i] = ability.cooldownTicks
                 ability.message?.let { text -> nearbyPlayers(boss, 24.0).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
                 break
@@ -231,12 +235,12 @@ class BossFeature(private val plugin: FemMobsPlugin) {
 
     // ---------------------------------------------------------------- abilities
 
-    private fun use(state: BossState, ability: AbilitySpec, target: Player): Boolean {
+    private fun use(state: BossState, ability: AbilitySpec, target: LivingEntity): Boolean {
         val boss = state.entity
         val world = boss.world
         return when (ability.type) {
             AbilityType.SLAM -> {
-                val hit = nearbyPlayers(boss, ability.radius)
+                val hit = nearbyTargets(boss, ability.radius)
                 if (hit.isEmpty()) return false
                 world.spawnParticle(Particle.EXPLOSION, boss.location, 3, 1.0, 0.2, 1.0, 0.0)
                 world.spawnParticle(ability.particle ?: Particle.LAVA, boss.location, 30, ability.radius / 2, 0.2, ability.radius / 2, 0.02)
@@ -262,7 +266,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 true
             }
             AbilityType.AURA -> {
-                val hit = nearbyPlayers(boss, ability.radius)
+                val hit = nearbyTargets(boss, ability.radius)
                 if (hit.isEmpty()) return false
                 world.spawnParticle(ability.particle ?: ability.effect?.let { Particle.WITCH } ?: Particle.FLAME, boss.location.add(0.0, 1.0, 0.0), 40, ability.radius / 2, 0.6, ability.radius / 2, 0.02)
                 world.playSound(boss.location, Sound.ENTITY_EVOKER_CAST_SPELL, 1f, 0.6f)
@@ -319,19 +323,23 @@ class BossFeature(private val plugin: FemMobsPlugin) {
     }
 
     /** Effect, fire and freezing that slam, aura and lightning put on the players they hit. */
-    private fun applyExtras(player: Player, ability: AbilitySpec) {
+    private fun applyExtras(player: LivingEntity, ability: AbilitySpec) {
         ability.effect?.let { player.addPotionEffect(PotionEffect(it, ability.durationTicks, ability.level - 1)) }
         if (ability.fireSeconds > 0) player.fireTicks = maxOf(player.fireTicks, ability.fireSeconds * 20)
         // Freeze ticks thaw 2 per tick outside powder snow, so this keeps the player fully frozen for about freeze-seconds.
         if (ability.freezeSeconds > 0) player.freezeTicks = maxOf(player.freezeTicks, player.maxFreezeTicks + ability.freezeSeconds * 40)
     }
 
-    /** The boss's current player target if it's in range, otherwise the nearest fightable player. */
-    private fun target(boss: LivingEntity, range: Double): Player? {
-        val current = (boss as? Mob)?.target as? Player
-        if (current != null && fightable(current) && current.world == boss.world && current.location.distanceSquared(boss.location) <= range * range) return current
-        return nearbyPlayers(boss, range).minByOrNull { it.location.distanceSquared(boss.location) }
+    /** The boss's current target if it's in range, otherwise the nearest fightable player (or test dummy). */
+    private fun target(boss: LivingEntity, range: Double): LivingEntity? {
+        val current = (boss as? Mob)?.target?.takeIf { (it is Player && fightable(it)) || SimulationFeature.isDummy(it) }
+        if (current != null && current.world == boss.world && current.location.distanceSquared(boss.location) <= range * range) return current
+        return nearbyTargets(boss, range).minByOrNull { it.location.distanceSquared(boss.location) }
     }
+
+    /** Players an ability can hit, plus `/femmobs simulate` test dummies. */
+    private fun nearbyTargets(boss: LivingEntity, radius: Double): List<LivingEntity> =
+        nearbyPlayers(boss, radius) + boss.location.getNearbyLivingEntities(radius) { SimulationFeature.isDummy(it) && !it.isDead }
 
     private fun nearbyPlayers(boss: LivingEntity, radius: Double, includeSpectators: Boolean = false): List<Player> =
         boss.location.getNearbyPlayers(radius).filter { includeSpectators || fightable(it) }
@@ -380,5 +388,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         const val MINION_TAG = "femmobs.minion"
         /** Every profile mob carries this plus its profile key, so bosses can be restored after a chunk reload. */
         const val PROFILE_TAG_PREFIX = "femmobs.profile."
+        /** True while a boss ability runs, so damage it deals can be told apart from melee. */
+        val inAbility: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
     }
 }

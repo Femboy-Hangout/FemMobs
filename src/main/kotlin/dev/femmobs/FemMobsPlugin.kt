@@ -72,6 +72,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private lateinit var bosses: BossFeature
     internal lateinit var structures: StructureFeature
     internal lateinit var stacker: StackFeature
+    internal lateinit var simulation: SimulationFeature
 
     internal val eventSpecs: Map<String, EventSpec> get() = settings.events
     internal val maxEventRadius: Int get() = settings.maxEventRadius
@@ -82,6 +83,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     internal val stackSettings: StackSettings get() = settings.stacking
 
     internal fun profileFor(key: String): MobProfile? = settings.profiles[key]
+    internal fun allProfiles(): Collection<MobProfile> = settings.profiles.values
 
     /** The profile a FemMobs mob was spawned from, via its `femmobs.profile.<key>` tag. */
     internal fun profileOf(entity: Entity): MobProfile? = entity.scoreboardTags
@@ -105,12 +107,14 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         structures = StructureFeature(this)
         structures.load()
         stacker = StackFeature(this)
+        simulation = SimulationFeature(this)
         events.applySchedule()
         structures.applySettings()
         stacker.applySettings()
         server.pluginManager.registerEvents(this, this)
         server.pluginManager.registerEvents(traders, this)
         server.pluginManager.registerEvents(stacker, this)
+        server.pluginManager.registerEvents(simulation, this)
         val adminPermission = server.pluginManager.getPermission(PERMISSION)
         if (adminPermission == null) {
             server.pluginManager.addPermission(Permission(PERMISSION, PermissionDefault.FALSE))
@@ -156,6 +160,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         .then(events.command())
         .then(structures.command())
         .then(stacker.command())
+        .then(simulation.command())
         .then(Commands.literal("help").executes { ctx -> sendHelp(ctx.sender) })
         .executes { ctx -> sendHelp(ctx.sender) }
         .build()
@@ -238,6 +243,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "/femmobs spawn <mob> [amount]" to "spawn a mob in front of you",
             "/femmobs structures [toggle|reset]" to "mobs that come back to structures",
             "/femmobs stacking [toggle]" to "merge nearby mobs into stacks",
+            "/femmobs simulate <boss|all> <sharpness|smite|both>" to "balance test: a maxed test knight fights bosses",
             "/femmobs trader" to "build and spawn custom traders",
             "/femmobs status" to "events, structures and stacking",
             "/femmobs cleanup" to "remove leftover mobs near players",
