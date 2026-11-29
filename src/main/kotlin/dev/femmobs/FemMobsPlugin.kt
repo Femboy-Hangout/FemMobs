@@ -376,6 +376,35 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             changed = true
             logger.info("Boss abilities now skip armor (boss-abilities-ignore-armor: true, config version 15).")
         }
+        // Version 16: escorts were deadlier than the bosses they guard, and "easy" invasions weren't.
+        if (oldVersion in 1 until 16) {
+            val notes = mutableListOf<String>()
+            if (config.getDouble("mobs.ravager.attributes.attack-damage", -1.0) == 8.5) {
+                config.set("mobs.ravager.attributes.attack-damage", 5.0); notes += "ravager attack 8.5 -> 5"
+            }
+            var plain = false
+            for (slot in listOf("helmet", "chestplate", "leggings", "boots")) {
+                val path = "mobs.grunt.equipment.$slot.enchantments"
+                val enchants = config.getConfigurationSection(path)
+                if (enchants != null && enchants.getKeys(false) == setOf("protection") && enchants.getInt("protection") == 2) { config.set(path, null); plain = true }
+            }
+            if (plain) notes += "grunt armor without Protection II"
+            fun roster(key: String) = config.getMapList("events.$key.roster").map { row -> row.entries.associate { it.key.toString() to it.value.toString() } }
+            fun replaceRoster(key: String, old: List<Pair<String, Int>>, new: List<Pair<String, Int>>) {
+                if (roster(key) == old.map { mapOf("profile" to it.first, "amount" to it.second.toString()) }) {
+                    config.set("events.$key.roster", new.map { mapOf("profile" to it.first, "amount" to it.second) }); notes += "$key escort"
+                }
+            }
+            replaceRoster("grunt_invasion", listOf("grunt" to 30), listOf("grunt" to 18))
+            replaceRoster("champion_battle", listOf("ravager" to 4, "archer" to 4), listOf("ravager" to 2, "grunt" to 2, "archer" to 4))
+            replaceRoster("molten_warden_battle", listOf("grunt" to 8, "ravager" to 2), listOf("grunt" to 9, "ravager" to 1))
+            replaceRoster("storm_battle", listOf("ravager" to 4, "grunt" to 4), listOf("ravager" to 2, "grunt" to 6))
+            if (config.getInt("events.invasion.mobs", -1) == 30) { config.set("events.invasion.mobs", 22); notes += "invasion 30 -> 22 mobs" }
+            if (notes.isNotEmpty()) {
+                changed = true
+                logger.info("Escorts and invasions rebalanced (config version 16): ${notes.joinToString(", ")}.")
+            }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1038,7 +1067,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 15
+        const val CONFIG_VERSION = 16
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",

@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 15
+config-version: 16
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -54,19 +54,15 @@ mobs:
         drop-chance: 0.0
       helmet:
         material: IRON_HELMET
-        enchantments: { protection: 2 }
         drop-chance: 0.0
       chestplate:
         material: IRON_CHESTPLATE
-        enchantments: { protection: 2 }
         drop-chance: 0.0
       leggings:
         material: IRON_LEGGINGS
-        enchantments: { protection: 2 }
         drop-chance: 0.0
       boots:
         material: IRON_BOOTS
-        enchantments: { protection: 2 }
         drop-chance: 0.0
     effects: []
 
@@ -115,7 +111,7 @@ mobs:
     scoreboard-tags: [forsaken.ravager]
     attributes:
       max-health: 55.0
-      attack-damage: 8.5
+      attack-damage: 5.0
       movement-speed: 0.26
     health: 55.0
     equipment:
@@ -722,7 +718,7 @@ events:
     # fixed: spawn `mobs` once; the event ends early when they are all killed.
     # keep-population: keep about `mobs` alive, replacing killed ones every `respawn-seconds`.
     mode: fixed
-    mobs: 30
+    mobs: 22
     respawn-seconds: 5
     duration-seconds: 600
     # Which mob profiles spawn. Two ways (pick one per event):
@@ -774,7 +770,7 @@ events:
     mode: fixed
     duration-seconds: 600
     roster:
-      - { profile: grunt, amount: 30 }
+      - { profile: grunt, amount: 18 }
     boss: none
     warnings-seconds: [60]
     boss-bar-color: WHITE
@@ -850,7 +846,8 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: ravager, amount: 4 }
+      - { profile: ravager, amount: 2 }
+      - { profile: grunt, amount: 2 }
       - { profile: archer, amount: 4 }
     boss: champion
     warnings-seconds: [60]
@@ -869,8 +866,8 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: grunt, amount: 8 }
-      - { profile: ravager, amount: 2 }
+      - { profile: grunt, amount: 9 }
+      - { profile: ravager, amount: 1 }
     boss: molten_warden
     warnings-seconds: [60]
     boss-bar-color: RED
@@ -945,8 +942,8 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: ravager, amount: 4 }
-      - { profile: grunt, amount: 4 }
+      - { profile: ravager, amount: 2 }
+      - { profile: grunt, amount: 6 }
     boss: storm_ronin
     warnings-seconds: [60]
     boss-bar-color: YELLOW
