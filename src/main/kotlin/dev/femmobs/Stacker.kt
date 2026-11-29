@@ -35,6 +35,8 @@ class StackSettings(
     val checkIntervalSeconds: Int,
     val maxStack: Map<StackSource, Int>,
     val ignoredTypes: Set<EntityType>,
+    /** false: the count only shows when looking at the mob (an always-visible name shows through walls). */
+    val nameAlwaysVisible: Boolean,
 ) {
     fun max(source: StackSource) = maxStack[source] ?: 1
 }
@@ -52,6 +54,7 @@ fun loadStackSettings(section: ConfigurationSection?): StackSettings {
             (section?.getInt("max-stack.${source.name.lowercase()}", DEFAULT_MAX.getValue(source)) ?: DEFAULT_MAX.getValue(source)).coerceIn(1, 500)
         },
         ignoredTypes = ignored,
+        nameAlwaysVisible = section?.getBoolean("name-always-visible", false) ?: false,
     )
 }
 
@@ -138,7 +141,8 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
         }
         val base = if (profile != null) Component.text(profile.name, profile.nameColor) else Component.translatable(entity.type.translationKey())
         entity.customName(mini.deserialize(plugin.chat.stackName, Placeholder.unparsed("count", size.toString()), Placeholder.component("mob", base)))
-        entity.isCustomNameVisible = true
+        // Minecraft draws always-visible names through blocks; by default the count only shows when looking at the stack.
+        entity.isCustomNameVisible = settings.nameAlwaysVisible
     }
 
     /** Moves as much of [from] into [into] as fits. Both must be on this thread. */
@@ -238,6 +242,8 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
             player.getNearbyEntities(SWEEP_RANGE, SWEEP_RANGE / 2, SWEEP_RANGE).asSequence()
                 .filterIsInstance<Mob>().filter { it.isValid && Bukkit.isOwnedByCurrentRegion(it) }.take(SWEEP_LIMIT).toList()
         } catch (e: IllegalStateException) { return }
+        val visible = settings.nameAlwaysVisible
+        mobs.forEach { mob -> if (sizeOf(mob) > 1 && mob.isCustomNameVisible != visible) mob.isCustomNameVisible = visible }
         mobs.mapNotNull { mob -> sourceOf(mob)?.takeIf { canStack(mob, it) }?.let { Triple(mob, it, kindOf(mob, it)) } }
             .groupBy { it.third }.values.filter { it.size > 1 }.forEach { group ->
                 val sorted = group.sortedByDescending { sizeOf(it.first) }

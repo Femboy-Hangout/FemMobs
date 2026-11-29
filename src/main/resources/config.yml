@@ -1091,5 +1091,8 @@ mob-stacking:
     natural: 4
     spawner: 30
     structure: 5
+  # false: a stack's count ("x5 Zombie") only shows when you look right at it. true: always shown, but
+  # Minecraft draws always-visible names through walls, so players can spot stacks behind blocks.
+  name-always-visible: false
   # Never stacked.
   ignore-types: [VILLAGER, WANDERING_TRADER, IRON_GOLEM, SNOW_GOLEM, ALLAY, ENDER_DRAGON, WITHER, WARDEN, ELDER_GUARDIAN, SHULKER, PIGLIN_BRUTE]
