@@ -431,6 +431,18 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (glowing.isNotEmpty()) { changed = true; logger.info("These mobs now glow (config version 18): ${glowing.keys.joinToString(", ")}.") }
         }
+        // Version 19: grunts hit softer and the Ravager Invasion is smaller.
+        if (oldVersion in 1 until 19) {
+            val notes = mutableListOf<String>()
+            if (config.getDouble("mobs.grunt.attributes.attack-damage", -1.0) == 4.5) {
+                config.set("mobs.grunt.attributes.attack-damage", 3.0); notes += "grunt attack 4.5 -> 3"
+            }
+            val ravagers = config.getMapList("events.ravager_invasion.roster")
+            if (ravagers.size == 1 && ravagers[0]["profile"]?.toString() == "ravager" && ravagers[0]["amount"]?.toString() == "12") {
+                config.set("events.ravager_invasion.roster", listOf(mapOf("profile" to "ravager", "amount" to 8))); notes += "ravager_invasion 12 -> 8 ravagers"
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 19: ${notes.joinToString(", ")}.") }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1093,7 +1105,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 18
+        const val CONFIG_VERSION = 19
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
