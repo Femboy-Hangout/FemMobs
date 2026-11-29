@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 13
+config-version: 14
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -148,6 +148,9 @@ mobs:
     name-visible: true
     persistent: true
     xp: 80
+    # Cancels this share (0 to 1) of Smite's extra damage. All FemMobs bosses are undead, so Smite
+    # stays the better choice, but at 0.5 it no longer makes them easy. 0 = normal Smite.
+    smite-resistance: 0.5
     scoreboard-tags: [forsaken.dreadbound]
     attributes:
       max-health: 94.0
@@ -191,17 +194,18 @@ mobs:
     name-visible: true
     persistent: true
     xp: 250
+    smite-resistance: 0.5
     glowing: true
     glow-color: gold
     scoreboard-tags: [forsaken.champion]
     attributes:
-      max-health: 215.0
+      max-health: 550.0
       attack-damage: 12.0
       movement-speed: 0.28
       knockback-resistance: 0.6
-      armor: 4.0
+      armor: 8.0
       scale: 1.4
-    health: 215.0
+    health: 550.0
     equipment:
       main-hand:
         material: DIAMOND_SWORD
@@ -210,23 +214,26 @@ mobs:
         material: SHIELD
         drop-chance: 0.0
       helmet:
-        material: NETHERITE_HELMET
+        material: LEATHER_HELMET
+        color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
       chestplate:
-        material: NETHERITE_CHESTPLATE
+        material: LEATHER_CHESTPLATE
+        color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
       leggings:
-        material: NETHERITE_LEGGINGS
+        material: LEATHER_LEGGINGS
+        color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
       boots:
-        material: NETHERITE_BOOTS
+        material: LEATHER_BOOTS
+        color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
-    effects:
-      - { type: RESISTANCE, amplifier: 0, duration-seconds: -1 }
+    effects: []
     boss:
       health-bar: YELLOW
       particle: WAX_ON
@@ -284,17 +291,18 @@ mobs:
     name-visible: true
     persistent: true
     xp: 250
+    smite-resistance: 0.5
     glowing: true
     glow-color: gold
     scoreboard-tags: [forsaken.molten_warden]
     attributes:
-      max-health: 260.0
+      max-health: 590.0
       attack-damage: 10.5
       movement-speed: 0.25
       knockback-resistance: 0.8
-      armor: 6.0
+      armor: 8.0
       scale: 1.5
-    health: 260.0
+    health: 590.0
     equipment:
       main-hand:
         material: MACE
@@ -303,15 +311,18 @@ mobs:
         material: MAGMA_BLOCK
         drop-chance: 0.0
       chestplate:
-        material: NETHERITE_CHESTPLATE
+        material: LEATHER_CHESTPLATE
+        color: '#3b2622'
         trim: { material: gold, pattern: rib }
         drop-chance: 0.0
       leggings:
-        material: NETHERITE_LEGGINGS
+        material: LEATHER_LEGGINGS
+        color: '#3b2622'
         trim: { material: gold, pattern: rib }
         drop-chance: 0.0
       boots:
-        material: NETHERITE_BOOTS
+        material: LEATHER_BOOTS
+        color: '#3b2622'
         trim: { material: gold, pattern: rib }
         drop-chance: 0.0
     effects:
@@ -349,17 +360,18 @@ mobs:
     name-visible: true
     persistent: true
     xp: 250
+    smite-resistance: 0.5
     glowing: true
     glow-color: dark_purple
     scoreboard-tags: [forsaken.cosmic_wraith]
     attributes:
-      max-health: 230.0
+      max-health: 590.0
       attack-damage: 9.0
       movement-speed: 0.3
       knockback-resistance: 0.4
       armor: 8.0
       scale: 1.25
-    health: 230.0
+    health: 590.0
     equipment:
       main-hand:
         material: NETHERITE_SWORD
@@ -429,17 +441,18 @@ mobs:
     name-visible: true
     persistent: true
     xp: 250
+    smite-resistance: 0.5
     glowing: true
     glow-color: dark_gray
     scoreboard-tags: [forsaken.hollow_reaper]
     attributes:
-      max-health: 240.0
+      max-health: 550.0
       attack-damage: 14.5
       movement-speed: 0.27
       knockback-resistance: 0.5
       armor: 8.0
       scale: 1.5
-    health: 240.0
+    health: 550.0
     equipment:
       main-hand:
         material: NETHERITE_HOE
@@ -496,17 +509,18 @@ mobs:
     name-visible: true
     persistent: true
     xp: 250
+    smite-resistance: 0.5
     glowing: true
     glow-color: aqua
     scoreboard-tags: [forsaken.frost_jarl]
     attributes:
-      max-health: 270.0
+      max-health: 490.0
       attack-damage: 9.0
       movement-speed: 0.23
       knockback-resistance: 0.9
-      armor: 10.0
+      armor: 4.0
       scale: 1.6
-    health: 270.0
+    health: 490.0
     equipment:
       main-hand:
         material: DIAMOND_AXE
@@ -568,17 +582,18 @@ mobs:
     name-visible: true
     persistent: true
     xp: 250
+    smite-resistance: 0.5
     glowing: true
     glow-color: yellow
     scoreboard-tags: [forsaken.storm_ronin]
     attributes:
-      max-health: 220.0
+      max-health: 520.0
       attack-damage: 9.0
       movement-speed: 0.33
       knockback-resistance: 0.3
       armor: 6.0
       scale: 1.2
-    health: 220.0
+    health: 520.0
     equipment:
       main-hand:
         material: NETHERITE_SWORD
@@ -618,17 +633,18 @@ mobs:
     name-visible: true
     persistent: true
     xp: 250
+    smite-resistance: 0.5
     glowing: true
     glow-color: dark_green
     scoreboard-tags: [forsaken.venom_stalker]
     attributes:
-      max-health: 210.0
+      max-health: 620.0
       attack-damage: 10.0
       movement-speed: 0.32
       knockback-resistance: 0.3
       armor: 6.0
       scale: 1.3
-    health: 210.0
+    health: 620.0
     equipment:
       main-hand:
         material: IRON_SWORD

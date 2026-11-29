@@ -75,6 +75,8 @@ data class MobProfile(
     val boss: BossSpec? = null,
     /** Experience dropped on death; null keeps the vanilla amount. */
     val xp: Int? = null,
+    /** Share (0 to 1) of Smite's extra damage this mob ignores. */
+    val smiteResistance: Double = 0.0,
 ) {
     fun applyTo(entity: LivingEntity, logger: Logger) {
         entity.customName(Component.text(name, nameColor))
@@ -234,6 +236,7 @@ fun loadMobProfile(key: String, section: ConfigurationSection): MobProfile {
         },
         boss = section.getConfigurationSection("boss")?.let { loadBossSpec("mobs.$key.boss", it) },
         xp = if (section.contains("xp")) section.getInt("xp").coerceIn(0, 100_000) else null,
+        smiteResistance = section.getDouble("smite-resistance", 0.0).coerceIn(0.0, 1.0),
     )
 }
 

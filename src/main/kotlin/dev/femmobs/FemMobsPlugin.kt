@@ -27,7 +27,9 @@ import org.bukkit.entity.Projectile
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.enchantments.Enchantment
 import org.bukkit.event.entity.EntityDamageByEntityEvent
+import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityDeathEvent
 import org.bukkit.event.entity.EntityRemoveEvent
 import org.bukkit.event.entity.EntityTransformEvent
@@ -323,6 +325,42 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 logger.info("Structure respawns (config version 13): added ${added.joinToString(", ").ifEmpty { "nothing" }}; turned on ${switchedOn.joinToString(", ").ifEmpty { "nothing" }}.")
             }
         }
+        // Version 14: bosses rebalanced for maxed netherite players (see BOSS_REBALANCE_V14).
+        if (oldVersion in 1 until 14) {
+            val notes = mutableListOf<String>()
+            BOSS_HEALTH_V14.forEach { (mob, change) ->
+                if (config.getDouble("mobs.$mob.attributes.max-health", -1.0) == change.first) {
+                    config.set("mobs.$mob.attributes.max-health", change.second)
+                    if (config.getDouble("mobs.$mob.health", -1.0) == change.first) config.set("mobs.$mob.health", change.second)
+                    notes += "$mob ${change.first.toInt()} -> ${change.second.toInt()} HP"
+                }
+            }
+            (BOSS_HEALTH_V14.keys + "dreadbound").forEach { mob ->
+                if (config.contains("mobs.$mob", true) && !config.contains("mobs.$mob.smite-resistance", true)) config.set("mobs.$mob.smite-resistance", 0.5)
+            }
+            // Real netherite made two bosses four times tougher than the rest; the same look in dyed leather.
+            for ((mob, color, oldArmor) in listOf(Triple("champion", "#3c3a3e", 4.0), Triple("molten_warden", "#3b2622", 6.0))) {
+                var swapped = false
+                for (slot in listOf("helmet", "chestplate", "leggings", "boots")) {
+                    val path = "mobs.$mob.equipment.$slot"
+                    val material = config.getString("$path.material") ?: continue
+                    if (material.uppercase().startsWith("NETHERITE_")) {
+                        config.set("$path.material", "LEATHER_" + material.uppercase().removePrefix("NETHERITE_"))
+                        config.set("$path.color", color)
+                        swapped = true
+                    }
+                }
+                if (config.getDouble("mobs.$mob.attributes.armor", -1.0) == oldArmor) config.set("mobs.$mob.attributes.armor", 8.0)
+                if (swapped) notes += "$mob wears dyed leather instead of netherite"
+            }
+            val championEffects = config.getMapList("mobs.champion.effects")
+            if (championEffects.size == 1 && championEffects[0]["type"]?.toString()?.uppercase() == "RESISTANCE") {
+                config.set("mobs.champion.effects", emptyList<Any>()); notes += "champion without Resistance"
+            }
+            if (config.getDouble("mobs.frost_jarl.attributes.armor", -1.0) == 10.0) { config.set("mobs.frost_jarl.attributes.armor", 4.0); notes += "frost_jarl armor 10 -> 4" }
+            changed = true
+            logger.info("Bosses rebalanced (config version 14): ${notes.joinToString(", ").ifEmpty { "kept your own values" }}; smite-resistance 0.5.")
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -559,6 +597,22 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     @EventHandler(ignoreCancelled = true)
     fun onItemMerge(event: ItemMergeEvent) = events.onItemMerge(event)
+
+    /**
+     * Smite resistance: a melee hit with a Smite weapon on a mob with `smite-resistance` loses that share of
+     * Smite's bonus (2.5 per level). The hit is scaled as a whole, so half-charged swings and crits stay fair.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onSmiteHit(event: EntityDamageByEntityEvent) {
+        if (event.cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK && event.cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return
+        val player = event.damager as? Player ?: return
+        val resistance = profileOf(event.entity)?.smiteResistance?.takeIf { it > 0 } ?: return
+        val level = player.inventory.itemInMainHand.getEnchantmentLevel(Enchantment.SMITE)
+        if (level <= 0) return
+        val bonus = 2.5 * level
+        val full = (player.getAttribute(Attribute.ATTACK_DAMAGE)?.value ?: 1.0) + bonus
+        event.damage = event.damage * (full - bonus * resistance) / full
+    }
 
     /** Tracks who takes part in events (melee or projectiles). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -957,7 +1011,14 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 13
+        const val CONFIG_VERSION = 14
+
+        /** Version 14 boss health: old default to new (about 40 s for a maxed netherite player with Sharpness V). */
+        val BOSS_HEALTH_V14 = mapOf(
+            "champion" to (215.0 to 550.0), "molten_warden" to (260.0 to 590.0), "cosmic_wraith" to (230.0 to 590.0),
+            "hollow_reaper" to (240.0 to 550.0), "frost_jarl" to (270.0 to 490.0), "storm_ronin" to (220.0 to 520.0),
+            "venom_stalker" to (210.0 to 620.0),
+        )
 
         /** Version 11 melee damage per boss: old default to new. */
         val BOSS_DAMAGE_V11 = mapOf(
