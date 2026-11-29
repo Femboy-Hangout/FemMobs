@@ -15,6 +15,8 @@ import org.bukkit.Registry
 import org.bukkit.Sound
 import org.bukkit.attribute.Attribute
 import org.bukkit.configuration.ConfigurationSection
+import org.bukkit.damage.DamageSource
+import org.bukkit.damage.DamageType
 import org.bukkit.entity.Entity
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Mob
@@ -246,7 +248,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 world.spawnParticle(ability.particle ?: Particle.LAVA, boss.location, 30, ability.radius / 2, 0.2, ability.radius / 2, 0.02)
                 world.playSound(boss.location, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.7f)
                 hit.forEach { player ->
-                    if (ability.damage > 0) player.damage(ability.damage, boss)
+                    if (ability.damage > 0) hurt(player, ability.damage, boss)
                     val away = player.location.toVector().subtract(boss.location.toVector()).setY(0)
                     val push = (if (away.lengthSquared() < 0.01) Vector(0.0, 0.0, 0.0) else away.normalize().multiply(ability.power * 0.8))
                     player.velocity = push.setY(0.35 + ability.power * 0.35)
@@ -272,7 +274,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 world.playSound(boss.location, Sound.ENTITY_EVOKER_CAST_SPELL, 1f, 0.6f)
                 hit.forEach { player ->
                     applyExtras(player, ability)
-                    if (ability.damage > 0) player.damage(ability.damage, boss)
+                    if (ability.damage > 0) hurt(player, ability.damage, boss)
                 }
                 true
             }
@@ -307,7 +309,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             }
             AbilityType.LIGHTNING -> {
                 world.strikeLightningEffect(target.location)
-                if (ability.damage > 0) target.damage(ability.damage, boss)
+                if (ability.damage > 0) hurt(target, ability.damage, boss)
                 applyExtras(target, ability)
                 true
             }
@@ -320,6 +322,15 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 true
             }
         }
+    }
+
+    /**
+     * Ability damage. With `boss-abilities-ignore-armor` it skips armor (Protection, Resistance and difficulty
+     * still count): armor shrinks small hits the most, so against netherite a 6-damage ability did almost nothing.
+     */
+    private fun hurt(target: LivingEntity, amount: Double, boss: LivingEntity) {
+        if (!plugin.abilitiesIgnoreArmor) { target.damage(amount, boss); return }
+        target.damage(amount, DamageSource.builder(DamageType.MAGIC).withCausingEntity(boss).withDirectEntity(boss).build())
     }
 
     /** Effect, fire and freezing that slam, aura and lightning put on the players they hit. */

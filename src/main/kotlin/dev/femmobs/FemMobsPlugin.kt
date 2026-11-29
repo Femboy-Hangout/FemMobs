@@ -60,6 +60,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val maxEventRadius: Int,
         val schedule: ScheduleSpec,
         val noSpawnZones: NoSpawnZones,
+        val abilitiesIgnoreArmor: Boolean,
         val chat: ChatMessages,
         val structures: StructureSettings,
         val stacking: StackSettings,
@@ -78,6 +79,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     internal val maxEventRadius: Int get() = settings.maxEventRadius
     internal val schedule: ScheduleSpec get() = settings.schedule
     internal val noSpawnZones: NoSpawnZones get() = settings.noSpawnZones
+    internal val abilitiesIgnoreArmor: Boolean get() = settings.abilitiesIgnoreArmor
     internal val chat: ChatMessages get() = settings.chat
     internal val structureSettings: StructureSettings get() = settings.structures
     internal val stackSettings: StackSettings get() = settings.stacking
@@ -243,7 +245,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "/femmobs spawn <mob> [amount]" to "spawn a mob in front of you",
             "/femmobs structures [toggle|reset]" to "mobs that come back to structures",
             "/femmobs stacking [toggle]" to "merge nearby mobs into stacks",
-            "/femmobs simulate <boss|all> <sharpness|smite|both>" to "balance test: a maxed test knight fights bosses",
+            "/femmobs simulate <boss|all> <sharpness|smite|iron|both|all>" to "balance test: a test knight fights bosses",
             "/femmobs trader" to "build and spawn custom traders",
             "/femmobs status" to "events, structures and stacking",
             "/femmobs cleanup" to "remove leftover mobs near players",
@@ -366,6 +368,13 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             if (config.getDouble("mobs.frost_jarl.attributes.armor", -1.0) == 10.0) { config.set("mobs.frost_jarl.attributes.armor", 4.0); notes += "frost_jarl armor 10 -> 4" }
             changed = true
             logger.info("Bosses rebalanced (config version 14): ${notes.joinToString(", ").ifEmpty { "kept your own values" }}; smite-resistance 0.5.")
+        }
+        // Version 15: boss ability damage skips armor (Protection still counts).
+        if (oldVersion in 1 until 15 && !config.contains("boss-abilities-ignore-armor", true)) {
+            config.set("boss-abilities-ignore-armor", true)
+            config.setComments("boss-abilities-ignore-armor", BOSS_ABILITY_ARMOR_COMMENT)
+            changed = true
+            logger.info("Boss abilities now skip armor (boss-abilities-ignore-armor: true, config version 15).")
         }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
@@ -579,7 +588,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius)
         Msg.prefix = chat.prefix
-        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), chat,
+        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), config.getBoolean("boss-abilities-ignore-armor", true), chat,
             loadStructureSettings(config.getConfigurationSection("structures"), profiles), loadStackSettings(config.getConfigurationSection("mob-stacking")))
     }
 
@@ -1017,7 +1026,13 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 14
+        const val CONFIG_VERSION = 15
+
+        val BOSS_ABILITY_ARMOR_COMMENT = listOf(
+            "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
+            "still reduce it. Armor shrinks small hits the most, so without this a 6-damage lightning strike does",
+            "about a quarter heart to netherite. false: abilities hit like melee.",
+        )
 
         /** Version 14 boss health: old default to new (about 40 s for a maxed netherite player with Sharpness V). */
         val BOSS_HEALTH_V14 = mapOf(
