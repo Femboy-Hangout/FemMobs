@@ -305,6 +305,24 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 logger.info("Added '$section' to config.yml (config version 12). Turn it off with $section.enabled: false.")
             }
         }
+        // Version 13 added more structure types and turned temples and ancient cities on.
+        if (oldVersion in 1 until 13 && config.contains("structures.types", true)) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            val from = bundled.getConfigurationSection("structures.types")!!
+            val to = config.getConfigurationSection("structures.types")!!
+            val added = from.getKeys(false).filter { !to.contains(it, true) }
+            added.forEach { key ->
+                copySection(from.getConfigurationSection(key)!!, to.createSection(key))
+                from.getComments(key).takeIf { it.isNotEmpty() }?.let { to.setComments(key, it) }
+            }
+            val switchedOn = listOf("temple", "ancient_city").filter { config.contains("structures.types.$it.enabled", true) && !config.getBoolean("structures.types.$it.enabled") }
+            switchedOn.forEach { config.set("structures.types.$it.enabled", true) }
+            if (added.isNotEmpty() || switchedOn.isNotEmpty()) {
+                changed = true
+                logger.info("Structure respawns (config version 13): added ${added.joinToString(", ").ifEmpty { "nothing" }}; turned on ${switchedOn.joinToString(", ").ifEmpty { "nothing" }}.")
+            }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -772,8 +790,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     /** Structure respawns (all, and per type) and mob stacking, each a click to turn on or off. */
     private fun openWorldMenu(player: Player) {
         val s = settings.structures
-        val menu = Menu(4, "FemMobs • World mobs")
-        menu.set(10, Menu.icon(if (s.enabled) Material.MOSSY_STONE_BRICKS else Material.CRACKED_STONE_BRICKS, "Structure respawns · ${onOff(s.enabled)}",
+        val menu = Menu(6, "FemMobs • World mobs")
+        menu.set(11, Menu.icon(if (s.enabled) Material.MOSSY_STONE_BRICKS else Material.CRACKED_STONE_BRICKS, "Structure respawns · ${onOff(s.enabled)}",
             if (s.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
             Menu.field("Active now", "${structures.activeCount} structures, ${structures.aliveTotal}/${s.maxMobsTotal} mobs"),
             Menu.field("Resting (cleared)", "${structures.restingCount}"),
@@ -783,8 +801,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: turn ${onOff(!s.enabled)}"),
         ))) { p, _ -> structures.toggle(p, null); reopenWorldMenu(p) }
-        s.types.values.take(6).forEachIndexed { index, type ->
-            menu.set(12 + index, Menu.icon(toggleIcon(type.enabled), "${type.name} · ${onOff(type.enabled)}",
+        // Structure types fill rows 3 to 5 (up to 27 of them).
+        s.types.values.take(27).forEachIndexed { index, type ->
+            menu.set(18 + index, Menu.icon(toggleIcon(type.enabled), "${type.name} · ${onOff(type.enabled)}",
                 if (type.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
                 Menu.field("Mobs", "${type.mobsPerClear} per clear, ${type.maxAlive} at once (+${type.extraPerPlayer}/player)"),
                 Menu.field("Rests", "${type.cooldownMinutes} min after a clear"),
@@ -795,7 +814,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             ))) { p, _ -> structures.toggle(p, type.key); reopenWorldMenu(p) }
         }
         val st = settings.stacking
-        menu.set(19, Menu.icon(if (st.enabled) Material.SLIME_BALL else Material.GRAY_DYE, "Mob stacking · ${onOff(st.enabled)}",
+        menu.set(15, Menu.icon(if (st.enabled) Material.SLIME_BALL else Material.GRAY_DYE, "Mob stacking · ${onOff(st.enabled)}",
             if (st.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
             Menu.field("Biggest stacks", "natural ${st.max(StackSource.NATURAL)}, spawners ${st.max(StackSource.SPAWNER)}, structures ${st.max(StackSource.STRUCTURE)}"),
             Menu.field("Merge distance", "${st.mergeRadius} blocks"),
@@ -805,8 +824,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             Component.empty(),
             Menu.hint("Click: turn ${onOff(!st.enabled)}"),
         ))) { p, _ -> stacker.toggle(p); reopenWorldMenu(p) }
-        menu.set(27, Menu.back("Back to menu")) { p, _ -> openMainMenu(p) }
-        menu.set(31, Menu.icon(Material.PAPER, "Fine-tuning", NamedTextColor.YELLOW, listOf(
+        menu.set(Menu.BACK_SLOT, Menu.back("Back to menu")) { p, _ -> openMainMenu(p) }
+        menu.set(49, Menu.icon(Material.PAPER, "Fine-tuning", NamedTextColor.YELLOW, listOf(
             Menu.line("Edit 'structures' and 'mob-stacking'"),
             Menu.line("in config.yml, then /femmobs reload."),
         )))
@@ -938,7 +957,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 12
+        const val CONFIG_VERSION = 13
 
         /** Version 11 melee damage per boss: old default to new. */
         val BOSS_DAMAGE_V11 = mapOf(

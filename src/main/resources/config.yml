@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 12
+config-version: 13
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -1045,7 +1045,7 @@ structures:
         archer: 2
         dreadbound: 1
     temple:
-      enabled: false
+      enabled: true
       name: Temple
       structures: [minecraft:desert_pyramid, minecraft:jungle_pyramid]
       cooldown-minutes: 30
@@ -1058,7 +1058,7 @@ structures:
         skeleton: 2
         grunt: 2
     ancient_city:
-      enabled: false
+      enabled: true
       name: Ancient City
       structures: [minecraft:ancient_city]
       cooldown-minutes: 60
@@ -1071,6 +1071,89 @@ structures:
         stray: 2
         archer: 2
         dreadbound: 1
+    igloo:
+      enabled: true
+      name: Igloo
+      structures: [minecraft:igloo]
+      cooldown-minutes: 30
+      mobs-per-clear: 6
+      clear-percent: 80
+      max-alive: 4
+      extra-per-player: 1
+      mobs:
+        stray: 3
+        frost_wisp: 1
+    mineshaft:
+      enabled: true
+      name: Abandoned Mineshaft
+      structures: [minecraft:mineshaft, minecraft:mineshaft_mesa]
+      cooldown-minutes: 45
+      mobs-per-clear: 20
+      clear-percent: 80
+      max-alive: 6
+      extra-per-player: 2
+      mobs:
+        zombie: 3
+        skeleton: 2
+        cave_spider: 2
+        grunt: 2
+        venom_spider: 1
+    trail_ruins:
+      enabled: true
+      name: Trail Ruins
+      structures: [minecraft:trail_ruins]
+      cooldown-minutes: 30
+      mobs-per-clear: 8
+      clear-percent: 75
+      max-alive: 5
+      extra-per-player: 1
+      mobs:
+        husk: 3
+        skeleton: 2
+        grunt: 2
+    shipwreck:
+      enabled: true
+      name: Shipwreck
+      # Only wrecks on a beach: mobs need dry floor, so underwater wrecks get none.
+      structures: [minecraft:shipwreck_beached]
+      cooldown-minutes: 30
+      mobs-per-clear: 6
+      clear-percent: 80
+      max-alive: 4
+      extra-per-player: 1
+      mobs:
+        drowned: 3
+        skeleton: 2
+    ruined_portal:
+      enabled: true
+      name: Ruined Portal
+      structures: [minecraft:ruined_portal, minecraft:ruined_portal_desert, minecraft:ruined_portal_jungle,
+        minecraft:ruined_portal_mountain, minecraft:ruined_portal_swamp, minecraft:ruined_portal_nether]
+      cooldown-minutes: 30
+      mobs-per-clear: 5
+      clear-percent: 80
+      max-alive: 4
+      extra-per-player: 1
+      mobs:
+        zombified_piglin: 2
+        piglin: 2
+        grunt: 1
+    end_city:
+      enabled: true
+      name: End City
+      structures: [minecraft:end_city]
+      cooldown-minutes: 45
+      mobs-per-clear: 20
+      clear-percent: 80
+      max-alive: 6
+      extra-per-player: 2
+      mobs:
+        enderman: 3
+        cosmic_shade: 2
+        archer: 2
+    # Left out on purpose: villages (hostile mobs in villages and towns built there), ocean monuments and
+    # underwater ruins/wrecks (mobs need dry floor), trial chambers (own spawners), and fortresses, bastions,
+    # pillager outposts and witch huts (vanilla already respawns their mobs). Add any of them like the above.
 
 # ---------------------------------------------------------------- mob stacking
 # Mobs of the same kind standing close together merge into one mob with a count ("x5 Zombie"), so the
