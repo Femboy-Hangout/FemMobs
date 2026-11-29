@@ -62,7 +62,16 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         IRON("iron Protection II, Sharpness III iron sword", 6.0, 2.0, Material.IRON_SWORD, Enchantment.SHARPNESS, 3, "IRON", 2),
     }
 
-    private inner class Duel(val title: String, val weapon: Weapon, val knight: LivingEntity, val origin: Location, val isEvent: Boolean) {
+    /** One `/femmobs simulate` run: says when every fight in it is over, with a short summary. */
+    private inner class Batch(val sender: CommandSender, val total: Int) {
+        val done = AtomicInteger(0)
+        val results = java.util.Collections.synchronizedList(mutableListOf<String>())
+    }
+
+    private inner class Duel(
+        val title: String, val weapon: Weapon, val knight: LivingEntity, val origin: Location, val isEvent: Boolean,
+        val batch: Batch, val saved: List<org.bukkit.block.BlockState>,
+    ) {
         val enemies: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
         val total: Int get() = spawned
         var spawned = 0
@@ -78,7 +87,6 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
 
     private val byEnemy = ConcurrentHashMap<UUID, Duel>()
     private val byKnight = ConcurrentHashMap<UUID, Duel>()
-    @Volatile private var reportTo: CommandSender? = null
 
     /** True for the knight and the mobs it fights; their deaths aren't announced. */
     fun isSimulated(entity: Entity) = TAG in entity.scoreboardTags || isDummy(entity)
@@ -137,12 +145,12 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         if (keys.isEmpty()) { plugin.tell(sender, "Unknown boss '$bossArg'. Bosses: ${bossKeys().joinToString(", ")}, or all."); return }
         val weapons = kitsFor(sender, kitArg) ?: return
         var index = 0
+        val batch = Batch(sender, keys.size * weapons.size)
         for (key in keys) for (weapon in weapons) {
             val profile = plugin.profileFor(key)!!
-            launch(row(at, index++), "${profile.name} vs ${weapon.label}", weapon, isEvent = false) { listOf(profile) }
+            launch(row(at, index++), "${profile.name} vs ${weapon.label}", weapon, isEvent = false, batch) { listOf(profile) }
         }
-        reportTo = sender
-        plugin.tell(sender, "Started $index simulated fight(s). Results go to the server log (and to you) as each one ends, at most 5 minutes.")
+        plugin.tell(sender, "Started $index simulated fight(s). Each result comes as it ends (at most 5 minutes), then a summary; the arenas are removed afterwards.")
     }
 
     private fun startEvents(sender: CommandSender, at: Location, eventArg: String, kitArg: String) {
@@ -151,29 +159,29 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         if (specs.isEmpty()) { plugin.tell(sender, "Unknown event '$eventArg'. Events: ${plugin.eventSpecs.keys.joinToString(", ")}, or all."); return }
         val weapons = kitsFor(sender, kitArg) ?: return
         var index = 0
+        val batch = Batch(sender, specs.size * weapons.size)
         for (spec in specs) for (weapon in weapons) {
-            launch(row(at, index++), "${spec.name} (${spec.difficulty.label}) vs ${weapon.label}", weapon, isEvent = true) {
+            launch(row(at, index++), "${spec.name} (${spec.difficulty.label}) vs ${weapon.label}", weapon, isEvent = true, batch) {
                 val roster = if (spec.exact) spec.roster.flatMap { entry -> List(entry.amount!!) { entry.profile } } else List(spec.mobs) { spec.pickProfile() }
                 roster + listOfNotNull(spec.boss)
             }
         }
-        reportTo = sender
-        plugin.tell(sender, "Started $index simulated event(s), each with its whole roster at once. Results go to the server log (and to you).")
+        plugin.tell(sender, "Started $index simulated event(s), each with its whole roster at once. Each result comes as it ends, then a summary; the arenas are removed afterwards.")
     }
 
     /** Arenas side by side, 48 blocks apart along X. */
     private fun row(at: Location, index: Int) = Location(at.world, at.blockX + index * 48.0 + 0.5, at.blockY.toDouble(), at.blockZ + 0.5)
 
-    private fun launch(origin: Location, title: String, weapon: Weapon, isEvent: Boolean, roster: () -> List<MobProfile>) {
+    private fun launch(origin: Location, title: String, weapon: Weapon, isEvent: Boolean, batch: Batch, roster: () -> List<MobProfile>) {
         val world = origin.world
         val chunks = (-1..1).flatMap { dx -> (-1..1).map { dz -> (origin.blockX shr 4) + dx to (origin.blockZ shr 4) + dz } }
         CompletableFuture.allOf(*chunks.map { (cx, cz) -> world.getChunkAtAsync(cx, cz) }.toTypedArray()).whenComplete { _, _ ->
             Bukkit.getRegionScheduler().execute(plugin, origin) {
                 // Vanilla stops running mobs in a world with no players unless chunks are force-loaded.
                 chunks.forEach { (cx, cz) -> world.getChunkAt(cx, cz).isForceLoaded = true }
-                buildArena(world, origin)
+                val saved = buildArena(world, origin)
                 val knight = world.spawn(origin.clone().add(-6.0, 0.0, 0.0), Vindicator::class.java) { dressKnight(it, weapon) }
-                val duel = Duel(title, weapon, knight, origin, isEvent)
+                val duel = Duel(title, weapon, knight, origin, isEvent, batch, saved)
                 byKnight[knight.uniqueId] = duel
                 val random = ThreadLocalRandom.current()
                 roster().forEachIndexed { i, profile ->
@@ -189,14 +197,24 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         }
     }
 
-    /** A 21x21 floor with 6-high walls and a clear inside. */
-    private fun buildArena(world: World, origin: Location) {
+    /**
+     * A 21x21 floor with 6-high walls and a clear inside. Returns what was there before (block states keep chest
+     * contents and the like), so [restoreArena] can put it all back. No physics, so sand above doesn't fall in.
+     */
+    private fun buildArena(world: World, origin: Location): List<org.bukkit.block.BlockState> {
         val y = origin.blockY
+        val saved = ArrayList<org.bukkit.block.BlockState>(21 * 21 * 8)
+        for (x in -10..10) for (z in -10..10) for (dy in -1..6) saved += world.getBlockAt(origin.blockX + x, y + dy, origin.blockZ + z).state
         for (x in -10..10) for (z in -10..10) {
             val wall = x == -10 || x == 10 || z == -10 || z == 10
-            world.getBlockAt(origin.blockX + x, y - 1, origin.blockZ + z).type = Material.SMOOTH_STONE
-            for (dy in 0..6) world.getBlockAt(origin.blockX + x, y + dy, origin.blockZ + z).type = if (wall && dy < 6) Material.BARRIER else Material.AIR
+            world.getBlockAt(origin.blockX + x, y - 1, origin.blockZ + z).setType(Material.SMOOTH_STONE, false)
+            for (dy in 0..6) world.getBlockAt(origin.blockX + x, y + dy, origin.blockZ + z).setType(if (wall && dy < 6) Material.BARRIER else Material.AIR, false)
         }
+        return saved
+    }
+
+    private fun restoreArena(duel: Duel) {
+        duel.saved.forEach { runCatching { it.update(true, false) } }
     }
 
     private fun dressKnight(knight: Vindicator, weapon: Weapon) {
@@ -324,13 +342,28 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         )
         if (duel.abilities.isNotEmpty()) lines += "  abilities: " + duel.abilities.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${it.value.get()}" }
         lines.forEach { plugin.logger.info(it) }
-        reportTo?.takeIf { it is Player }?.let { target -> lines.forEach { plugin.tell(target, it) } }
+        val sender = duel.batch.sender
+        if (sender is Player) lines.forEach { plugin.tell(sender, it) }
+        duel.batch.results += "${duel.title}: ${seconds}s, ${fmt(lost / 2)} hearts" + if (left.isEmpty()) "" else " ($why)"
         // Clean up the knight, survivors, minions and drops in the arena.
         (left + duel.knight).forEach { e -> e.scheduler.run(plugin, { if (e.isValid) e.remove() }, null) }
         Bukkit.getRegionScheduler().runDelayed(plugin, duel.origin, {
             duel.origin.getNearbyEntities(12.0, 8.0, 12.0).filter { it !is Player }.forEach { it.remove() }
+            restoreArena(duel)
             (-1..1).forEach { dx -> (-1..1).forEach { dz -> duel.origin.world.getChunkAt((duel.origin.blockX shr 4) + dx, (duel.origin.blockZ shr 4) + dz).isForceLoaded = false } }
+            if (duel.batch.done.incrementAndGet() == duel.batch.total) summary(duel.batch)
         }, 40L)
+    }
+
+    /** Every fight in the run has ended and its arena is gone. */
+    private fun summary(batch: Batch) {
+        val lines = listOf("[simulate] All ${batch.total} fight(s) are done and their arenas are removed. Hearts a player would have lost:") +
+            batch.results.sorted().map { "  $it" }
+        lines.forEach { plugin.logger.info(it) }
+        if (batch.sender is Player) {
+            batch.sender.sendMessage(Msg.line("All ${batch.total} simulated fight(s) are done; the arenas are removed.", Msg.Tone.SUCCESS))
+            batch.results.sorted().forEach { batch.sender.sendMessage(Msg.detail(it)) }
+        }
     }
 
     private fun fmt(value: Double) = "%.1f".format(java.util.Locale.ROOT, value)
