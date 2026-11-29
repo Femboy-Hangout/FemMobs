@@ -17,6 +17,7 @@ import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.command.CommandSender
 import org.bukkit.command.ConsoleCommandSender
+import org.bukkit.command.RemoteConsoleCommandSender
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Entity
@@ -159,8 +160,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     private val CommandContext<CommandSourceStack>.sender: CommandSender get() = source.sender
 
-    /** femmobs.admin defaults to false (grant it with LuckPerms); the server console is always allowed. */
-    private fun isAdmin(sender: CommandSender) = sender is ConsoleCommandSender || sender.hasPermission(PERMISSION)
+    /** femmobs.admin defaults to false (grant it with LuckPerms); the server console (also over RCON) is always allowed. */
+    private fun isAdmin(sender: CommandSender) = sender is ConsoleCommandSender || sender is RemoteConsoleCommandSender || sender.hasPermission(PERMISSION)
 
     private val mobSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
         settings.profiles.keys.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
