@@ -48,6 +48,7 @@ FemMobs adds custom mobs and bosses to the server and runs them as **server even
 - 2.1.0 is on the `test-server` branch only. Tested headless on the local test server: config upgrade from version 11 (with comments), commands, toggles, reload. Not yet seen with a player: structure detection and spawning, the three structure messages, stacking at spawners and natural spawns, stack deaths. Merge into `main` after an in-game test.
 
 - Not yet seen in a real fight: boss abilities, participation rewards (need 2 players), the GUI menus, and the trader builder (`/femmobs trader create test`; then remove the `[trader]` log lines).
+- Boss balance (config version 14): tuned so a player in Protection IV netherite with Sharpness V needs about 40 s per boss solo (about 31 s with Smite V). Champion and Molten Warden wear dyed leather instead of netherite (real netherite made them 4x tougher), the Champion lost Resistance, the Frost Jarl has 4 armor. `smite-resistance: 0.5` on every boss and the Dreadbound cancels half of Smite's bonus (`FemMobsPlugin.onSmiteHit`); all bosses are undead.
 - Playtest balance; abilities, escorts and chances are one-line config changes.
 - Not tested with players: a full end-of-event line (leaderboard, rewards) and the manual-start no-spawn-zone messages.
 - Open ideas: skip Lands claims when picking scheduled spots (needs the Lands API); glow colors (Hollow Reaper dark gray is hard to see at night; Champion and Molten Warden are both gold).
