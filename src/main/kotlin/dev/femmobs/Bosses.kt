@@ -296,7 +296,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             }
             AbilityType.TELEPORT -> {
                 val behind = target.location.clone().subtract(target.location.direction.setY(0).normalize().multiply(2.0))
-                if (!Bukkit.isOwnedByCurrentRegion(behind) || !standable(behind)) return false
+                if (!Bukkit.isOwnedByCurrentRegion(behind) || !roomFor(boss, behind)) return false
                 behind.yaw = target.location.yaw
                 world.spawnParticle(Particle.PORTAL, boss.location.add(0.0, 1.0, 0.0), 40, 0.4, 0.8, 0.4, 0.3)
                 world.playSound(boss.location, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.7f)
@@ -370,6 +370,24 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             }
         }
         return null
+    }
+
+    /**
+     * Room for this mob's whole body at [feet]: bosses are scaled up past 2 blocks tall and 1 wide, and used to
+     * teleport into spots where they suffocated (low ceilings, next to walls).
+     */
+    private fun roomFor(mob: LivingEntity, feet: Location): Boolean {
+        if (!standable(feet)) return false
+        val height = kotlin.math.ceil(mob.height).toInt().coerceAtLeast(2)
+        val half = mob.width / 2
+        val world = feet.world
+        for (x in kotlin.math.floor(feet.x - half).toInt()..kotlin.math.floor(feet.x + half).toInt())
+            for (z in kotlin.math.floor(feet.z - half).toInt()..kotlin.math.floor(feet.z + half).toInt())
+                for (dy in 0 until height) {
+                    val block = world.getBlockAt(x, feet.blockY + dy, z)
+                    if (!block.isPassable || block.isLiquid) return false
+                }
+        return true
     }
 
     private fun standable(feet: Location): Boolean {
