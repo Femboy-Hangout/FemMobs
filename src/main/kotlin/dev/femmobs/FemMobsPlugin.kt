@@ -405,6 +405,21 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 logger.info("Escorts and invasions rebalanced (config version 16): ${notes.joinToString(", ")}.")
             }
         }
+        // Version 17: the Dreadbound glows purple; water mobs and bats no longer stack.
+        if (oldVersion in 1 until 17) {
+            val notes = mutableListOf<String>()
+            if (config.contains("mobs.dreadbound", true) && !config.contains("mobs.dreadbound.glowing", true)) {
+                config.set("mobs.dreadbound.glowing", true)
+                config.set("mobs.dreadbound.glow-color", "dark_purple")
+                notes += "dreadbound glows purple"
+            }
+            val ignored = config.getStringList("mob-stacking.ignore-types")
+            if (config.contains("mob-stacking.ignore-types", true)) {
+                val missing = STACK_IGNORE_V17.filter { type -> ignored.none { it.equals(type, true) } }
+                if (missing.isNotEmpty()) { config.set("mob-stacking.ignore-types", ignored + missing); notes += "no stacking for ${missing.joinToString(", ").lowercase()}" }
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 17: ${notes.joinToString("; ")}.") }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1067,13 +1082,16 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 16
+        const val CONFIG_VERSION = 17
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
             "still reduce it. Armor shrinks small hits the most, so without this a 6-damage lightning strike does",
             "about a quarter heart to netherite. false: abilities hit like melee.",
         )
+
+        /** Mobs left out of stacking from version 17 on: water mobs and bats. */
+        val STACK_IGNORE_V17 = listOf("SQUID", "GLOW_SQUID", "BAT", "DOLPHIN", "AXOLOTL", "COD", "SALMON", "TROPICAL_FISH", "PUFFERFISH", "TADPOLE")
 
         /** Version 14 boss health: old default to new (about 40 s for a maxed netherite player with Sharpness V). */
         val BOSS_HEALTH_V14 = mapOf(
