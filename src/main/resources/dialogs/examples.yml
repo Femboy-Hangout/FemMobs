@@ -1,0 +1,198 @@
+# FemMobs dialogs: every .yml file in this folder (and its subfolders) holds dialogs, one per top-level key.
+# Make as many files as you like (one per NPC works well). After editing: /femmobs reload.
+# Try one: /femmobs dialog open <id>. Give an NPC one: /femmobs npc set <npc> dialog <id>.
+#
+# ---------------------------------------------------------------- a dialog
+#   my_dialog:
+#     title: "<npc>"            # top of the window / name before each chat line (default: the NPC's name)
+#     style: chat               # chat (lines in chat with clickable answers) or window; default in config.yml
+#     text:                     # what the NPC says; one entry per line
+#       - "Hello <player>!"
+#       - text: "Welcome back."   # a line with a condition
+#         if: met_me
+#     buttons:                  # the player's answers
+#       - label: "Who are you?"
+#         goto: my_other_dialog # short for: actions: ["goto my_other_dialog"]
+#       - label: "Bye"
+#         tooltip: "Shown when hovering"
+#         if: "!grumpy"         # only shown when the condition holds
+#         actions: ["message <gray>See you!"]
+#     on-open: ["set met_me"]   # actions that run when the dialog opens
+#     then: quest               # right after the lines: e.g. continue into the NPC's FemQuests conversation
+#                               # (see quests.yml), or goto another dialog
+#     redirect:                 # open another dialog instead, when its condition holds (checked first)
+#       - if: met_me
+#         to: my_dialog_again
+#     close: "Goodbye"          # window close button label
+#     close-actions: []         # what the close button does (window style)
+#     columns: 1                # buttons per row (window style)
+#     can-close-with-escape: true
+#     inputs: [...]             # fields to fill in (window style only, see the form example below)
+#
+# ---------------------------------------------------------------- text
+#   MiniMessage (<pink>, <gradient:#ff7eb6:#c084fc>, <bold>) and &a codes.
+#   <player>, <npc> (the NPC's name), {player}, {npc} (its id), {<input key>}, and PlaceholderAPI %placeholders%.
+#
+# ---------------------------------------------------------------- actions (buttons, on-open, NPC actions)
+#   message <text>             chat message to the player
+#   command <command>          run a command as the player (with their permissions)
+#   console <command>          run a command from the console, e.g. console give {player} bread 3
+#   sound <key> [vol] [pitch]  e.g. sound entity.villager.yes
+#   goto <dialog>              open another dialog (also: dialog <id>)
+#   random <a>,<b>,<c>         open one of these dialogs at random
+#   set <flag> / unset <flag>  remember / forget something about this player (see memory)
+#   quest [questline]          open the NPC's FemQuests questline (or the one named)
+#   server <name>              send the player to another server (Velocity/BungeeCord)
+#   close                      close the dialog window
+#   FancyDialogs' names work too: player_command, console_command, open_dialog, open_random_dialog, send_to_server.
+#
+# ---------------------------------------------------------------- conditions (if:)
+#   One condition, or a list where all must hold. ! in front means "not".
+#   met_jack                   the player has this memory flag (same as: flag met_jack)
+#   permission some.node       the player has the permission
+#   chance 25%                 random (also chance 0.25)
+#   match {color} = red        two texts are equal after placeholders (ignoring case)
+#   quest-npc                  the NPC hands out a FemQuests questline
+#
+# ---------------------------------------------------------------- memory
+#   Flags are remembered per player forever (dialog-memory.yml), across restarts.
+#   See or change them: /femmobs dialog memory <player> [set|unset <flag> | clear]
+#   Pick names that say whose they are, e.g. jack.met, jack.got_bread.
+
+# ================================================================ a conversation that remembers you
+
+example_guide:
+  title: "<gold>Guide"
+  style: chat
+  redirect:
+    - if: example.met
+      to: example_guide_again
+  text:
+    - "Oh, a new face! Welcome, <player>."
+    - "I help newcomers find their way around."
+  on-open: ["set example.met"]
+  buttons:
+    - label: "Where should I start?"
+      goto: example_guide_tips
+    - label: "Do you have anything for me?"
+      if: "!example.got_bread"
+      goto: example_guide_gift
+    - label: "Bye"
+      actions: ["message <gold>Guide</gold> <dark_gray>»</dark_gray> <white>Come back any time!"]
+
+example_guide_again:
+  title: "<gold>Guide"
+  style: chat
+  text:
+    - "Welcome back, <player>!"
+    - text: "Still enjoying that bread?"
+      if: example.got_bread
+  buttons:
+    - label: "Any tips?"
+      goto: example_guide_tips
+    - label: "Do you have anything for me?"
+      if: "!example.got_bread"
+      goto: example_guide_gift
+    - label: "Bye"
+
+example_guide_tips:
+  title: "<gold>Guide"
+  style: chat
+  text:
+    - "Type <pink>/quests</pink> to see what people around here need help with."
+    - text: "<gray>Psst: you have staff permissions, so /femmobs works for you.</gray>"
+      if: permission femmobs.admin
+  buttons:
+    - label: "Thanks!"
+      actions: ["sound entity.villager.yes"]
+
+example_guide_gift:
+  title: "<gold>Guide"
+  style: chat
+  text:
+    - "Here, take some bread for the road."
+  # Remembered, so the gift button never shows again for this player.
+  on-open: ["console give {player} bread 3", "set example.got_bread"]
+
+# ================================================================ a quest giver
+
+# Give an NPC `quest: <questline>` and this dialog: the button opens its FemQuests questline.
+quest_giver:
+  title: "<npc>"
+  style: chat
+  text:
+    - "Well met, <player>. The roads have grown dangerous lately."
+  buttons:
+    - label: "<green>Any work for me?"
+      if: quest-npc
+      actions: [quest]
+    - label: "What's happening here?"
+      goto: quest_giver_lore
+    - label: "Bye"
+
+quest_giver_lore:
+  title: "<npc>"
+  style: chat
+  text:
+    - "Forsaken warriors have been seen near the old ruins."
+    - "<gray>Stronger ones lead them, and they don't fall easily.</gray>"
+  buttons:
+    - label: "I'll help"
+      if: quest-npc
+      actions: [quest]
+    - label: "Back"
+      goto: quest_giver
+
+# ================================================================ a form (window style)
+
+example_form:
+  title: "<gradient:#ff7eb6:#c084fc>Tell me about yourself"
+  style: window
+  text:
+    - "Fill this in and press Send."
+  inputs:
+    - key: color
+      type: text            # text, select, checkbox or number
+      label: "Favourite color?"
+      initial: "pink"
+      max-length: 20
+    - key: role
+      type: select
+      label: "What do you do?"
+      options:
+        - { value: builder, display: "Building", initial: true }
+        - { value: fighter, display: "Fighting" }
+        - { value: farmer, display: "Farming" }
+    - key: news
+      type: checkbox
+      label: "Tell me about events"
+      initial: true
+    - key: hours
+      type: number
+      label: "Hours a week"
+      min: 0
+      max: 40
+      step: 1
+      initial: 5
+  buttons:
+    - label: "Send"
+      actions:
+        - "message Your favourite color is <color:{color}>{color}</color>, you like {role}, about {hours} hours a week."
+        - "set example.role.{role}"
+    - label: "Red is the best"
+      tooltip: "Only does something if you typed red"
+      actions: ["goto example_form_red"]
+  close: "Cancel"
+
+example_form_red:
+  redirect:
+    - if: "!match {color} = red"
+      to: example_form_not_red
+  style: chat
+  title: "<red>Form"
+  text: ["Correct, red is the best!"]
+
+example_form_not_red:
+  style: chat
+  title: "<red>Form"
+  text: ["You said {color}, not red..."]

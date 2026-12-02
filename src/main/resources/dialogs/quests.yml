@@ -1,0 +1,205 @@
+# Quest NPC intros. Each quest NPC in npcs.yml has `dialog: <one of these>` and `quest: <questline>`.
+#
+# How they work: the first time a player talks to the NPC, it says its greeting, and the FemQuests conversation
+# (the quest offer, progress or turn-in) follows straight after in the same chat (`then: quest`). After that
+# first meeting (`set <npc>.met`) the greeting is skipped and the NPC goes straight to its quests.
+#
+# Make your own the same way:
+#   my_npc:
+#     title: "Name"              # matches the name FemQuests shows, so both parts read as one conversation
+#     style: chat                # intros only make sense in chat, where the quest conversation follows
+#     text:
+#       - text: "Hello stranger!"
+#         if: "!my_npc.met"      # only on the first meeting (remove the if to say it every time)
+#     on-open: ["set my_npc.met"]
+#     then: quest                # then the NPC's FemQuests questline (its `quest:` in npcs.yml)
+#
+# Want a choice first instead? Give the dialog buttons, and put `actions: [quest]` on one of them
+# (see quest_giver in examples.yml).
+
+jack:
+  title: "Jack"
+  style: chat
+  text:
+    - text: "Ah, a new face! I'm Jack. I keep the village stocked with wood."
+      if: "!jack.met"
+    - text: "<gray>Grab an axe, there's always more to chop.</gray>"
+      if: "!jack.met"
+  on-open: ["set jack.met"]
+  then: quest
+
+farmer_joe:
+  title: "Farmer Joe"
+  style: chat
+  text:
+    - text: "Howdy! Joe's the name, these fields are mine."
+      if: "!farmer_joe.met"
+    - text: "<gray>Crops don't harvest themselves, and my back isn't what it was.</gray>"
+      if: "!farmer_joe.met"
+  on-open: ["set farmer_joe.met"]
+  then: quest
+
+old_finn:
+  title: "Old Finn"
+  style: chat
+  text:
+    - text: "Shh, you'll scare the fish. Name's Finn."
+      if: "!old_finn.met"
+    - text: "<gray>Fifty years on this water and they still outsmart me some days.</gray>"
+      if: "!old_finn.met"
+  on-open: ["set old_finn.met"]
+  then: quest
+
+jade:
+  title: "Jade"
+  style: chat
+  text:
+    - text: "Watch your head, the ceiling's low down here. I'm Jade."
+      if: "!jade.met"
+    - text: "<gray>I dig, I smelt, I dig some more. You look like you could help.</gray>"
+      if: "!jade.met"
+  on-open: ["set jade.met"]
+  then: quest
+
+hilda:
+  title: "Hilda"
+  style: chat
+  text:
+    - text: "Halt. I'm Hilda, and I keep the monsters away from these walls."
+      if: "!hilda.met"
+    - text: "<gray>Every night there are more of them. I could use another sword.</gray>"
+      if: "!hilda.met"
+  on-open: ["set hilda.met"]
+  then: quest
+
+experius:
+  title: "Experius"
+  style: chat
+  text:
+    - text: "Ah, a visitor. I am Experius, student of the enchanting arts."
+      if: "!experius.met"
+    - text: "<gray>Magic needs practice, and practice needs materials.</gray>"
+      if: "!experius.met"
+  on-open: ["set experius.met"]
+  then: quest
+
+arcane_brewer:
+  title: "The Arcane Brewer"
+  style: chat
+  text:
+    - text: "Careful, that one bubbles. Welcome to my brewery."
+      if: "!arcane_brewer.met"
+    - text: "<gray>The best potions need rare ingredients, and someone brave to fetch them.</gray>"
+      if: "!arcane_brewer.met"
+  on-open: ["set arcane_brewer.met"]
+  then: quest
+
+kyle:
+  title: "Kyle"
+  style: chat
+  text:
+    - text: "Hey, you must be new here! I'm Kyle, I help people get settled."
+      if: "!kyle.met"
+    - text: "<gray>Let's get you on your feet first.</gray>"
+      if: "!kyle.met"
+  on-open: ["set kyle.met"]
+  then: quest
+
+brom:
+  title: "Brom"
+  style: chat
+  text:
+    - text: "Mind the sparks. I'm Brom, I run the forge."
+      if: "!brom.met"
+    - text: "<gray>Good metal makes good gear, and I always need more of both.</gray>"
+      if: "!brom.met"
+  on-open: ["set brom.met"]
+  then: quest
+
+silas:
+  title: "Silas"
+  style: chat
+  text:
+    - text: "A customer! Or perhaps a new partner? Silas, merchant, at your service."
+      if: "!silas.met"
+    - text: "<gray>Everything has a price. Let me show you how to get a good one.</gray>"
+      if: "!silas.met"
+  on-open: ["set silas.met"]
+  then: quest
+
+zuri:
+  title: "Zuri"
+  style: chat
+  text:
+    - text: "You're not burnt to a crisp yet, good sign. I'm Zuri."
+      if: "!zuri.met"
+    - text: "<gray>I trade in things from the Nether, and I need someone brave enough to fetch them.</gray>"
+      if: "!zuri.met"
+  on-open: ["set zuri.met"]
+  then: quest
+
+thorne:
+  title: "Captain Thorne"
+  style: chat
+  text:
+    - text: "Stand straight. Captain Thorne, commander of the watch."
+      if: "!thorne.met"
+    - text: "<gray>The illagers grow bolder every week. We will push them back.</gray>"
+      if: "!thorne.met"
+  on-open: ["set thorne.met"]
+  then: quest
+
+seraph:
+  title: "Seraph"
+  style: chat
+  text:
+    - text: "You can feel it too, can't you? The pull of the End. I am Seraph."
+      if: "!seraph.met"
+    - text: "<gray>Few who go there return. Fewer still understand what they saw.</gray>"
+      if: "!seraph.met"
+  on-open: ["set seraph.met"]
+  then: quest
+
+willow:
+  title: "Willow"
+  style: chat
+  text:
+    - text: "Oh! Hello. I'm Willow, I look after the caves below."
+      if: "!willow.met"
+    - text: "<gray>Everything down there glows if you're patient enough.</gray>"
+      if: "!willow.met"
+  on-open: ["set willow.met"]
+  then: quest
+
+marlowe:
+  title: "Captain Marlowe"
+  style: chat
+  text:
+    - text: "Ahoy! Captain Marlowe, though my ship's at the bottom of the sea."
+      if: "!marlowe.met"
+    - text: "<gray>There's a temple down there, and treasure for anyone who can hold their breath.</gray>"
+      if: "!marlowe.met"
+  on-open: ["set marlowe.met"]
+  then: quest
+
+ostrava:
+  title: "Ostrava"
+  style: chat
+  text:
+    - text: "Another challenger. I'm Ostrava, keeper of the trial records."
+      if: "!ostrava.met"
+    - text: "<gray>The chambers test everyone. Let's see how you do.</gray>"
+      if: "!ostrava.met"
+  on-open: ["set ostrava.met"]
+  then: quest
+
+morwen:
+  title: "Morwen"
+  style: chat
+  text:
+    - text: "Bones whisper, and lately they whisper of the Wither. I am Morwen."
+      if: "!morwen.met"
+    - text: "<gray>Help me, and it will never rise again.</gray>"
+      if: "!morwen.met"
+  on-open: ["set morwen.met"]
+  then: quest

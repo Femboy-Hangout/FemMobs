@@ -33,6 +33,9 @@ import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityDeathEvent
 import org.bukkit.event.entity.EntityRemoveEvent
 import org.bukkit.event.entity.EntityTransformEvent
+import org.bukkit.event.entity.PlayerDeathEvent
+import org.bukkit.event.entity.ProjectileLaunchEvent
+import org.bukkit.event.player.PlayerItemConsumeEvent
 import org.bukkit.event.entity.ItemMergeEvent
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
@@ -61,6 +64,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val schedule: ScheduleSpec,
         val noSpawnZones: NoSpawnZones,
         val abilitiesIgnoreArmor: Boolean,
+        val scaling: ScalingSpec,
+        val bossLoot: BossLootSettings,
+        val fightReports: FightReportSettings,
         val chat: ChatMessages,
         val structures: StructureSettings,
         val stacking: StackSettings,
@@ -71,15 +77,26 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private lateinit var traders: TraderFeature
     private lateinit var events: EventFeature
     private lateinit var bosses: BossFeature
+    private lateinit var loot: BossLootFeature
+    internal lateinit var fights: FightRecorder
     internal lateinit var structures: StructureFeature
     internal lateinit var stacker: StackFeature
     internal lateinit var simulation: SimulationFeature
+    internal lateinit var npcs: NpcFeature
+    internal lateinit var dialogs: DialogFeature
 
     internal val eventSpecs: Map<String, EventSpec> get() = settings.events
     internal val maxEventRadius: Int get() = settings.maxEventRadius
     internal val schedule: ScheduleSpec get() = settings.schedule
     internal val noSpawnZones: NoSpawnZones get() = settings.noSpawnZones
     internal val abilitiesIgnoreArmor: Boolean get() = settings.abilitiesIgnoreArmor
+    internal val eventScaling: ScalingSpec get() = settings.scaling
+    internal val bossLoot: BossLootSettings get() = settings.bossLoot
+    internal val fightReports: FightReportSettings get() = settings.fightReports
+    /** Bosses whose drops follow boss-loot: profiles with `boss:` and the boss of an event. */
+    internal fun isLootBoss(entity: Entity): Boolean = profileOf(entity)?.boss != null || events.isEventBoss(entity)
+    internal val maxMobsPerEvent: Int get() = settings.maxMobs
+    internal fun eventHealthMultiplier(entity: Entity): Double = events.healthMultiplier(entity)
     internal val chat: ChatMessages get() = settings.chat
     internal val structureSettings: StructureSettings get() = settings.structures
     internal val stackSettings: StackSettings get() = settings.stacking
@@ -106,10 +123,17 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         traders.load()
         events = EventFeature(this)
         bosses = BossFeature(this)
+        loot = BossLootFeature(this)
+        fights = FightRecorder(this)
         structures = StructureFeature(this)
         structures.load()
+        Bukkit.getAsyncScheduler().runNow(this) { fights.prune() }
         stacker = StackFeature(this)
         simulation = SimulationFeature(this)
+        dialogs = DialogFeature(this, dataFolder)
+        dialogs.load()
+        npcs = NpcFeature(this, dataFolder, dialogs)
+        npcs.load()
         events.applySchedule()
         structures.applySettings()
         stacker.applySettings()
@@ -117,6 +141,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(traders, this)
         server.pluginManager.registerEvents(stacker, this)
         server.pluginManager.registerEvents(simulation, this)
+        server.pluginManager.registerEvents(npcs, this)
+        server.pluginManager.registerEvents(dialogs, this)
         val adminPermission = server.pluginManager.getPermission(PERMISSION)
         if (adminPermission == null) {
             server.pluginManager.addPermission(Permission(PERMISSION, PermissionDefault.FALSE))
@@ -138,6 +164,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         if (::bosses.isInitialized) bosses.shutdown()
         if (::structures.isInitialized) structures.shutdown()
         if (::stacker.isInitialized) stacker.shutdown()
+        if (::fights.isInitialized) fights.shutdown()
+        if (::npcs.isInitialized) npcs.shutdown()
+        if (::dialogs.isInitialized) dialogs.shutdown()
         if (ownsAdminPermission && server.pluginManager.getPermission(PERMISSION) != null) {
             server.pluginManager.removePermission(PERMISSION)
         }
@@ -155,6 +184,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                         spawnCommand(ctx.sender, StringArgumentType.getString(ctx, "mob"), IntegerArgumentType.getInteger(ctx, "amount"))
                     })))
         .then(Commands.literal("status").executes { ctx -> status(ctx.sender) })
+        .then(Commands.literal("fights")
+            .executes { ctx -> fights.summary(ctx.source.sender, 0); 1 }
+            .then(Commands.argument("days", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 3650))
+                .executes { ctx -> fights.summary(ctx.source.sender, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "days")); 1 }))
         .then(Commands.literal("cleanup").executes { ctx -> sweepOrphansNearPlayers(ctx.sender); Command.SINGLE_SUCCESS })
         .then(Commands.literal("reload").executes { ctx -> reload(ctx.sender) })
         .then(Commands.literal("gui").executes { ctx -> openGui(ctx.sender) })
@@ -163,6 +196,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         .then(structures.command())
         .then(stacker.command())
         .then(simulation.command())
+        .then(npcs.command())
+        .then(dialogs.command())
         .then(Commands.literal("help").executes { ctx -> sendHelp(ctx.sender) })
         .executes { ctx -> sendHelp(ctx.sender) }
         .build()
@@ -200,11 +235,13 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 migrateConfigIfNeeded()
                 settings = loadSettings()
                 traders.load()
+                dialogs.load()
+                npcs.load()
                 events.applySchedule()
                 structures.applySettings()
                 stacker.applySettings()
                 val note = if (stopped == 0) "" else " Stopped $stopped running event(s) first."
-                tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, messages.yml.$note")
+                tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, ${npcs.count} NPCs, ${dialogs.count} dialogs, messages.yml.$note")
             } catch (e: Exception) {
                 logger.warning("Reload failed: ${e.message}")
                 tell(sender, "Reload failed, keeping the previous config: ${e.message}")
@@ -247,9 +284,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "/femmobs stacking [toggle]" to "merge nearby mobs into stacks",
             "/femmobs simulate [event] <name|all> <kit>" to "balance test: a test knight fights a boss or a whole event",
             "/femmobs trader" to "build and spawn custom traders",
+            "/femmobs npc" to "NPCs with skins, dialogs and FemQuests questlines",
+            "/femmobs dialog" to "conversations and dialog windows (plugins/FemMobs/dialogs/)",
             "/femmobs status" to "events, structures and stacking",
+            "/femmobs fights [days]" to "how real players did in events (from the saved fight reports)",
             "/femmobs cleanup" to "remove leftover mobs near players",
-            "/femmobs reload" to "reload config.yml, messages.yml and traders.yml",
+            "/femmobs reload" to "reload config.yml, messages.yml, traders.yml, npcs.yml and dialogs/",
         ).forEach { (command, description) -> sender.sendMessage(Msg.command(command, description)) }
         return Command.SINGLE_SUCCESS
     }
@@ -466,6 +506,251 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (notes.isNotEmpty()) { changed = true; logger.info("Config version 20: ${notes.joinToString(", ")}.") }
         }
+        // Version 21: events grow with the number of players fighting them.
+        if (oldVersion in 1 until 21 && !config.contains("event-scaling", true)) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            copySection(bundled.getConfigurationSection("event-scaling")!!, config.createSection("event-scaling"))
+            config.setComments("event-scaling", bundled.getComments("event-scaling"))
+            changed = true
+            logger.info("Added event-scaling (config version 21): events grow with the number of players fighting them.")
+        }
+        // Version 22: ocean monuments bring their elder guardians back.
+        if (oldVersion in 1 until 22 && config.contains("structures.types", true) && !config.contains("structures.types.monument", true)) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            val to = config.getConfigurationSection("structures.types")!!
+            copySection(bundled.getConfigurationSection("structures.types.monument")!!, to.createSection("monument"))
+            changed = true
+            logger.info("Added structure type 'monument' (config version 22): elder guardians come back to ocean monuments.")
+        }
+        // Version 23: difficulty labels in order (Easy < Medium < Hard < Boss), a softer Dreadbound, gentler group scaling.
+        if (oldVersion in 1 until 23) {
+            val notes = mutableListOf<String>()
+            fun swap(path: String, old: Double, new: Double, note: String) {
+                if (config.getDouble(path, -1.0) == old) { config.set(path, new); notes += note }
+            }
+            fun health(mob: String, old: Double, new: Double) {
+                if (config.getDouble("mobs.$mob.attributes.max-health", -1.0) != old) return
+                config.set("mobs.$mob.attributes.max-health", new)
+                if (config.getDouble("mobs.$mob.health", -1.0) == old) config.set("mobs.$mob.health", new)
+                notes += "$mob ${old.toInt()} -> ${new.toInt()} HP"
+            }
+            fun roster(event: String, old: List<Pair<String, Int>>, new: List<Pair<String, Int>>, note: String) {
+                val now = config.getMapList("events.$event.roster").map { it["profile"]?.toString() to it["amount"]?.toString()?.toIntOrNull() }
+                if (now != old) return
+                config.set("events.$event.roster", new.map { mapOf("profile" to it.first, "amount" to it.second) }); notes += note
+            }
+            val effects = config.getMapList("mobs.dreadbound.effects")
+            if (effects.size == 1 && effects[0]["type"]?.toString().equals("STRENGTH", true) && (effects[0]["amplifier"]?.toString() ?: "0") == "0") {
+                config.set("mobs.dreadbound.effects", emptyList<Any>()); notes += "dreadbound without Strength I"
+            }
+            roster("dreadbound_battle", listOf("grunt" to 10, "archer" to 6, "ravager" to 4), listOf("grunt" to 5, "archer" to 4, "ravager" to 2),
+                "dreadbound_battle escort 20 -> 11 mobs")
+            if (config.getInt("events.invasion.mobs", -1) == 22) { config.set("events.invasion.mobs", 19); notes += "invasion 22 -> 19 mobs" }
+            health("frost_jarl", 490.0, 430.0)
+            health("hollow_reaper", 550.0, 600.0)
+            health("cosmic_wraith", 590.0, 630.0)
+            swap("mobs.venom_stalker.attributes.attack-damage", 10.0, 12.0, "venom_stalker attack 10 -> 12")
+            // Event rewards climb with difficulty (Easy and Medium used to pay the same).
+            fun rewards(event: String, oldEveryone: List<String>, oldTop: List<String>, everyone: List<String>, top: List<String>) {
+                val at = "events.$event.rewards"
+                if (config.getStringList("$at.everyone") != oldEveryone || config.getStringList("$at.top") != oldTop) return
+                config.set("$at.everyone", everyone); config.set("$at.top", top); notes += "$event rewards"
+            }
+            val lowEveryone = listOf("give <player> minecraft:emerald 3", "xp add <player> 3 levels")
+            val lowTop = listOf("give <player> minecraft:diamond 1")
+            for (event in listOf("grunt_invasion", "archer_invasion")) rewards(event, lowEveryone, lowTop,
+                listOf("give <player> minecraft:emerald 2", "xp add <player> 2 levels"), listOf("give <player> minecraft:emerald 4"))
+            for (event in listOf("invasion", "ravager_invasion")) rewards(event, lowEveryone, lowTop,
+                listOf("give <player> minecraft:emerald 4", "xp add <player> 3 levels"), lowTop)
+            rewards("dreadbound_battle", listOf("give <player> minecraft:emerald 4", "xp add <player> 4 levels"),
+                listOf("give <player> minecraft:diamond 1", "give <player> minecraft:golden_apple 1"),
+                listOf("give <player> minecraft:emerald 6", "give <player> minecraft:diamond 1", "xp add <player> 4 levels"),
+                listOf("give <player> minecraft:diamond 2", "give <player> minecraft:golden_apple 1"))
+            swap("event-scaling.boss-health-per-player", 0.5, 0.4, "boss health +40% per extra player")
+            swap("event-scaling.max-boss-health", 4.0, 3.0, "boss health at most 3x")
+            swap("event-scaling.mobs-per-player", 0.25, 0.35, "mobs +35% per extra player")
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 23: ${notes.joinToString(", ")}.") }
+        }
+        // Version 24: grunts winnable in iron, the loot rule, and bosses tuned for two maxed players (simulated).
+        if (oldVersion in 1 until 24) {
+            val notes = mutableListOf<String>()
+            fun swap(path: String, old: Double, new: Double, note: String) {
+                if (config.getDouble(path, -1.0) == old) { config.set(path, new); notes += note }
+            }
+            fun health(mob: String, old: Double, new: Double) {
+                if (config.getDouble("mobs.$mob.attributes.max-health", -1.0) != old) return
+                config.set("mobs.$mob.attributes.max-health", new)
+                if (config.getDouble("mobs.$mob.health", -1.0) == old) config.set("mobs.$mob.health", new)
+                notes += "$mob ${old.toInt()} -> ${new.toInt()} HP"
+            }
+            fun roster(event: String, old: List<Pair<String, Int>>, new: List<Pair<String, Int>>, note: String) {
+                val now = config.getMapList("events.$event.roster").map { it["profile"]?.toString() to it["amount"]?.toString()?.toIntOrNull() }
+                if (now != old) return
+                config.set("events.$event.roster", new.map { mapOf("profile" to it.first, "amount" to it.second) }); notes += note
+            }
+            for (old in listOf(12, 10)) roster("grunt_invasion", listOf("grunt" to old), listOf("grunt" to 8), "grunt_invasion $old -> 8 grunts")
+            // Grunts: winnable for iron players (no Sharpness II, base attack 2, chainmail instead of iron).
+            swap("mobs.grunt.attributes.attack-damage", 3.0, 2.0, "grunt attack 3 -> 2")
+            val sword = config.getConfigurationSection("mobs.grunt.equipment.main-hand.enchantments")
+            if (sword != null && sword.getKeys(false) == setOf("sharpness") && sword.getInt("sharpness") == 2) {
+                config.set("mobs.grunt.equipment.main-hand.enchantments", null); notes += "grunt sword without Sharpness II"
+            }
+            val pieces = listOf("helmet", "chestplate", "leggings", "boots")
+            if (pieces.all { config.getString("mobs.grunt.equipment.$it.material").equals("IRON_${it.uppercase()}", true) }) {
+                pieces.forEach { config.set("mobs.grunt.equipment.$it.material", "CHAINMAIL_${it.uppercase()}") }; notes += "grunt in chainmail"
+            }
+            if (!config.contains("boss-loot", true)) {
+                val bundled = YamlConfiguration()
+                getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+                copySection(bundled.getConfigurationSection("boss-loot")!!, config.createSection("boss-loot"))
+                config.setComments("boss-loot", bundled.getComments("boss-loot"))
+                notes += "boss loot goes to the top damage dealer (boss-loot)"
+            }
+            // Bosses: a slight challenge for two maxed netherite players, too much for one.
+            for ((mob, hp, attack) in listOf(
+                Triple("molten_warden", 590.0 to 700.0, 10.5 to 12.0), Triple("frost_jarl", 430.0 to 520.0, 9.0 to 10.0),
+                Triple("champion", 550.0 to 780.0, 12.0 to 15.0), Triple("cosmic_wraith", 630.0 to 880.0, 9.0 to 11.5),
+                Triple("venom_stalker", 620.0 to 870.0, 12.0 to 15.0), Triple("hollow_reaper", 600.0 to 860.0, 14.5 to 18.0),
+            )) {
+                health(mob, hp.first, hp.second)
+                swap("mobs.$mob.attributes.attack-damage", attack.first, attack.second, "$mob attack ${attack.first} -> ${attack.second}")
+            }
+            // Hard: a slight challenge for one maxed player; Medium: beatable.
+            roster("dreadbound_battle", listOf("grunt" to 5, "archer" to 4, "ravager" to 2), listOf("grunt" to 5, "archer" to 4, "ravager" to 1),
+                "dreadbound_battle 2 -> 1 ravager")
+            if (config.getInt("events.invasion.mobs", -1) == 19) { config.set("events.invasion.mobs", 16); notes += "invasion 19 -> 16 mobs" }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 24: ${notes.joinToString(", ")}.") }
+        }
+        // Version 25 (second simulation round): Frost Jarl and Storm Ronin were too easy for two players, the
+        // Cosmic Wraith and Venom Stalker a little; the Dreadbound Assault was a bit under "slight challenge".
+        if (oldVersion in 1 until 25) {
+            val notes = mutableListOf<String>()
+            fun health(mob: String, old: Double, new: Double) {
+                if (config.getDouble("mobs.$mob.attributes.max-health", -1.0) != old) return
+                config.set("mobs.$mob.attributes.max-health", new)
+                if (config.getDouble("mobs.$mob.health", -1.0) == old) config.set("mobs.$mob.health", new)
+                notes += "$mob ${old.toInt()} -> ${new.toInt()} HP"
+            }
+            fun attack(mob: String, old: Double, new: Double) {
+                val path = "mobs.$mob.attributes.attack-damage"
+                if (config.getDouble(path, -1.0) == old) { config.set(path, new); notes += "$mob attack $old -> $new" }
+            }
+            health("frost_jarl", 520.0, 600.0); attack("frost_jarl", 10.0, 11.0)
+            health("storm_ronin", 520.0, 600.0); attack("storm_ronin", 9.0, 10.0)
+            health("cosmic_wraith", 880.0, 940.0)
+            health("venom_stalker", 870.0, 930.0)
+            val escort = config.getMapList("events.dreadbound_battle.roster").map { it["profile"]?.toString() to it["amount"]?.toString()?.toIntOrNull() }
+            if (escort == listOf("grunt" to 5, "archer" to 4, "ravager" to 1)) {
+                config.set("events.dreadbound_battle.roster", listOf(mapOf("profile" to "grunt", "amount" to 6),
+                    mapOf("profile" to "archer", "amount" to 5), mapOf("profile" to "ravager", "amount" to 1)))
+                notes += "dreadbound_battle escort 6 grunts, 5 archers, 1 ravager"
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 25: ${notes.joinToString(", ")}.") }
+        }
+        // Version 26: fight reports from real events.
+        if (oldVersion in 1 until 26 && !config.contains("fight-reports", true)) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            copySection(bundled.getConfigurationSection("fight-reports")!!, config.createSection("fight-reports"))
+            config.setComments("fight-reports", bundled.getComments("fight-reports"))
+            changed = true
+            logger.info("Added fight-reports (config version 26): real events are saved to plugins/FemMobs/fights/, players anonymous.")
+        }
+        // Version 27 (third simulation round): Frost Jarl, Storm Ronin and Molten Warden still too easy for two
+        // players; the Ravager Invasion a bit much for diamond players.
+        if (oldVersion in 1 until 27) {
+            val notes = mutableListOf<String>()
+            fun health(mob: String, old: Double, new: Double) {
+                if (config.getDouble("mobs.$mob.attributes.max-health", -1.0) != old) return
+                config.set("mobs.$mob.attributes.max-health", new)
+                if (config.getDouble("mobs.$mob.health", -1.0) == old) config.set("mobs.$mob.health", new)
+                notes += "$mob ${old.toInt()} -> ${new.toInt()} HP"
+            }
+            fun attack(mob: String, old: Double, new: Double) {
+                val path = "mobs.$mob.attributes.attack-damage"
+                if (config.getDouble(path, -1.0) == old) { config.set(path, new); notes += "$mob attack $old -> $new" }
+            }
+            health("frost_jarl", 600.0, 720.0); attack("frost_jarl", 11.0, 12.5)
+            health("storm_ronin", 600.0, 720.0); attack("storm_ronin", 10.0, 11.5)
+            health("molten_warden", 700.0, 760.0)
+            val roster = config.getMapList("events.ravager_invasion.roster").map { it["profile"]?.toString() to it["amount"]?.toString()?.toIntOrNull() }
+            if (roster == listOf("ravager" to 8, "grunt" to 2)) {
+                config.set("events.ravager_invasion.roster", listOf(mapOf("profile" to "ravager", "amount" to 7), mapOf("profile" to "grunt", "amount" to 2)))
+                notes += "ravager_invasion 8 -> 7 ravagers"
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 27: ${notes.joinToString(", ")}.") }
+        }
+        // Version 28: silverfish and endermites never stack, so XP farms can sweep several at once again.
+        if (oldVersion in 1 until 28 && config.contains("mob-stacking.ignore-types", true)) {
+            val ignored = config.getStringList("mob-stacking.ignore-types")
+            val added = listOf("SILVERFISH", "ENDERMITE").filter { type -> ignored.none { it.equals(type, true) } }
+            if (added.isNotEmpty()) {
+                config.set("mob-stacking.ignore-types", ignored + added)
+                changed = true
+                logger.info("Config version 28: ${added.joinToString(", ").lowercase()} no longer stack (mob-stacking.ignore-types).")
+            }
+        }
+        // Version 29: structure mobs no longer glow through walls.
+        if (oldVersion in 1 until 29 && config.contains("structures", true) && !config.contains("structures.glowing", true)) {
+            config.set("structures.glowing", false)
+            config.setComments("structures.glowing", listOf("false: structure mobs never glow, even FemMobs mobs that glow in events (it would show them through walls)."))
+            changed = true
+            logger.info("Config version 29: structure mobs no longer glow (structures.glowing: false).")
+        }
+        // Version 29: woodland mansions keep to their own illagers (no Forsaken Grunts).
+        if (oldVersion in 1 until 29) {
+            val path = "structures.types.mansion.mobs"
+            val mobs = config.getConfigurationSection(path)
+            if (mobs != null && mobs.getKeys(false) == setOf("vindicator", "pillager", "evoker", "grunt") && mobs.getInt("grunt") == 2) {
+                config.set("$path.grunt", null)
+                changed = true
+                logger.info("Config version 29: no more Forsaken Grunts in woodland mansions.")
+            }
+        }
+        // Version 30: structure respawns bring back vanilla mobs only (no FemMobs mobs by default), including the
+        // ones vanilla never returns (mansion illagers, elder guardians, shulkers, piglin brutes). A type is
+        // replaced only while its mobs are still an old default.
+        if (oldVersion in 1 until 30 && config.contains("structures.types", true)) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            val from = bundled.getConfigurationSection("structures.types")!!
+            val to = config.getConfigurationSection("structures.types")!!
+            val oldDefaults = mapOf(
+                "mansion" to listOf(mapOf("vindicator" to 5, "pillager" to 3, "evoker" to 1, "grunt" to 2), mapOf("vindicator" to 5, "pillager" to 3, "evoker" to 1)),
+                "stronghold" to listOf(mapOf("zombie" to 3, "skeleton" to 3, "grunt" to 3, "archer" to 2, "dreadbound" to 1)),
+                "temple" to listOf(mapOf("husk" to 3, "skeleton" to 2, "grunt" to 2)),
+                "ancient_city" to listOf(mapOf("skeleton" to 3, "stray" to 2, "archer" to 2, "dreadbound" to 1)),
+                "igloo" to listOf(mapOf("stray" to 3, "frost_wisp" to 1)),
+                "mineshaft" to listOf(mapOf("zombie" to 3, "skeleton" to 2, "cave_spider" to 2, "grunt" to 2, "venom_spider" to 1)),
+                "trail_ruins" to listOf(mapOf("husk" to 3, "skeleton" to 2, "grunt" to 2)),
+                "shipwreck" to listOf(mapOf("drowned" to 3, "skeleton" to 2)),
+                "ruined_portal" to listOf(mapOf("zombified_piglin" to 2, "piglin" to 2, "grunt" to 1)),
+                "end_city" to listOf(mapOf("enderman" to 3, "cosmic_shade" to 2, "archer" to 2)),
+            )
+            val replaced = mutableListOf<String>()
+            val kept = mutableListOf<String>()
+            for ((key, olds) in oldDefaults) {
+                val mobs = to.getConfigurationSection("$key.mobs") ?: continue
+                val now = mobs.getKeys(false).associateWith { mobs.getInt(it) }
+                if (now in olds) {
+                    to.set(key, null)
+                    copySection(from.getConfigurationSection(key)!!, to.createSection(key))
+                    replaced += key
+                } else kept += key
+            }
+            if (!to.contains("bastion", true)) {
+                copySection(from.getConfigurationSection("bastion")!!, to.createSection("bastion"))
+                replaced += "bastion (new)"
+            }
+            if (replaced.isNotEmpty()) {
+                config.setComments("structures.types", bundled.getComments("structures.types"))
+                changed = true
+                logger.info("Config version 30: structure respawns now bring back vanilla mobs only (no FemMobs mobs by default). " +
+                    "Updated: ${replaced.joinToString(", ")}" + if (kept.isEmpty()) "." else "; kept your own: ${kept.joinToString(", ")}.")
+            }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -678,7 +963,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius)
         Msg.prefix = chat.prefix
-        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), config.getBoolean("boss-abilities-ignore-armor", true), chat,
+        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), config.getBoolean("boss-abilities-ignore-armor", true), loadScaling(config.getConfigurationSection("event-scaling")),
+            loadBossLoot(config.getConfigurationSection("boss-loot")), loadFightReports(config.getConfigurationSection("fight-reports")), chat,
             loadStructureSettings(config.getConfigurationSection("structures"), profiles), loadStackSettings(config.getConfigurationSection("mob-stacking")))
     }
 
@@ -698,7 +984,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     /** After every other plugin (FemItems loot) has added its drops. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    fun onDeathDrops(event: EntityDeathEvent) = events.onDeathDrops(event)
+    fun onDeathDrops(event: EntityDeathEvent) {
+        if (loot.onDeathDrops(event)) return
+        events.onDeathDrops(event)
+    }
 
     @EventHandler(ignoreCancelled = true)
     fun onItemMerge(event: ItemMergeEvent) = events.onItemMerge(event)
@@ -731,9 +1020,29 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         if (femMob(attacker) && femMob(event.entity)) event.isCancelled = true
     }
 
+    /** Fight reports: every hit between players and event mobs, after every plugin had its say. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onFightDamage(event: EntityDamageEvent) = fights.onDamage(event)
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onFightDeath(event: PlayerDeathEvent) = fights.onPlayerDeath(event.player)
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onFightConsume(event: PlayerItemConsumeEvent) = fights.onConsume(event.player, event.item)
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onFightPotion(event: ProjectileLaunchEvent) {
+        if (event.entity is org.bukkit.entity.ThrownPotion) (event.entity.shooter as? Player)?.let(fights::onThrowPotion)
+    }
+
+    /** Event bosses scaled for more players take proportionally less damage. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onEventBossHurt(event: EntityDamageEvent) = events.onBossHurt(event)
+
     /** Tracks who takes part in events (melee or projectiles). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onDamage(event: EntityDamageByEntityEvent) {
+        loot.onDamage(event)
         val player = event.damager as? Player ?: (event.damager as? Projectile)?.shooter as? Player ?: return
         events.onDamage(event.entity, player)
     }
@@ -746,6 +1055,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         events.onGone(event.entity)
         bosses.onGone(event.entity)
         bosses.releaseGlow(event.entity)
+        loot.onGone(event.entity)
     }
 
     /** An event mob that converts (husk to zombie, zombie to drowned, ...) keeps counting for its event. */
@@ -1096,6 +1406,15 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         if (event.view.topInventory.holder is Menu) event.isCancelled = true
     }
 
+    // ---------------------------------------------------------------- FemQuests
+
+    /**
+     * Called by FemQuests (by reflection, so keep the name and signature): where the FemMobs NPC whose `quest`
+     * is [questline] stands, for its "return to <npc>" messages. Null if no NPC hands it out.
+     */
+    fun femQuestsNpcLocation(questline: String): Location? =
+        if (::npcs.isInitialized) npcs.questNpcLocation(questline) else null
+
     // ---------------------------------------------------------------- messaging
 
     /** Sends a styled `[FemMobs]` line on the player's own thread (or straight to the console). */
@@ -1128,7 +1447,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 20
+        const val CONFIG_VERSION = 30
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",

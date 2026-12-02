@@ -1,0 +1,18 @@
+# The bus driver's travel menu (was FancyDialogs' travel_options).
+
+travel_options:
+  title: "Choose your destination"
+  style: window
+  text:
+    - "Where would you like to go?"
+  columns: 2
+  buttons:
+    - label: "Random Teleport"
+      width: 200
+      actions:
+        - "command rtp"
+    - label: "General Spawn (0, 0) <gold>✦ Quests ✦</gold>"
+      width: 200
+      actions:
+        - "console mvtp {player} world"
+        - "console tp {player} 0 64 0"

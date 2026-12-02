@@ -10,6 +10,8 @@ class ChatMessages(
     /** Server-wide defaults; an event's own `messages:` in config.yml overrides single entries. */
     val events: EventMessages,
     val bossDeath: String,
+    /** Who gets a boss's loot: <player>, <mob>, <percent>, <reason>, <seconds>. */
+    val bossLoot: String,
     val structures: StructureMessages,
     /** Name of a stacked mob: <count> and <mob>. */
     val stackName: String,
@@ -37,8 +39,10 @@ class ChatMessages(
                     dropCleanup = text("events.drop-cleanup"),
                     rewards = text("events.rewards"),
                     rewardsSolo = text("events.rewards-solo"),
+                    scaled = text("events.scaled"),
                 ),
                 bossDeath = text("boss-death"),
+                bossLoot = text("boss-loot"),
                 structures = StructureMessages(
                     activated = text("structures.activated"),
                     cleared = text("structures.cleared"),
