@@ -39,6 +39,7 @@ import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Balance testing. A "test knight" (a mob in the kit's armor, 1024 health so the whole fight plays out) fights
@@ -58,20 +59,32 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
     ) {
         SHARPNESS("maxed netherite, Sharpness V", 8.0, 3.0, Material.NETHERITE_SWORD, Enchantment.SHARPNESS, 5, "NETHERITE", 4),
         SMITE("maxed netherite, Smite V", 8.0, 12.5, Material.NETHERITE_SWORD, Enchantment.SMITE, 5, "NETHERITE", 4),
+        /** The average player: full diamond with Protection III, diamond sword with Sharpness IV. */
+        DIAMOND("diamond Protection III, Sharpness IV diamond sword", 7.0, 2.5, Material.DIAMOND_SWORD, Enchantment.SHARPNESS, 4, "DIAMOND", 3),
         /** A mid-game player: full iron with Protection II, iron sword with Sharpness III. */
         IRON("iron Protection II, Sharpness III iron sword", 6.0, 2.0, Material.IRON_SWORD, Enchantment.SHARPNESS, 3, "IRON", 2),
     }
 
     /** One `/femmobs simulate` run: says when every fight in it is over, with a short summary. */
-    private inner class Batch(val sender: CommandSender, val total: Int) {
+    private inner class Batch(val sender: CommandSender, val total: Int, val command: String) {
+        val startedAt: java.time.LocalDateTime = java.time.LocalDateTime.now()
+        /** Every fight's full report, written to the results file at the end. */
+        val reports = java.util.Collections.synchronizedList(mutableListOf<Pair<String, List<String>>>())
         val done = AtomicInteger(0)
         val results = java.util.Collections.synchronizedList(mutableListOf<String>())
     }
 
     private inner class Duel(
-        val title: String, val weapon: Weapon, val knight: LivingEntity, val origin: Location, val isEvent: Boolean,
-        val batch: Batch, val saved: List<org.bukkit.block.BlockState>,
+        val title: String, val weapon: Weapon, val knights: List<LivingEntity>, val origin: Location, val isEvent: Boolean,
+        val batch: Batch, val saved: List<org.bukkit.block.BlockState>, val bossHealth: Double,
+        /** Plays like a player using tactics: shield, dodging area attacks, getting out of fire and poison. */
+        val tactics: Boolean,
     ) {
+        val blocked = AtomicInteger(0)
+        val dodged = AtomicInteger(0)
+        val knight: LivingEntity get() = knights.first()
+        /** The event's boss (or the boss fought alone): takes less damage when scaled for more players. */
+        val bossIds: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
         val enemies: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
         val total: Int get() = spawned
         var spawned = 0
@@ -99,7 +112,8 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
     }
 
     private fun bossKeys(): List<String> = plugin.allProfiles().filter { it.boss != null || it.smiteResistance > 0 }.map { it.key }
-    private val kits = listOf("sharpness", "smite", "iron", "both", "all")
+    private val kits = listOf("sharpness", "smite", "diamond", "iron", "gear", "both", "all") +
+        listOf("gear-tactics", "sharpness-2", "sharpness-2-tactics", "sharpness-3", "sharpness-3-tactics", "all-2", "all-4")
 
     /** `<kit>` then optional `<x> <y> <z>`; [run] gets the sender, the arena row's start and the kit argument. */
     private fun kitArgs(nameArg: String, run: (CommandSender, Location, String, String) -> Unit): ArgumentBuilder<CommandSourceStack, *> =
@@ -131,24 +145,32 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
             .suggests(suggest { plugin.eventSpecs.keys.toList() + "all" }).then(kitArgs("event", ::startEvents))))
         .then(Commands.argument("boss", StringArgumentType.word()).suggests(suggest { bossKeys() + "all" }).then(kitArgs("boss", ::startBosses)))
 
-    private fun kitsFor(sender: CommandSender, arg: String): List<Weapon>? = when (arg.lowercase()) {
+    /** "sharpness-3" = the sharpness kit with 3 players (default 1); "gear-2-tactics" also plays with tactics. */
+    private fun playersIn(arg: String): Int = arg.split('-').drop(1).firstNotNullOfOrNull { it.toIntOrNull() }?.coerceIn(1, 8) ?: 1
+    private fun tacticsIn(arg: String): Boolean = arg.split('-').drop(1).any { it.equals("tactics", true) }
+
+    private fun kitsFor(sender: CommandSender, arg: String): List<Weapon>? = when (arg.lowercase().substringBefore('-')) {
         "sharpness" -> listOf(Weapon.SHARPNESS)
         "smite" -> listOf(Weapon.SMITE)
         "iron" -> listOf(Weapon.IRON)
+        "diamond" -> listOf(Weapon.DIAMOND)
+        "gear" -> listOf(Weapon.IRON, Weapon.DIAMOND, Weapon.SHARPNESS)
         "both" -> listOf(Weapon.SHARPNESS, Weapon.SMITE)
         "all" -> Weapon.entries.toList()
-        else -> { plugin.tell(sender, "Kit must be sharpness, smite, iron, both (sharpness and smite) or all."); null }
+        else -> { plugin.tell(sender, "Kit must be sharpness, smite, diamond, iron, gear (iron, diamond and netherite), both (sharpness and smite) or all, with -<players> for a group and -tactics to play carefully (e.g. gear-tactics, sharpness-2-tactics)."); null }
     }
 
     private fun startBosses(sender: CommandSender, at: Location, bossArg: String, kitArg: String) {
         val keys = if (bossArg.equals("all", true)) bossKeys() else listOfNotNull(bossKeys().firstOrNull { it.equals(bossArg, true) })
         if (keys.isEmpty()) { plugin.tell(sender, "Unknown boss '$bossArg'. Bosses: ${bossKeys().joinToString(", ")}, or all."); return }
         val weapons = kitsFor(sender, kitArg) ?: return
+        val players = playersIn(kitArg)
+        val tactics = tacticsIn(kitArg)
         var index = 0
-        val batch = Batch(sender, keys.size * weapons.size)
+        val batch = Batch(sender, keys.size * weapons.size, "simulate $bossArg $kitArg")
         for (key in keys) for (weapon in weapons) {
             val profile = plugin.profileFor(key)!!
-            launch(row(at, index++), "${profile.name} vs ${weapon.label}", weapon, isEvent = false, batch) { listOf(profile) }
+            launch(row(at, index++), "${profile.name} vs ${group(players)}${weapon.label}${style(tactics)}", weapon, isEvent = false, batch, players, tactics) { listOf(profile) to profile }
         }
         plugin.tell(sender, "Started $index simulated fight(s). Each result comes as it ends (at most 5 minutes), then a summary; the arenas are removed afterwards.")
     }
@@ -158,21 +180,31 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
             else listOfNotNull(plugin.eventSpecs[eventArg.lowercase()])
         if (specs.isEmpty()) { plugin.tell(sender, "Unknown event '$eventArg'. Events: ${plugin.eventSpecs.keys.joinToString(", ")}, or all."); return }
         val weapons = kitsFor(sender, kitArg) ?: return
+        val players = playersIn(kitArg)
+        val tactics = tacticsIn(kitArg)
+        val scale = if (players > 1) plugin.eventScaling.mobMultiplier(players) else 1.0
         var index = 0
-        val batch = Batch(sender, specs.size * weapons.size)
+        val batch = Batch(sender, specs.size * weapons.size, "simulate event $eventArg $kitArg")
         for (spec in specs) for (weapon in weapons) {
-            launch(row(at, index++), "${spec.name} (${spec.difficulty.label}) vs ${weapon.label}", weapon, isEvent = true, batch) {
+            launch(row(at, index++), "${spec.name} (${spec.difficulty.label}) vs ${group(players)}${weapon.label}${style(tactics)}", weapon, isEvent = true, batch, players, tactics) {
                 val roster = if (spec.exact) spec.roster.flatMap { entry -> List(entry.amount!!) { entry.profile } } else List(spec.mobs) { spec.pickProfile() }
-                roster + listOfNotNull(spec.boss)
+                // More players: extra mobs like a real event adds (event-scaling), drawn from the same roster.
+                val extra = (roster.size * scale).roundToInt() - roster.size
+                val random = ThreadLocalRandom.current()
+                (roster + List(extra.coerceAtLeast(0)) { roster[random.nextInt(roster.size)] } + listOfNotNull(spec.boss)) to spec.boss
             }
         }
         plugin.tell(sender, "Started $index simulated event(s), each with its whole roster at once. Each result comes as it ends, then a summary; the arenas are removed afterwards.")
     }
 
+    private fun group(players: Int) = if (players > 1) "$players players, " else ""
+    private fun style(tactics: Boolean) = if (tactics) ", with tactics" else ""
+
     /** Arenas side by side, 48 blocks apart along X. */
     private fun row(at: Location, index: Int) = Location(at.world, at.blockX + index * 48.0 + 0.5, at.blockY.toDouble(), at.blockZ + 0.5)
 
-    private fun launch(origin: Location, title: String, weapon: Weapon, isEvent: Boolean, batch: Batch, roster: () -> List<MobProfile>) {
+    private fun launch(origin: Location, title: String, weapon: Weapon, isEvent: Boolean, batch: Batch, players: Int, tactics: Boolean,
+                       roster: () -> Pair<List<MobProfile>, MobProfile?>) {
         val world = origin.world
         val chunks = (-1..1).flatMap { dx -> (-1..1).map { dz -> (origin.blockX shr 4) + dx to (origin.blockZ shr 4) + dz } }
         CompletableFuture.allOf(*chunks.map { (cx, cz) -> world.getChunkAtAsync(cx, cz) }.toTypedArray()).whenComplete { _, _ ->
@@ -180,19 +212,25 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
                 // Vanilla stops running mobs in a world with no players unless chunks are force-loaded.
                 chunks.forEach { (cx, cz) -> world.getChunkAt(cx, cz).isForceLoaded = true }
                 val saved = buildArena(world, origin)
-                val knight = world.spawn(origin.clone().add(-6.0, 0.0, 0.0), Vindicator::class.java) { dressKnight(it, weapon) }
-                val duel = Duel(title, weapon, knight, origin, isEvent, batch, saved)
-                byKnight[knight.uniqueId] = duel
+                val knights = (0 until players).map { i ->
+                    world.spawn(origin.clone().add(-6.0, 0.0, (i - (players - 1) / 2.0) * 2.0), Vindicator::class.java) { dressKnight(it, weapon) }
+                }
+                val bossHealth = if (players > 1) plugin.eventScaling.bossMultiplier(players) else 1.0
+                val duel = Duel(title, weapon, knights, origin, isEvent, batch, saved, bossHealth, tactics)
+                knights.forEach { byKnight[it.uniqueId] = duel }
                 val random = ThreadLocalRandom.current()
-                roster().forEachIndexed { i, profile ->
+                val (mobs, bossProfile) = roster()
+                var bossPlaced = false
+                mobs.forEachIndexed { i, profile ->
                     val spot = if (!isEvent) origin.clone().add(5.0, 0.0, 0.0)
                         else origin.clone().add(random.nextDouble(-2.0, 8.0), 0.0, random.nextDouble(-8.0, 8.0))
                     val mob = plugin.spawnProfile(profile, spot) { it.addScoreboardTag(TAG) }
+                    if (!bossPlaced && profile == bossProfile && i == mobs.lastIndex) { duel.bossIds.add(mob.uniqueId); bossPlaced = true }
                     duel.enemies.add(mob.uniqueId)
                     byEnemy[mob.uniqueId] = duel
                     duel.spawned++
                 }
-                knight.scheduler.runAtFixedRate(plugin, { task -> if (!watch(duel)) task.cancel() }, { finish(duel, "knight unloaded") }, 20L, 20L)
+                duel.knight.scheduler.runAtFixedRate(plugin, { task -> if (!watch(duel)) task.cancel() }, { finish(duel, "knight unloaded") }, 20L, 20L)
             }
         }
     }
@@ -245,14 +283,21 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
     /** Every second on the knight's thread: keep everyone on each other, end the fight when it's decided. */
     private fun watch(duel: Duel): Boolean {
         if (duel.finished) return false
-        if (!duel.knight.isValid || duel.knight.isDead) { finish(duel, "knight died"); return false }
+        val standing = duel.knights.filter { it.isValid && !it.isDead }
+        if (standing.isEmpty()) { finish(duel, if (duel.knights.size > 1) "all knights died" else "knight died"); return false }
         val left = alive(duel)
         if (left.isEmpty()) { finish(duel, if (duel.isEvent) "all ${duel.total} mobs killed" else "boss killed"); return false }
         if (duel.seconds >= TIMEOUT_SECONDS) { finish(duel, "time limit"); return false }
-        // The knight fights the closest enemy, like a player clearing the nearest threat.
-        val focus = left.minBy { it.location.distanceSquared(duel.knight.location) }
-        (duel.knight as? Mob)?.let { if (it.target?.isValid != true || it.target!!.uniqueId !in duel.enemies) it.target = focus }
-        left.forEach { enemy -> (enemy as? Mob)?.let { if (it.target != duel.knight) it.target = duel.knight } }
+        // Each knight fights the closest enemy, like a player clearing the nearest threat; enemies keep a knight as target.
+        standing.forEach { knight ->
+            val focus = left.minBy { it.location.distanceSquared(knight.location) }
+            (knight as? Mob)?.let { if (it.target?.isValid != true || it.target!!.uniqueId !in duel.enemies) it.target = focus }
+        }
+        left.forEach { enemy ->
+            (enemy as? Mob)?.let { mob ->
+                if (mob.target?.let { t -> t.isValid && !t.isDead && t in standing } != true) mob.target = standing.minBy { it.location.distanceSquared(enemy.location) }
+            }
+        }
         return true
     }
 
@@ -266,7 +311,8 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         val target = event.entity as? LivingEntity ?: return
         if (target.uniqueId !in duel.enemies) return
         val profile = plugin.profileOf(target)
-        val weakness = duel.knight.getPotionEffect(PotionEffectType.WEAKNESS)?.let { 4.0 * (it.amplifier + 1) } ?: 0.0
+        val attacker = event.damager as LivingEntity
+        val weakness = attacker.getPotionEffect(PotionEffectType.WEAKNESS)?.let { 4.0 * (it.amplifier + 1) } ?: 0.0
         val sword = max(0.0, duel.weapon.sword - weakness)
         // Smite only works on undead (a vindicator takes none of it).
         val bonus = if (duel.weapon.enchantment == Enchantment.SMITE && !Tag.ENTITY_TYPES_SENSITIVE_TO_SMITE.isTagged(target.type)) 0.0 else duel.weapon.bonus
@@ -288,7 +334,8 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
             target.getPotionEffect(PotionEffectType.RESISTANCE)?.let { d *= max(0.0, 1 - 0.2 * (it.amplifier + 1)) }
             return d
         }
-        val damage = SWINGS_PER_SECOND * (0.5 * hit(sword + bonus) + 0.5 * hit(sword * 1.5 + bonus))
+        val scaled = if (target.uniqueId in duel.bossIds) duel.bossHealth else 1.0
+        val damage = SWINGS_PER_SECOND * (0.5 * hit(sword + bonus) + 0.5 * hit(sword * 1.5 + bonus)) / scaled
         duel.knightHits++
         duel.dealt += damage
         if (target.health - damage <= 0) {
@@ -298,6 +345,26 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
     }
 
     private fun nameOf(entity: Entity): String = plugin.profileOf(entity)?.name ?: entity.type.name.lowercase().replace('_', ' ')
+
+    /**
+     * Tactics (kits ending in -tactics): what a player who plays carefully avoids. Rough shares, not measured:
+     * a shield blocks [SHIELD_BLOCK] of melee hits and arrows, [DODGE] of area attacks (slams, auras, lightning)
+     * are stepped out of, and fire, poison and wither do [EFFECT_SHARE] (water, milk, leaving the aura).
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onKnightTactics(event: EntityDamageEvent) {
+        val duel = byKnight[event.entity.uniqueId] ?: return
+        if (!duel.tactics) return
+        val random = ThreadLocalRandom.current()
+        val byEntity = event as? EntityDamageByEntityEvent
+        when {
+            BossFeature.inAbility.get() -> if (random.nextDouble() < DODGE) { event.isCancelled = true; duel.dodged.incrementAndGet() }
+            byEntity != null && (byEntity.damager is Projectile || event.cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK ||
+                event.cause == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) ->
+                if (random.nextDouble() < SHIELD_BLOCK) { event.isCancelled = true; duel.blocked.incrementAndGet() }
+            event.cause in EFFECT_CAUSES -> event.damage = event.damage * EFFECT_SHARE
+        }
+    }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onKnightHurt(event: EntityDamageEvent) {
@@ -325,7 +392,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
     private fun finish(duel: Duel, why: String) {
         if (duel.finished) return
         duel.finished = true
-        byKnight.remove(duel.knight.uniqueId)
+        duel.knights.forEach { byKnight.remove(it.uniqueId) }
         duel.enemies.forEach { byEnemy.remove(it) }
         val seconds = duel.seconds.coerceAtLeast(1)
         val left = alive(duel)
@@ -336,17 +403,21 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
                 duel.isEvent -> ", ${left.size}/${duel.total} mobs left"
                 else -> ", boss at ${left.first().health.toInt()}/${(left.first().getAttribute(Attribute.MAX_HEALTH)?.value ?: 0.0).toInt()} HP"
             },
-            "  player would have lost ${fmt(lost / 2)} hearts (${fmt(lost / 2 / seconds)}/s): " +
+            (if (duel.knights.size > 1) "  each of ${duel.knights.size} players would have lost ${fmt(lost / 2 / duel.knights.size)} hearts on average (${fmt(lost / 2)} together, boss health x${fmt(duel.bossHealth)}): "
+                else "  player would have lost ${fmt(lost / 2)} hearts (${fmt(lost / 2 / seconds)}/s): ") +
                 duel.taken.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key} ${fmt(it.value / 2)}" },
             "  knight landed ${duel.knightHits} hits in ${seconds}s (${fmt(duel.knightHits.toDouble() / seconds)}/s, 1.0 = always in reach)",
         )
+        if (duel.tactics) lines += "  tactics: shield blocked ${duel.blocked.get()} hits, dodged ${duel.dodged.get()} area attacks"
         if (duel.abilities.isNotEmpty()) lines += "  abilities: " + duel.abilities.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${it.value.get()}" }
         lines.forEach { plugin.logger.info(it) }
+        duel.batch.reports += duel.title to lines.map { it.removePrefix("[simulate] ") }
         val sender = duel.batch.sender
         if (sender is Player) lines.forEach { plugin.tell(sender, it) }
-        duel.batch.results += "${duel.title}: ${seconds}s, ${fmt(lost / 2)} hearts" + if (left.isEmpty()) "" else " ($why)"
+        duel.batch.results += "${duel.title}: ${seconds}s, " +
+            (if (duel.knights.size > 1) "${fmt(lost / 2 / duel.knights.size)} hearts each" else "${fmt(lost / 2)} hearts") + if (left.isEmpty()) "" else " ($why)"
         // Clean up the knight, survivors, minions and drops in the arena.
-        (left + duel.knight).forEach { e -> e.scheduler.run(plugin, { if (e.isValid) e.remove() }, null) }
+        (left + duel.knights).forEach { e -> e.scheduler.run(plugin, { if (e.isValid) e.remove() }, null) }
         Bukkit.getRegionScheduler().runDelayed(plugin, duel.origin, {
             duel.origin.getNearbyEntities(12.0, 8.0, 12.0).filter { it !is Player }.forEach { it.remove() }
             restoreArena(duel)
@@ -364,6 +435,35 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
             batch.sender.sendMessage(Msg.line("All ${batch.total} simulated fight(s) are done; the arenas are removed.", Msg.Tone.SUCCESS))
             batch.results.sorted().forEach { batch.sender.sendMessage(Msg.detail(it)) }
         }
+        saveResults(batch)
+    }
+
+    /** Writes the whole run to plugins/FemMobs/simulations/<date>_<command>.txt, so it can be read in one go. */
+    private fun saveResults(batch: Batch) {
+        val stamp = batch.startedAt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
+        val name = "${stamp}_${batch.command.removePrefix("simulate ").replace(Regex("[^A-Za-z0-9_-]+"), "_")}.txt"
+        val world = Bukkit.getWorlds().firstOrNull()
+        val text = buildList {
+            add("FemMobs ${plugin.pluginMeta.version} · /femmobs ${batch.command}")
+            add("Started ${batch.startedAt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))}, " +
+                "difficulty ${world?.difficulty?.name?.lowercase() ?: "?"}, config version ${plugin.config.getInt("config-version")}, ${batch.total} fight(s)")
+            add("Hearts are what a player would have lost over the fight (damage to heal back), not deaths.")
+            add("")
+            add("== Summary")
+            batch.results.sorted().forEach { add("  $it") }
+            add("")
+            add("== Every fight")
+            batch.reports.sortedBy { it.first }.forEach { (_, lines) -> addAll(lines); add("") }
+        }.joinToString(System.lineSeparator())
+        val file = java.io.File(java.io.File(plugin.dataFolder, "simulations"), name)
+        Bukkit.getAsyncScheduler().runNow(plugin) {
+            runCatching { file.parentFile.mkdirs(); file.writeText(text) }
+                .onSuccess { plugin.logger.info("[simulate] Results saved to plugins/FemMobs/simulations/$name") }
+                .onFailure { plugin.logger.warning("[simulate] Couldn't save results to $name: ${it.message}") }
+            if (batch.sender is Player) batch.sender.scheduler.run(plugin, {
+                batch.sender.sendMessage(Msg.detail("Saved to plugins/FemMobs/simulations/$name"))
+            }, null)
+        }
     }
 
     private fun fmt(value: Double) = "%.1f".format(java.util.Locale.ROOT, value)
@@ -374,6 +474,14 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         private const val TIMEOUT_SECONDS = 300
         /** Full-charge sword swings per second (attack speed 1.6). */
         private const val SWINGS_PER_SECOND = 1.6
+        /** Tactics: share of melee hits and arrows a shield blocks. */
+        private const val SHIELD_BLOCK = 0.5
+        /** Tactics: share of boss area attacks (slams, auras, lightning) a player steps out of. */
+        private const val DODGE = 0.5
+        /** Tactics: share of fire, poison, wither and freezing damage still taken. */
+        private const val EFFECT_SHARE = 0.6
+        private val EFFECT_CAUSES = setOf(EntityDamageEvent.DamageCause.FIRE, EntityDamageEvent.DamageCause.FIRE_TICK,
+            EntityDamageEvent.DamageCause.POISON, EntityDamageEvent.DamageCause.WITHER, EntityDamageEvent.DamageCause.FREEZE)
 
         fun isDummy(entity: Entity) = DUMMY_TAG in entity.scoreboardTags
     }

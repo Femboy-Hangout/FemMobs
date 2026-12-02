@@ -1,0 +1,235 @@
+# FemMobs NPCs. Edit with /femmobs npc ..., or by hand followed by /femmobs reload. See README.md (NPCs).
+#
+# These are the NPCs from the live server's FancyNpcs setup (names, skins, held items); the quest givers are
+# linked to their FemQuests questline with `quest:`. They have no location yet, so they don't appear anywhere:
+# stand where one should be and run /femmobs npc movehere <id>.
+#
+# skin: an image in plugins/FemMobs/skins/ (miner.png; uploaded to MineSkin once, like FancyNpcs does),
+# an image URL, a player name, or texture:<value>:<signature>. slim: true for the slim arm model.
+# equipment: a material name per slot (hand, off_hand, head, chest, legs, feet); items with names or
+# enchantments are stored as base64 when set with /femmobs npc equip <id> <slot>.
+npcs:
+  jade:
+    name: '&8&l&nJ&7&l&na&8&l&nd&7&l&ne'
+    type: MANNEQUIN
+    skin: miner.png
+    slim: true
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: IRON_PICKAXE
+      off_hand: TORCH
+    dialog: jade
+    quest: autosmelt
+  hilda:
+    name: '&0&k!!!&4&nH&c&ni&4&nl&c&nd&4&na&0&k!!!&r'
+    type: MANNEQUIN
+    skin: warrior.png
+    slim: true
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: NETHERITE_SWORD
+      off_hand: TOTEM_OF_UNDYING
+    dialog: hilda
+    quest: laststand
+  farmer_joe:
+    name: '&6&oF&e&oa&6&or&e&om&6&oe&e&or &6&oJ&e&oo&6&oe'
+    type: MANNEQUIN
+    skin: farmer.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: BREAD
+      off_hand: WOODEN_HOE
+    dialog: farmer_joe
+    quest: replenish
+  jack:
+    name: '&a&lJ&2&la&a&lc&2&lk'
+    type: MANNEQUIN
+    skin: lumber_jack.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: IRON_AXE
+      off_hand: ENCHANTED_BOOK
+    dialog: jack
+    quest: timber
+  experius:
+    name: '&5&o&lE&d&o&lx&5&o&lp&d&o&le&5&o&lr&d&o&li&5&o&lu&d&o&ls'
+    type: MANNEQUIN
+    skin: wizard.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: BLAZE_ROD
+      off_hand: ENDER_EYE
+      head: BREWING_STAND
+    dialog: experius
+    quest: experiencesiphon
+  old_finn:
+    name: 'Old Finn'
+    type: MANNEQUIN
+    skin: fisher.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: FISHING_ROD
+    dialog: old_finn
+    quest: fishing
+  arcane_brewer:
+    name: '&d&lThe Arcane Brewer'
+    type: MANNEQUIN
+    skin: alchemist.png
+    slim: true
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: POTION
+      off_hand: NETHER_WART
+    dialog: arcane_brewer
+    quest: alchemist
+  kyle:
+    name: '&c&lKyle Butler'
+    type: MANNEQUIN
+    skin: dexter-skin.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    dialog: kyle
+    quest: starter
+  # The newer FemQuests questlines (not on the live FancyNpcs setup), each with its own skin image;
+  # change them with /femmobs npc set <id> skin <image, url or player name>.
+  brom:
+    name: '&6&lB&c&lr&6&lo&c&lm'
+    type: MANNEQUIN
+    skin: brom.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: IRON_INGOT
+      off_hand: COAL
+    dialog: brom
+    quest: forge
+  silas:
+    name: '&2&lS&6&li&2&ll&6&la&2&ls'
+    type: MANNEQUIN
+    skin: silas.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: EMERALD
+      off_hand: BOOK
+    dialog: silas
+    quest: merchant
+  zuri:
+    name: '&4&lZ&6&lu&4&lr&6&li'
+    type: MANNEQUIN
+    skin: zuri.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: GOLD_INGOT
+      off_hand: CRIMSON_FUNGUS
+    dialog: zuri
+    quest: nether
+  thorne:
+    name: '&7&lCaptain &3&lT&8&lh&3&lo&8&lr&3&ln&8&le'
+    type: MANNEQUIN
+    skin: thorne.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: CROSSBOW
+      off_hand: SHIELD
+    dialog: thorne
+    quest: pillager
+  seraph:
+    name: '&5&k!&r &e&lS&5&le&e&lr&5&la&e&lp&5&lh &5&k!&r'
+    type: MANNEQUIN
+    skin: seraph.png
+    slim: true
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: ENDER_EYE
+      off_hand: CHORUS_FRUIT
+    dialog: seraph
+    quest: theend
+  willow:
+    name: '&a&lW&d&li&a&ll&d&ll&a&lo&d&lw'
+    type: MANNEQUIN
+    skin: willow.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: GLOW_BERRIES
+      off_hand: FLOWERING_AZALEA
+    dialog: willow
+    quest: lushcaves
+  marlowe:
+    name: '&9&lCaptain &3&lM&b&la&3&lr&b&ll&3&lo&b&lw&3&le'
+    type: MANNEQUIN
+    skin: marlowe.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: TRIDENT
+      off_hand: HEART_OF_THE_SEA
+    dialog: marlowe
+    quest: ocean
+  ostrava:
+    name: '&6&lO&3&ls&6&lt&3&lr&6&la&3&lv&6&la'
+    type: MANNEQUIN
+    skin: ostrava.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: TRIAL_KEY
+      off_hand: BREEZE_ROD
+    dialog: ostrava
+    quest: trials
+  morwen:
+    name: '&8&k!&r &f&lM&8&lo&f&lr&8&lw&f&le&8&ln &8&k!&r'
+    type: MANNEQUIN
+    skin: morwen.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: WITHER_SKELETON_SKULL
+      off_hand: BONE
+    dialog: morwen
+    quest: wither
+  adam:
+    name: 'Adam'
+    type: MANNEQUIN
+    skin: explorer.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    equipment:
+      hand: SPYGLASS
+  bus_driver:
+    name: 'Lets go!'
+    type: MANNEQUIN
+    skin: bus-driver-npc.png
+    show-name: true
+    look-at-players: true
+    collidable: true
+    dialog: travel_options

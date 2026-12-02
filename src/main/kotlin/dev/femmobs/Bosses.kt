@@ -225,8 +225,10 @@ class BossFeature(private val plugin: FemMobsPlugin) {
     }
 
     private fun updateBar(state: BossState, bar: BossBar, fraction: Double, max: Double) {
+        // A boss scaled for more players takes less damage; show the health that amounts to.
+        val scale = plugin.eventHealthMultiplier(state.entity)
         bar.name(Component.text(state.profile.name, state.profile.nameColor)
-            .append(Component.text("  ❤ ${state.entity.health.roundToInt()}/${max.roundToInt()}", NamedTextColor.RED)))
+            .append(Component.text("  ❤ ${(state.entity.health * scale).roundToInt()}/${(max * scale).roundToInt()}", NamedTextColor.RED)))
         bar.progress(fraction.toFloat())
         val near = nearbyPlayers(state.entity, state.spec.healthBarRange, includeSpectators = true).map { it.uniqueId }.toSet()
         near.forEach { id -> if (state.viewers.add(id)) Bukkit.getPlayer(id)?.showBossBar(bar) }

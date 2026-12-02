@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 20
+config-version: 30
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -38,7 +38,8 @@ mobs:
     # armor, armor-toughness, follow-range, knockback-resistance, attack-knockback.
     attributes:
       max-health: 34.0
-      attack-damage: 3.0
+      # Easy events should be winnable in iron (config version 23: was 3, Sharpness II, iron armor).
+      attack-damage: 2.0
       movement-speed: 0.25
     # Current health on spawn. Omit this to start at the configured max-health.
     health: 34.0
@@ -49,23 +50,21 @@ mobs:
       main-hand:
         material: IRON_SWORD
         amount: 1
-        enchantments:
-          sharpness: 2
         drop-chance: 0.0
       off-hand:
         material: AIR
         drop-chance: 0.0
       helmet:
-        material: IRON_HELMET
+        material: CHAINMAIL_HELMET
         drop-chance: 0.0
       chestplate:
-        material: IRON_CHESTPLATE
+        material: CHAINMAIL_CHESTPLATE
         drop-chance: 0.0
       leggings:
-        material: IRON_LEGGINGS
+        material: CHAINMAIL_LEGGINGS
         drop-chance: 0.0
       boots:
-        material: IRON_BOOTS
+        material: CHAINMAIL_BOOTS
         drop-chance: 0.0
     effects: []
 
@@ -183,13 +182,8 @@ mobs:
         material: DIAMOND_BOOTS
         enchantments: { protection: 2 }
         drop-chance: 0.0
-    effects:
-      - type: STRENGTH
-        amplifier: 0
-        duration-seconds: -1 # -1 means infinite.
-        ambient: false
-        particles: false
-        icon: false
+    # No Strength since config version 23: with it the Dreadbound out-damaged most bosses.
+    effects: []
 
   # The Forsaken warlord: commands the grunts, bashes and charges, and rallies guards when hurt.
   champion:
@@ -204,13 +198,13 @@ mobs:
     glow-color: gold
     scoreboard-tags: [forsaken.champion]
     attributes:
-      max-health: 550.0
-      attack-damage: 12.0
+      max-health: 780.0
+      attack-damage: 15.0
       movement-speed: 0.28
       knockback-resistance: 0.6
       armor: 8.0
       scale: 1.4
-    health: 550.0
+    health: 780.0
     equipment:
       main-hand:
         material: DIAMOND_SWORD
@@ -303,13 +297,13 @@ mobs:
     glow-color: gold
     scoreboard-tags: [forsaken.molten_warden]
     attributes:
-      max-health: 590.0
-      attack-damage: 10.5
+      max-health: 760.0
+      attack-damage: 12.0
       movement-speed: 0.25
       knockback-resistance: 0.8
       armor: 8.0
       scale: 1.5
-    health: 590.0
+    health: 760.0
     equipment:
       main-hand:
         material: MACE
@@ -374,13 +368,13 @@ mobs:
     glow-color: dark_purple
     scoreboard-tags: [forsaken.cosmic_wraith]
     attributes:
-      max-health: 590.0
-      attack-damage: 9.0
+      max-health: 940.0
+      attack-damage: 11.5
       movement-speed: 0.3
       knockback-resistance: 0.4
       armor: 8.0
       scale: 1.25
-    health: 590.0
+    health: 940.0
     equipment:
       main-hand:
         material: NETHERITE_SWORD
@@ -455,13 +449,13 @@ mobs:
     glow-color: dark_gray
     scoreboard-tags: [forsaken.hollow_reaper]
     attributes:
-      max-health: 550.0
-      attack-damage: 14.5
+      max-health: 860.0
+      attack-damage: 18.0
       movement-speed: 0.27
       knockback-resistance: 0.5
       armor: 8.0
       scale: 1.5
-    health: 550.0
+    health: 860.0
     equipment:
       main-hand:
         material: NETHERITE_HOE
@@ -525,13 +519,13 @@ mobs:
     glow-color: aqua
     scoreboard-tags: [forsaken.frost_jarl]
     attributes:
-      max-health: 490.0
-      attack-damage: 9.0
+      max-health: 720.0
+      attack-damage: 12.5
       movement-speed: 0.23
       knockback-resistance: 0.9
       armor: 4.0
       scale: 1.6
-    health: 490.0
+    health: 720.0
     equipment:
       main-hand:
         material: DIAMOND_AXE
@@ -600,13 +594,13 @@ mobs:
     glow-color: yellow
     scoreboard-tags: [forsaken.storm_ronin]
     attributes:
-      max-health: 520.0
-      attack-damage: 9.0
+      max-health: 720.0
+      attack-damage: 11.5
       movement-speed: 0.33
       knockback-resistance: 0.3
       armor: 6.0
       scale: 1.2
-    health: 520.0
+    health: 720.0
     equipment:
       main-hand:
         material: NETHERITE_SWORD
@@ -651,13 +645,13 @@ mobs:
     glow-color: dark_green
     scoreboard-tags: [forsaken.venom_stalker]
     attributes:
-      max-health: 620.0
-      attack-damage: 10.0
+      max-health: 930.0
+      attack-damage: 15.0
       movement-speed: 0.32
       knockback-resistance: 0.3
       armor: 6.0
       scale: 1.3
-    health: 620.0
+    health: 930.0
     equipment:
       main-hand:
         material: IRON_SWORD
@@ -724,6 +718,42 @@ no-spawn-zones:
 # Largest radius allowed when starting an event (blocks).
 max-event-radius: 200
 
+# Events grow with the number of players fighting them (in survival or adventure, near the event), so a
+# group gets about as long a fight as one player. Checked from start-after-seconds on, and again whenever
+# more players join; it never shrinks when players leave. Turn it off for one event with `scaling: false`
+# in that event.
+event-scaling:
+  enabled: true
+  start-after-seconds: 20
+  # Each player after the first gives bosses this much more health (0.4 = +40%: 3 players 1.8x, 5 players 2.6x).
+  # Scaled bosses take less damage instead of getting more max health, because vanilla caps max health.
+  # A bit less than one player's worth on purpose: area attacks (auras, slams) hit the whole group.
+  boss-health-per-player: 0.4
+  max-boss-health: 3.0
+  # Each player after the first adds this share of the event's mobs (0.35 = +35%), up to max-mobs times as many.
+  mobs-per-player: 0.35
+  max-mobs: 2.5
+
+# Who gets a boss's drops (bosses, and the boss of an event such as the Dreadbound). They land where it died,
+# glowing, and only that player can pick them up until free-after-seconds have passed (0 = never freed).
+# XP orbs and event rewards are not affected.
+#   top-damage: the player who dealt the most damage (default: nobody can steal it with the last hit).
+#   last-hit:   the player who killed it.
+#   everyone:   anyone can pick them up (vanilla).
+# If that player has left, died or is more than 96 blocks away, the loot goes to the next one.
+boss-loot:
+  mode: top-damage
+  free-after-seconds: 60
+
+# Every real event is recorded and saved to plugins/FemMobs/fights/ when it ends: each player's gear, the hearts
+# they took (and from what), damage dealt, deaths, golden apples and potions, and who got the loot. Players are
+# saved as "Player 1", "Player 2", ... with no names or UUIDs. /femmobs fights [days] averages the reports by
+# event, armor and group size (also saved to plugins/FemMobs/fights-summaries/), to see how real players do.
+fight-reports:
+  enabled: true
+  # Reports older than this many days are deleted (0 keeps them all).
+  keep-days: 30
+
 # true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty
 # still reduce it. Armor shrinks small hits the most, so without this a 6-damage lightning strike does
 # about a quarter heart to netherite. false: abilities hit like melee.
@@ -737,7 +767,7 @@ events:
     # fixed: spawn `mobs` once; the event ends early when they are all killed.
     # keep-population: keep about `mobs` alive, replacing killed ones every `respawn-seconds`.
     mode: fixed
-    mobs: 22
+    mobs: 16
     respawn-seconds: 5
     duration-seconds: 600
     # Which mob profiles spawn. Two ways (pick one per event):
@@ -766,7 +796,7 @@ events:
     # survived in keep-population mode) and at least min-players took part. <player> = their name.
     rewards:
       min-players: 2
-      everyone: ["give <player> minecraft:emerald 3", "xp add <player> 3 levels"]
+      everyone: ["give <player> minecraft:emerald 4", "xp add <player> 3 levels"]
       top: ["give <player> minecraft:diamond 1"]
     # Coordinates in messages are rounded to this many blocks, so they give a general area.
     location-rounding: 50
@@ -789,15 +819,15 @@ events:
     mode: fixed
     duration-seconds: 600
     roster:
-      - { profile: grunt, amount: 12 }
+      - { profile: grunt, amount: 8 }
     boss: none
     warnings-seconds: [60]
     boss-bar-color: WHITE
     leaderboard-size: 3
     rewards:
       min-players: 2
-      everyone: ["give <player> minecraft:emerald 3", "xp add <player> 3 levels"]
-      top: ["give <player> minecraft:diamond 1"]
+      everyone: ["give <player> minecraft:emerald 2", "xp add <player> 2 levels"]
+      top: ["give <player> minecraft:emerald 4"]
     glowing: true
 
   archer_invasion:
@@ -814,8 +844,8 @@ events:
     leaderboard-size: 3
     rewards:
       min-players: 2
-      everyone: ["give <player> minecraft:emerald 3", "xp add <player> 3 levels"]
-      top: ["give <player> minecraft:diamond 1"]
+      everyone: ["give <player> minecraft:emerald 2", "xp add <player> 2 levels"]
+      top: ["give <player> minecraft:emerald 4"]
     glowing: true
 
   ravager_invasion:
@@ -825,7 +855,7 @@ events:
     mode: fixed
     duration-seconds: 600
     roster:
-      - { profile: ravager, amount: 8 }
+      - { profile: ravager, amount: 7 }
       - { profile: grunt, amount: 2 }
     boss: none
     warnings-seconds: [60]
@@ -833,7 +863,7 @@ events:
     leaderboard-size: 3
     rewards:
       min-players: 2
-      everyone: ["give <player> minecraft:emerald 3", "xp add <player> 3 levels"]
+      everyone: ["give <player> minecraft:emerald 4", "xp add <player> 3 levels"]
       top: ["give <player> minecraft:diamond 1"]
     glowing: true
 
@@ -846,17 +876,17 @@ events:
     mode: fixed
     duration-seconds: 720
     roster:
-      - { profile: grunt, amount: 10 }
-      - { profile: archer, amount: 6 }
-      - { profile: ravager, amount: 4 }
+      - { profile: grunt, amount: 6 }
+      - { profile: archer, amount: 5 }
+      - { profile: ravager, amount: 1 }
     boss: dreadbound
     warnings-seconds: [60]
     boss-bar-color: RED
     leaderboard-size: 3
     rewards:
       min-players: 2
-      everyone: ["give <player> minecraft:emerald 4", "xp add <player> 4 levels"]
-      top: ["give <player> minecraft:diamond 1", "give <player> minecraft:golden_apple 1"]
+      everyone: ["give <player> minecraft:emerald 6", "give <player> minecraft:diamond 1", "xp add <player> 4 levels"]
+      top: ["give <player> minecraft:diamond 2", "give <player> minecraft:golden_apple 1"]
     glowing: true
 
   champion_battle:
@@ -1047,6 +1077,11 @@ structures:
   # No new structure mobs while the server's TPS (1-minute average) is below this. 0 = never pause.
   # (Paper only: Folia has no server-wide TPS, so there it never pauses.)
   min-tps: 17
+  # false: structure mobs never glow, even FemMobs mobs that glow in events (it would show them through walls).
+  glowing: false
+  # Vanilla mobs only by default: each structure keeps the kind of mobs that belong there, including ones vanilla
+  # never brings back once they're killed (mansion illagers, elder guardians, shulkers, piglin brutes). Any
+  # FemMobs profile from 'mobs' above can be added to a type's mobs (e.g. `grunt: 2`).
   types:
     mansion:
       enabled: true
@@ -1061,12 +1096,49 @@ structures:
       # Alive at once for one player, plus extra-per-player for each other player inside.
       max-alive: 10
       extra-per-player: 2
-      # FemMobs mob profiles (from 'mobs' above) or vanilla mob types, with relative chances.
+      # Vanilla mob types or FemMobs mob profiles (from 'mobs' above), with relative chances.
       mobs:
         vindicator: 5
-        pillager: 3
         evoker: 1
-        grunt: 2
+    monument:
+      enabled: true
+      name: Ocean Monument
+      structures: [minecraft:monument]
+      # Mobs spawn in open water instead of on dry floor.
+      spawn-in-water: true
+      # Only elder guardians: vanilla already keeps ordinary guardians coming back. A monument has three.
+      cooldown-minutes: 60
+      mobs-per-clear: 3
+      clear-percent: 100
+      max-alive: 3
+      extra-per-player: 0
+      mobs:
+        elder_guardian: 1
+    end_city:
+      enabled: true
+      name: End City
+      structures: [minecraft:end_city]
+      cooldown-minutes: 60
+      mobs-per-clear: 12
+      clear-percent: 80
+      max-alive: 5
+      extra-per-player: 1
+      mobs:
+        shulker: 1
+    bastion:
+      enabled: true
+      name: Bastion Remnant
+      structures: [minecraft:bastion_remnant]
+      # Piglin brutes never come back in vanilla; piglins guard the treasure with them.
+      cooldown-minutes: 60
+      mobs-per-clear: 16
+      clear-percent: 80
+      max-alive: 6
+      extra-per-player: 2
+      mobs:
+        piglin_brute: 2
+        piglin: 3
+    # ---- Other structures, with vanilla mobs that fit them.
     stronghold:
       enabled: true
       name: Stronghold
@@ -1077,11 +1149,9 @@ structures:
       max-alive: 8
       extra-per-player: 2
       mobs:
-        zombie: 3
-        skeleton: 3
-        grunt: 3
-        archer: 2
-        dreadbound: 1
+        silverfish: 3
+        zombie: 2
+        skeleton: 2
     temple:
       enabled: true
       name: Temple
@@ -1094,7 +1164,6 @@ structures:
       mobs:
         husk: 3
         skeleton: 2
-        grunt: 2
     ancient_city:
       enabled: true
       name: Ancient City
@@ -1107,8 +1176,6 @@ structures:
       mobs:
         skeleton: 3
         stray: 2
-        archer: 2
-        dreadbound: 1
     igloo:
       enabled: true
       name: Igloo
@@ -1119,8 +1186,7 @@ structures:
       max-alive: 4
       extra-per-player: 1
       mobs:
-        stray: 3
-        frost_wisp: 1
+        stray: 1
     mineshaft:
       enabled: true
       name: Abandoned Mineshaft
@@ -1134,8 +1200,6 @@ structures:
         zombie: 3
         skeleton: 2
         cave_spider: 2
-        grunt: 2
-        venom_spider: 1
     trail_ruins:
       enabled: true
       name: Trail Ruins
@@ -1148,7 +1212,6 @@ structures:
       mobs:
         husk: 3
         skeleton: 2
-        grunt: 2
     shipwreck:
       enabled: true
       name: Shipwreck
@@ -1175,23 +1238,8 @@ structures:
       mobs:
         zombified_piglin: 2
         piglin: 2
-        grunt: 1
-    end_city:
-      enabled: true
-      name: End City
-      structures: [minecraft:end_city]
-      cooldown-minutes: 45
-      mobs-per-clear: 20
-      clear-percent: 80
-      max-alive: 6
-      extra-per-player: 2
-      mobs:
-        enderman: 3
-        cosmic_shade: 2
-        archer: 2
-    # Left out on purpose: villages (hostile mobs in villages and towns built there), ocean monuments and
-    # underwater ruins/wrecks (mobs need dry floor), trial chambers (own spawners), and fortresses, bastions,
-    # pillager outposts and witch huts (vanilla already respawns their mobs). Add any of them like the above.
+    # Left out on purpose: villages, pillager outposts, witch huts, fortresses, ocean ruins and trial chambers
+    # (vanilla already brings their mobs back, by natural spawning or spawners). Add any of them like the above.
 
 # ---------------------------------------------------------------- mob stacking
 # Mobs of the same kind standing close together merge into one mob with a count ("x5 Zombie"), so the
@@ -1216,5 +1264,30 @@ mob-stacking:
   # Minecraft draws always-visible names through walls, so players can spot stacks behind blocks.
   name-always-visible: false
   # Never stacked. Water mobs and bats are left out so oceans and caves don't fill with "x4 Glow Squid".
+  # Silverfish and endermites are left out for XP farms: one sweep kills several of them, as in vanilla.
   ignore-types: [VILLAGER, WANDERING_TRADER, IRON_GOLEM, SNOW_GOLEM, ALLAY, ENDER_DRAGON, WITHER, WARDEN, ELDER_GUARDIAN, SHULKER, PIGLIN_BRUTE,
-    SQUID, GLOW_SQUID, BAT, DOLPHIN, AXOLOTL, COD, SALMON, TROPICAL_FISH, PUFFERFISH, TADPOLE]
+    SQUID, GLOW_SQUID, BAT, DOLPHIN, AXOLOTL, COD, SALMON, TROPICAL_FISH, PUFFERFISH, TADPOLE, SILVERFISH, ENDERMITE]
+
+# ---------------------------------------------------------------- NPCs and dialogs
+# NPCs live in npcs.yml (/femmobs npc), conversations in the dialogs/ folder (/femmobs dialog). See README.md.
+# Configs without these lines use the values shown.
+dialogs:
+  # chat = the NPC's lines in chat with clickable [ answers ], exactly like FemQuests' conversations;
+  # window = Paper's dialog screen with buttons and fields (Minecraft 1.21.6+). Each dialog can pick its own
+  # with style:. The bus driver's travel menu uses window.
+  default-style: chat
+  # How long a dialog's buttons keep working after it opened.
+  answer-timeout-seconds: 300
+  # The close button of dialog windows, unless a dialog sets close:.
+  close-button: "Goodbye"
+  # Chat style layout, the same as FemQuests' messages.yml (conversation:). <npc> is the dialog's title (the
+  # NPC's name by default), <text> the line or answer.
+  chat:
+    line: "<#ff7eb6><npc></#ff7eb6> <dark_gray>»</dark_gray> <white><text></white>"
+    button: "<dark_gray>[</dark_gray> <#c084fc><text></#c084fc> <dark_gray>]</dark_gray>"
+    button-hover: "<#a1a1aa>Click to answer"
+    expired: "<#ff7eb6>✦</#ff7eb6> <#a1a1aa>That conversation is over. Talk to the NPC again.</#a1a1aa>"
+npcs:
+  # Optional. Image skins (miner.png) are uploaded to MineSkin once; that works without a key. A free key
+  # from https://account.mineskin.org raises the rate limit if you add many skins at once.
+  mineskin-api-key: ""

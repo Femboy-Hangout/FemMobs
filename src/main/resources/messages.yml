@@ -37,11 +37,20 @@ events:
   # Leftover drops will be removed. <seconds>.
   drop-cleanup: "<dark_gray> · </dark_gray><gray>drops vanish in <seconds>s</gray>"
 
+  # Sent to the players fighting an event when it grows for more of them (event-scaling in config.yml).
+  # <players>, <boss-health> (multiplier, e.g. 2.0), plus the usual event placeholders. "" turns it off.
+  scaled: "<difficulty> <gold>⚔ <event></gold> <gray>grows for <white><players></white> players · <white><mobs></white> mobs</gray>"
+
   # Boss bar for players near the event. <time> here is minutes:seconds.
   boss-bar: "<gold>⚔ <event></gold> <gray>·</gray> <white><time> left</white> <gray>·</gray> <red><mobs> mobs</red>"
 
 # Kill announcement for bosses that don't set their own death-message in config.yml. <mob>, <killer>.
 boss-death: "<gold>⚔ <yellow><killer></yellow> defeated <bold><mob></bold>!"
+
+# Sent to everyone who fought a boss (2 or more players) when its loot goes to one of them (boss-loot in config.yml).
+# <player>, <mob>, <percent> (their share of the damage), <reason> ("dealt the most damage" or "landed the final
+# blow"), <seconds> (until anyone can pick it up). "" turns it off.
+boss-loot: "<gold><player></gold> <gray><reason> to <white><mob></white> (<percent>%) and gets its loot. Anyone can pick it up after <seconds>s.</gray>"
 
 # Structure respawns (structures: in config.yml). Sent only to the players inside. Placeholders:
 # <structure> (the type's name), <time> (until its mobs return). Set a message to "" to turn it off.

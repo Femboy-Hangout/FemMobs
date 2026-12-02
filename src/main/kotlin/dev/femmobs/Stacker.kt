@@ -201,6 +201,8 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
             entity.scoreboardTags.forEach(next::addScoreboardTag)
             next.isPersistent = entity.isPersistent
             next.removeWhenFarAway = entity.removeWhenFarAway
+            // The profile sets its own glow; the rest of the stack keeps what this one had (structure mobs don't glow).
+            next.isGlowing = entity.isGlowing
             (entity as? Ageable)?.let { old -> (next as? Ageable)?.let { if (old.isAdult) it.setAdult() else it.setBaby() } }
             (entity as? Slime)?.let { old -> (next as? Slime)?.size = old.size }
             (entity as? Sheep)?.let { old -> (next as? Sheep)?.color = old.color }

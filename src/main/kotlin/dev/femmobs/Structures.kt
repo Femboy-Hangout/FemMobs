@@ -51,6 +51,8 @@ class StructureType(
     val extraPerPlayer: Int,
     val clearPercent: Int,
     val mobs: List<StructureMob>,
+    /** Mobs spawn in open water (2x2x2) instead of on dry floor: ocean monuments and their elder guardians. */
+    val inWater: Boolean,
 ) {
     val killsToClear: Int get() = ceil(mobsPerClear * clearPercent / 100.0).toInt().coerceIn(1, mobsPerClear)
 
@@ -70,6 +72,8 @@ class StructureSettings(
     val maxSpawnDistance: Double,
     val despawnAfterEmptySeconds: Int,
     val minTps: Double,
+    /** false: structure mobs don't glow, even FemMobs profiles that glow in events (finding them is the point). */
+    val glowing: Boolean,
     val types: Map<String, StructureType>,
 ) {
     /** Structure id to the type that uses it (enabled types only). */
@@ -113,6 +117,7 @@ fun loadStructureSettings(section: ConfigurationSection?, profiles: Map<String, 
             extraPerPlayer = type.getInt("extra-per-player", 2).coerceIn(0, 50),
             clearPercent = type.getInt("clear-percent", 80).coerceIn(1, 100),
             mobs = mobs,
+            inWater = type.getBoolean("spawn-in-water", false),
         )
     }
     val minDistance = (section?.getDouble("min-spawn-distance", 10.0) ?: 10.0).coerceIn(4.0, 64.0)
@@ -125,6 +130,7 @@ fun loadStructureSettings(section: ConfigurationSection?, profiles: Map<String, 
         maxSpawnDistance = (section?.getDouble("max-spawn-distance", 40.0) ?: 40.0).coerceIn(minDistance + 4, 96.0),
         despawnAfterEmptySeconds = (section?.getInt("despawn-after-empty-seconds", 120) ?: 120).coerceIn(10, 3600),
         minTps = (section?.getDouble("min-tps", 17.0) ?: 17.0).coerceIn(0.0, 20.0),
+        glowing = section?.getBoolean("glowing", false) ?: false,
         types = types,
     )
 }
@@ -226,7 +232,17 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         active.values.toList().forEach { run ->
             val idle = now - run.lastSeen
             if (idle > s.despawnAfterEmptySeconds * 1000L) despawn(run)
-            if (idle > FORGET_AFTER_MS) forget(run)
+            if (idle > FORGET_AFTER_MS) {
+                // Half cleared and then left: it still rests (half its cooldown), so stopping just short of the
+                // clear and waiting doesn't skip the cooldown.
+                val type = s.types[run.type]
+                if (type != null && synchronized(run) { run.kills } * 2 >= type.killsToClear) {
+                    cooldowns[run.site.id] = now + type.cooldownMinutes * 30_000
+                    save()
+                }
+                forget(run)
+            }
+            leash(run)
         }
         if (cooldowns.entries.removeIf { it.value <= now }) save()
         notified.keys.removeIf { !cooldowns.containsKey(it) }
@@ -309,7 +325,7 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         synchronized(run) {
             val count = minOf(s.spawnPerCheck, target - run.alive, type.mobsPerClear - run.spawned, serverRoom)
             for (i in 0 until count) {
-                val spot = findSpot(run.site, loc, s) ?: break
+                val spot = findSpot(run.site, loc, s, type.inWater) ?: break
                 spawn(run, type, type.pick(), spot)?.let(spawned::add)
             }
         }
@@ -318,7 +334,7 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
     }
 
     /** A floor inside one of the structure's rooms, some distance from the player, in a chunk this thread owns. */
-    private fun findSpot(site: Site, near: Location, s: StructureSettings): Location? {
+    private fun findSpot(site: Site, near: Location, s: StructureSettings, inWater: Boolean): Location? {
         val world = near.world
         val reach = s.maxSpawnDistance
         val rooms = site.pieces.ifEmpty { listOf(site.box) }.filter { piece ->
@@ -339,8 +355,14 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
             if (plugin.noSpawnZones.blocking(world, x + 0.5, z + 0.5) != null) return@repeat
             val top = minOf(room.maxY.toInt(), near.blockY + 12)
             val bottom = maxOf(room.minY.toInt(), near.blockY - 16, world.minHeight + 1)
-            val y = (top downTo bottom).firstOrNull { canStandOn(world, x, it, z) } ?: return@repeat
-            val spot = Location(world, x + 0.5, y + 1.0, z + 0.5, random.nextFloat() * 360f, 0f)
+            val spot = if (inWater) {
+                // Room for an elder guardian (2x2x2): the spot is the corner where the four columns meet.
+                val y = (top downTo bottom).firstOrNull { isOpenWater(world, x, it, z) } ?: return@repeat
+                Location(world, x + 1.0, y.toDouble(), z + 1.0, random.nextFloat() * 360f, 0f)
+            } else {
+                val y = (top downTo bottom).firstOrNull { canStandOn(world, x, it, z) } ?: return@repeat
+                Location(world, x + 0.5, y + 1.0, z + 0.5, random.nextFloat() * 360f, 0f)
+            }
             if (spot.getNearbyPlayers(s.minSpawnDistance * 0.75).isNotEmpty()) return@repeat
             return spot
         }
@@ -356,6 +378,13 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         }
     }
 
+    private fun isOpenWater(world: World, x: Int, y: Int, z: Int): Boolean {
+        for (dx in 0..1) for (dy in 0..1) for (dz in 0..1) {
+            if (world.getBlockAt(x + dx, y + dy, z + dz).type != Material.WATER) return false
+        }
+        return true
+    }
+
     /** Called with the run locked. */
     private fun spawn(run: Active, type: StructureType, mob: StructureMob, spot: Location): LivingEntity? {
         fun mark(entity: LivingEntity) {
@@ -364,6 +393,8 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
             // Never saved with the chunk, so nothing is left behind; FemMobs removes them when the structure empties.
             entity.isPersistent = false
             entity.removeWhenFarAway = false
+            // Profiles glow for events; inside a structure that would show every mob through the walls.
+            if (!settings.glowing) entity.isGlowing = false
             run.units[entity.uniqueId] = 1
             siteOf[entity.uniqueId] = run
         }
@@ -443,6 +474,20 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         ids.forEach { id ->
             siteOf.remove(id)
             Bukkit.getEntity(id)?.let { entity -> entity.scheduler.run(plugin, { entity.remove() }, null) }
+        }
+    }
+
+    /** Mobs that wandered or were led more than [LEASH] blocks out of their structure are removed (and come back later). */
+    private fun leash(run: Active) {
+        val ids = synchronized(run) { run.units.keys.toList() }
+        val area = run.site.box.clone().expand(LEASH)
+        ids.forEach { id ->
+            val entity = Bukkit.getEntity(id) ?: return@forEach
+            entity.scheduler.run(plugin, {
+                val loc = entity.location
+                // Removing it calls onGone, which gives its spot back to the structure's budget.
+                if (entity.isValid && (loc.world.uid != run.site.world || !area.contains(loc.x, loc.y, loc.z))) entity.remove()
+            }, null)
         }
     }
 
@@ -531,27 +576,58 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
                 tag = if (type.enabled) "ON" else "OFF", tagColor = if (type.enabled) Msg.SUCCESS_COLOR else Msg.MUTED_COLOR))
         }
         sender.sendMessage(Msg.command("/femmobs structures toggle", "turn all structure respawns on or off"))
-        sender.sendMessage(Msg.command("/femmobs structures reset", "bring back the mobs in the structure you're in"))
+        sender.sendMessage(Msg.command("/femmobs structures reset", "bring back the mobs in the structure you're in, or the nearest one"))
+    }
+
+    /**
+     * The structure with respawns closest to [loc] within [RESET_RADIUS] blocks (0 when inside it), looking only at
+     * loaded chunks this thread owns. Null when there is none.
+     */
+    private fun nearestSite(loc: Location): Pair<Site, Double>? {
+        val world = loc.world
+        val wanted = settings.byStructure
+        val radiusChunks = RESET_RADIUS.toInt() shr 4
+        val cx = loc.blockX shr 4
+        val cz = loc.blockZ shr 4
+        val found = HashMap<String, Site>()
+        for (x in cx - radiusChunks..cx + radiusChunks) for (z in cz - radiusChunks..cz + radiusChunks) {
+            if (!world.isChunkLoaded(x, z) || !Bukkit.isOwnedByCurrentRegion(world, x, z)) continue
+            runCatching { sitesAt(world, x, z) }.getOrDefault(emptyList()).forEach { if (it.structure in wanted) found[it.id] = it }
+        }
+        return found.values.map { site ->
+            if (site.contains(loc)) return site to 0.0
+            // Distance to the nearest room (or the whole box), not to the center: big structures are reachable sooner.
+            site to site.pieces.ifEmpty { listOf(site.box) }.minOf { piece ->
+                val dx = maxOf(piece.minX - loc.x, 0.0, loc.x - piece.maxX)
+                val dz = maxOf(piece.minZ - loc.z, 0.0, loc.z - piece.maxZ)
+                kotlin.math.sqrt(dx * dx + dz * dz)
+            }
+        }.filter { it.second <= RESET_RADIUS }.minByOrNull { it.second }
     }
 
     private fun reset(sender: CommandSender) {
-        if (sender !is Player) { sender.say("Only a player can reset the structure they're standing in."); return }
+        if (sender !is Player) { sender.say("Only a player can reset a structure (the one they're in or the nearest one)."); return }
         sender.scheduler.run(plugin, {
-            val site = siteAt(sender.location)
-            if (site == null) {
-                sender.say(if (!settings.enabled) "Structure respawns are off. Turn them on with /femmobs structures toggle."
-                    else "You're not inside a structure that has respawns. Stand inside one (a room, not the area around it).")
-                return@run
-            }
+            if (!settings.enabled) { sender.say("Structure respawns are off. Turn them on with /femmobs structures toggle."); return@run }
+            val nearest = nearestSite(sender.location)
+            if (nearest == null) { sender.say("There's no structure with respawns within ${RESET_RADIUS.toInt()} blocks of you."); return@run }
+            val (site, distance) = nearest
             cooldowns.remove(site.id)
             notified.remove(site.id)
+            creativeTold.removeIf { it.startsWith(site.id + "|") }
+            // Dropping the visit also forgets who was greeted, so the "activated" message shows again on the way in.
             active[site.id]?.let(::forget)
             save()
-            if (sender.gameMode == GameMode.CREATIVE || sender.gameMode == GameMode.SPECTATOR) {
-                sender.say("Reset this structure. You're in ${sender.gameMode.name.lowercase()} mode, though: switch to survival and its mobs come.")
+            val name = settings.byStructure[site.structure]?.name ?: site.structure.key
+            if (distance > 0) {
+                sender.say("Reset the $name at ${site.centerText} (${distance.toInt()} blocks away). Walk in and its mobs come.")
                 return@run
             }
-            sender.say("Reset this structure: its mobs are coming now.")
+            if (sender.gameMode == GameMode.CREATIVE || sender.gameMode == GameMode.SPECTATOR) {
+                sender.say("Reset this $name. You're in ${sender.gameMode.name.lowercase()} mode, though: switch to survival and its mobs come.")
+                return@run
+            }
+            sender.say("Reset this $name: its mobs are coming now.")
             visit(sender, settings, lowTps = false)
         }, null)
     }
@@ -589,5 +665,9 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         private const val SPOT_ATTEMPTS = 16
         private const val MAX_CACHED_CHUNKS = 50_000
         private const val FORGET_AFTER_MS = 30 * 60_000L
+        /** How far (blocks) outside its structure a structure mob may go before it's removed. */
+        private const val LEASH = 32.0
+        /** How far `/femmobs structures reset` looks for a structure when you're not inside one. */
+        private const val RESET_RADIUS = 128.0
     }
 }

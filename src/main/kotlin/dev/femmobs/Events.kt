@@ -39,6 +39,7 @@ import java.util.logging.Level
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -69,6 +70,8 @@ class EventMessages(
     val dropCleanup: String,
     val rewards: String,
     val rewardsSolo: String,
+    /** Sent to the players fighting an event when it grows for more players. */
+    val scaled: String,
 )
 
 /** Console commands run for players who took part in a won event. `<player>` is replaced with their name. */
@@ -103,6 +106,8 @@ class EventSpec(
     val dropCleanupSeconds: Int,
     val rewards: EventRewards?,
     val messages: EventMessages,
+    /** false: this event never grows with more players (see `event-scaling`). */
+    val scales: Boolean = true,
 ) {
     /** True when the roster lists exact amounts instead of weights. */
     val exact: Boolean get() = roster.first().amount != null
@@ -187,6 +192,7 @@ fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, 
                 top = rewards.getStringList("top").map { it.removePrefix("/") },
             )
         }?.takeIf { it.everyone.isNotEmpty() || it.top.isNotEmpty() },
+        scales = section.getBoolean("scaling", true),
         messages = EventMessages(
             start = message("start", defaults.start),
             warning = message("warning", defaults.warning),
@@ -199,6 +205,7 @@ fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, 
             dropCleanup = message("drop-cleanup", defaults.dropCleanup),
             rewards = message("rewards", defaults.rewards),
             rewardsSolo = message("rewards-solo", defaults.rewardsSolo),
+            scaled = message("scaled", defaults.scaled),
         ),
     )
 }
@@ -232,6 +239,32 @@ fun loadNoSpawnZones(section: ConfigurationSection?): NoSpawnZones {
     } ?: emptyList()
     return NoSpawnZones((section?.getInt("buffer", 16) ?: 16).coerceIn(0, 500), zones)
 }
+
+/**
+ * Events grow with the number of players fighting them, so groups still get a fight. Each player after the first
+ * gives bosses [bossHealthPerPlayer] more effective health (they take less damage; vanilla caps max health) and
+ * adds [mobsPerPlayer] more mobs, up to the caps. It never shrinks when players leave.
+ */
+class ScalingSpec(
+    val enabled: Boolean,
+    val startAfterSeconds: Int,
+    val bossHealthPerPlayer: Double,
+    val maxBossHealth: Double,
+    val mobsPerPlayer: Double,
+    val maxMobs: Double,
+) {
+    fun bossMultiplier(players: Int) = if (!enabled) 1.0 else min(1 + bossHealthPerPlayer * (players - 1).coerceAtLeast(0), maxBossHealth)
+    fun mobMultiplier(players: Int) = if (!enabled) 1.0 else min(1 + mobsPerPlayer * (players - 1).coerceAtLeast(0), maxMobs)
+}
+
+fun loadScaling(section: ConfigurationSection?) = ScalingSpec(
+    enabled = section?.getBoolean("enabled", true) ?: true,
+    startAfterSeconds = (section?.getInt("start-after-seconds", 20) ?: 20).coerceIn(0, 600),
+    bossHealthPerPlayer = (section?.getDouble("boss-health-per-player", 0.4) ?: 0.4).coerceIn(0.0, 5.0),
+    maxBossHealth = (section?.getDouble("max-boss-health", 3.0) ?: 3.0).coerceIn(1.0, 20.0),
+    mobsPerPlayer = (section?.getDouble("mobs-per-player", 0.35) ?: 0.35).coerceIn(0.0, 5.0),
+    maxMobs = (section?.getDouble("max-mobs", 2.5) ?: 2.5).coerceIn(1.0, 10.0),
+)
 
 /** Automatic events: a weighted random event at a random spot a set distance from a center (usually 0 0). */
 class ScheduleSpec(
@@ -311,6 +344,14 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         val kills = ConcurrentHashMap<UUID, AtomicInteger>()
         val killerNames = ConcurrentHashMap<UUID, String>()
         val viewers: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+        /** Players near the event in survival or adventure: who it scales for. */
+        val fighters: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+        @Volatile var scaledFor = 1
+        @Volatile var bossHealth = 1.0
+        @Volatile var mobScale = 1.0
+        /** Extra mobs already added for more players (fixed mode). */
+        var scaledExtra = 0
+        val startedAt = System.currentTimeMillis()
         val warned: MutableSet<Long> = ConcurrentHashMap.newKeySet()
         val endsAt = System.currentTimeMillis() + spec.durationSeconds * 1000
         val bar: BossBar = BossBar.bossBar(Component.text(spec.name), 1f, spec.bossBarColor, BossBar.Overlay.PROGRESS)
@@ -434,6 +475,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         if (active.containsKey(spec.key)) return false
         val event = ActiveEvent(spec, center.world, center.x, center.y, center.z, radius, locationText, starter)
         active[spec.key] = event
+        plugin.fights.begin(event.tag, spec.key, spec.name, spec.difficulty, event.world, event.centerX, event.centerZ, radius)
         broadcast(mini.deserialize(ChatMessages.labeled(spec.messages.start), event.resolver()))
         if (spec.exact) spec.roster.forEach { entry -> repeat(entry.amount!!) { queueSpawn(event, entry.profile) } }
         else repeat(spec.mobs) { queueSpawn(event, spec.pickProfile()) }
@@ -664,22 +706,74 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             event.spec.warningsSeconds.filter { it >= left }.forEach(event.warned::add)
             broadcast(mini.deserialize(ChatMessages.labeled(event.spec.messages.warning), event.resolver()))
         }
+        scale(event)
         if (event.spec.mode == EventMode.KEEP_POPULATION && ++event.secondsSinceRespawn >= event.spec.respawnSeconds) {
             event.secondsSinceRespawn = 0
             if (event.spec.exact) {
                 // Replace each profile up to its exact amount (a dead grunt comes back as a grunt).
                 var budget = MAX_RESPAWNS_PER_CYCLE
                 event.spec.roster.forEach { entry ->
-                    val missing = (entry.amount!! - event.countOf(entry.profile)).coerceAtMost(budget)
+                    val missing = ((entry.amount!! * event.mobScale).roundToInt() - event.countOf(entry.profile)).coerceAtMost(budget)
                     repeat(missing.coerceAtLeast(0)) { queueSpawn(event, entry.profile) }
                     budget -= missing.coerceAtLeast(0)
                 }
             } else {
-                val missing = event.spec.mobs - event.alive.size - event.pending.get()
+                val missing = (event.spec.mobs * event.mobScale).roundToInt() - event.alive.size - event.pending.get()
                 repeat(missing.coerceIn(0, MAX_RESPAWNS_PER_CYCLE)) { queueSpawn(event, event.spec.pickProfile()) }
             }
         }
         updateBar(event, left)
+    }
+
+    /** Grows the event when more players are fighting it than it was last sized for. Global region, every second. */
+    private fun scale(event: ActiveEvent) {
+        val scaling = plugin.eventScaling
+        if (!scaling.enabled || !event.spec.scales) return
+        if (System.currentTimeMillis() - event.startedAt < scaling.startAfterSeconds * 1000L) return
+        // Players who logged off stay in the set (the range check only sees online players), so count online ones.
+        event.fighters.removeIf { Bukkit.getPlayer(it) == null }
+        val players = event.fighters.size
+        if (players <= event.scaledFor) return
+        event.scaledFor = players
+        event.bossHealth = scaling.bossMultiplier(players)
+        // Never past max-mobs-per-wave, in any mode.
+        event.mobScale = min(scaling.mobMultiplier(players), plugin.maxMobsPerEvent.toDouble() / event.spec.mobs).coerceAtLeast(1.0)
+        if (event.spec.mode == EventMode.FIXED) {
+            val target = (event.spec.mobs * event.mobScale).roundToInt().coerceAtMost(plugin.maxMobsPerEvent)
+            val add = target - event.spec.mobs - event.scaledExtra
+            if (add > 0) {
+                event.scaledExtra += add
+                repeat(add) { queueSpawn(event, pickForScaling(event.spec)) }
+            }
+        }
+        val text = event.spec.messages.scaled
+        if (text.isNotBlank()) {
+            val line = mini.deserialize(text, event.resolver(
+                Placeholder.unparsed("players", players.toString()),
+                Placeholder.unparsed("boss-health", "%.1f".format(java.util.Locale.ROOT, event.bossHealth)),
+            ))
+            event.fighters.mapNotNull(Bukkit::getPlayer).forEach { player -> player.scheduler.run(plugin, { player.sendMessage(line) }, null) }
+        }
+    }
+
+    /** Extra mobs for more players follow the roster: its weights, or its exact amounts as weights. */
+    private fun pickForScaling(spec: EventSpec): MobProfile {
+        if (!spec.exact) return spec.pickProfile()
+        var roll = ThreadLocalRandom.current().nextInt(spec.roster.sumOf { it.amount!! })
+        for (entry in spec.roster) { roll -= entry.amount!!; if (roll < 0) return entry.profile }
+        return spec.roster.last().profile
+    }
+
+    /** Effective health multiplier of an event boss (1 for anything else). */
+    fun healthMultiplier(entity: Entity): Double {
+        val event = eventFor(entity) ?: return 1.0
+        return if (entity.uniqueId in event.bossIds) event.bossHealth else 1.0
+    }
+
+    /** A scaled event boss takes proportionally less damage: the same as more health, without vanilla's cap. */
+    fun onBossHurt(damage: org.bukkit.event.entity.EntityDamageEvent) {
+        val multiplier = healthMultiplier(damage.entity)
+        if (multiplier > 1.0) damage.damage = damage.damage / multiplier
     }
 
     private fun updateBar(event: ActiveEvent, left: Long) {
@@ -695,6 +789,9 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 val inside = event.active && loc.world == event.world && dx * dx + dz * dz <= range * range
                 if (inside && event.viewers.add(player.uniqueId)) player.showBossBar(event.bar)
                 else if (!inside && event.viewers.remove(player.uniqueId)) player.hideBossBar(event.bar)
+                val fighting = inside && !player.isDead &&
+                    (player.gameMode == org.bukkit.GameMode.SURVIVAL || player.gameMode == org.bukkit.GameMode.ADVENTURE)
+                if (fighting) event.fighters.add(player.uniqueId) else event.fighters.remove(player.uniqueId)
             }, null)
         }
     }
@@ -727,6 +824,8 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         }
         // Rewards only for a won event: cleared, or survived to the end in keep-population mode.
         val won = reason == EndReason.CLEARED || (reason == EndReason.TIME && event.spec.mode == EventMode.KEEP_POPULATION)
+        plugin.fights.finish(event.tag, reason.name.lowercase(), won, event.scaledFor, event.bossHealth, event.mobScale,
+            event.spawned.get(), event.remainingMobs, event.kills.mapValues { it.value.get() })
         if (won) giveRewards(event)?.let { line = line.append(it) }
         scheduleDropCleanup(event)?.let { line = line.append(it) }
         broadcast(line)
@@ -794,6 +893,9 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         val tags = entity.scoreboardTags
         return active.values.firstOrNull { it.tag in tags }
     }
+
+    /** The boss of a running event (for example the Dreadbound in its Assault). */
+    fun isEventBoss(entity: Entity): Boolean = eventFor(entity)?.bossIds?.contains(entity.uniqueId) == true
 
     /** True when the entity belongs to an event that is still running (so it isn't a leftover). */
     fun ownsEntity(entity: Entity) = eventFor(entity) != null
