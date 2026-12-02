@@ -263,6 +263,18 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             .forEach { e -> e.scheduler.run(plugin, { e.remove() }, null) }
     }
 
+    /**
+     * NPCs are not mobs: protection plugins (Lands, WorldGuard, spawn plugins) that turn off mob spawning in an
+     * area would otherwise block them, e.g. a bus driver at spawn. The tags are set before the spawn event fires,
+     * so only FemMobs' own NPC spawns are let through.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun onNpcSpawn(event: CreatureSpawnEvent) {
+        if (event.isCancelled && event.spawnReason == CreatureSpawnEvent.SpawnReason.CUSTOM && TAG in event.entity.scoreboardTags) {
+            event.isCancelled = false
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onDamage(event: EntityDamageEvent) {
         if (TAG in event.entity.scoreboardTags) event.isCancelled = true
