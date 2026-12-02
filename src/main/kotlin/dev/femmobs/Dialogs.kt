@@ -88,6 +88,8 @@ data class DialogSpec(
     /** Actions right after the dialog is shown, e.g. `quest` to continue into the FemQuests conversation. */
     val then: List<String>,
     val redirects: List<DialogRedirect>,
+    /** Small print under the answers (chat); a window shows it at the end of its text, above the buttons. */
+    val footer: List<DialogLine> = emptyList(),
 )
 
 // ==================================================================== text
@@ -226,18 +228,21 @@ class DialogLoader(private val logger: java.util.logging.Logger) {
         else -> error("style must be chat or window")
     }
 
-    private fun read(id: String, file: String, s: ConfigurationSection): DialogSpec {
-        val lines = when {
-            s.isList("text") -> s.getList("text")!!.mapNotNull { line ->
-                when (line) {
-                    is Map<*, *> -> DialogLine(line["text"]?.toString() ?: "", conditions(line["if"]))
-                    null -> null
-                    else -> DialogLine(line.toString(), emptyList())
-                }
+    /** `text:` and `footer:`: one line, or a list of lines (each a string or `{text, if}`). */
+    private fun lines(s: ConfigurationSection, key: String): List<DialogLine> = when {
+        s.isList(key) -> s.getList(key)!!.mapNotNull { line ->
+            when (line) {
+                is Map<*, *> -> DialogLine(line["text"]?.toString() ?: "", conditions(line["if"]))
+                null -> null
+                else -> DialogLine(line.toString(), emptyList())
             }
-            s.isString("text") -> listOf(DialogLine(s.getString("text")!!, emptyList()))
-            else -> emptyList()
         }
+        s.isString(key) -> listOf(DialogLine(s.getString(key)!!, emptyList()))
+        else -> emptyList()
+    }
+
+    private fun read(id: String, file: String, s: ConfigurationSection): DialogSpec {
+        val lines = lines(s, "text")
         val buttons = s.getMapList("buttons").mapNotNull { b ->
             val label = b["label"]?.toString() ?: return@mapNotNull null
             // `permission:` is kept for the first dialogs.yml layout; it's the same as `if: permission <node>`.
@@ -284,6 +289,7 @@ class DialogLoader(private val logger: java.util.logging.Logger) {
             onOpen = s.getStringList("on-open"),
             then = if (s.isList("then")) s.getStringList("then") else listOfNotNull(s.getString("then")),
             redirects = redirects,
+            footer = lines(s, "footer"),
         )
     }
 }
@@ -480,11 +486,12 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         val lines = dialog.lines.filter { allTrue(player, it.conditions, ctx) }.map { text(it.text, player, ctx) }
         val buttons = dialog.buttons.filter { allTrue(player, it.conditions, ctx) }
         val inputs = dialog.inputs.filter { allTrue(player, it.conditions, ctx) }
+        val footer = dialog.footer.filter { allTrue(player, it.conditions, ctx) }.map { text(it.text, player, ctx) }
         val title = text(dialog.title ?: ctx.npc?.name ?: dialog.id, player, ctx)
         if (dialog.onOpen.isNotEmpty()) run(player, ctx, dialog.onOpen.filterNot { linksElsewhere(it) })
         when (dialog.style ?: settings.style) {
-            DialogStyle.WINDOW -> showWindow(player, dialog, ctx, session, title, lines, buttons, inputs)
-            DialogStyle.CHAT -> showChat(player, ctx, session, title, lines, buttons)
+            DialogStyle.WINDOW -> showWindow(player, dialog, ctx, session, title, lines + footer, buttons, inputs)
+            DialogStyle.CHAT -> showChat(player, ctx, session, title, lines, buttons, footer)
         }
         // After the lines: e.g. `then: quest` continues straight into the FemQuests conversation.
         val after = dialog.onOpen.filter { linksElsewhere(it) } + dialog.then
@@ -546,13 +553,15 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         }
     }
 
-    private fun showChat(player: Player, ctx: Context, session: Long, title: Component, lines: List<Component>, buttons: List<DialogButton>) {
+    private fun showChat(player: Player, ctx: Context, session: Long, title: Component, lines: List<Component>, buttons: List<DialogButton>,
+        footer: List<Component>,
+    ) {
         // Nothing to say (e.g. a greeting only for the first meeting): print nothing, `then:` takes over.
-        if (lines.isEmpty() && buttons.isEmpty()) return
+        if (lines.isEmpty() && buttons.isEmpty() && footer.isEmpty()) return
         val mm = MiniMessage.miniMessage()
         player.sendMessage(Component.empty())
         lines.forEach { player.sendMessage(mm.deserialize(settings.chatLine, Placeholder.component("npc", title), Placeholder.component("text", it))) }
-        if (buttons.isEmpty()) return
+        if (buttons.isEmpty()) { footer.forEach { player.sendMessage(Component.text("  ").append(it)) }; return }
         var row = Component.text("  ")
         buttons.forEachIndexed { i, b ->
             if (i > 0) row = row.append(Component.text("  "))
@@ -564,6 +573,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             row = row.append(label)
         }
         player.sendMessage(row)
+        footer.forEach { player.sendMessage(Component.text("  ").append(it)) }
     }
 
     /** A button was clicked; only the newest dialog's buttons count. Inputs carry over to the next dialog. */

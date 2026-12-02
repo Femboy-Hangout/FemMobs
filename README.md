@@ -321,7 +321,7 @@ NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-
 
 Dialogs are what NPCs say. Each `.yml` file in `plugins/FemMobs/dialogs/` (subfolders too) holds any number of them; one file per NPC works well. On first start the folder gets `examples.yml` (every option, with comments, and a conversation that remembers you), `quests.yml` (an intro for every quest NPC, see below) and `travel.yml` (the bus driver's travel menu). Each bundled file is copied once, so one you delete doesn't come back. Edit them and run `/femmobs reload`.
 
-A dialog is shown either as a **conversation in chat** (`style: chat`, the default): the NPC's lines as "Jack » ..." with clickable `[ answers ]`, styled exactly like FemQuests' conversations; or as a **dialog window** (`style: window`): Paper's screen with buttons and fields (Minecraft 1.21.6+), like the bus driver's travel menu. The default is `dialogs.default-style` in `config.yml`. Only the newest dialog's buttons work, so old chat buttons can't be clicked again.
+A dialog is shown either as a **conversation in chat** (`style: chat`, the default): the NPC's lines as "Jack » ..." with clickable `[ answers ]`, styled exactly like FemQuests' conversations; or as a **dialog window** (`style: window`): Paper's screen with buttons and fields (Minecraft 1.21.6+). The default is `dialogs.default-style` in `config.yml`. Only the newest dialog's buttons work, so old chat buttons can't be clicked again.
 
 | Command | What it does |
 | --- | --- |
@@ -352,6 +352,8 @@ jack_hello:
       if: "!jack.gave_wood"       # only until he has given it
       actions: ["console give {player} oak_log 16", "set jack.gave_wood"]
     - label: "Bye"
+  footer:                        # small print under the answers (a window shows it above its buttons)
+    - "<gray><i>* Jack only gives wood once."
 ```
 
 **Text**: MiniMessage and `&` codes. Placeholders: `<player>`, `<npc>` (the NPC's name), `{player}`, `{npc}` (its id), `{<field key>}` and PlaceholderAPI `%placeholders%`.
