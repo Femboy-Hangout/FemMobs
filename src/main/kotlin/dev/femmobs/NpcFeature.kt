@@ -47,6 +47,7 @@ import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerRespawnEvent
 import org.bukkit.event.world.EntitiesLoadEvent
+import org.bukkit.event.world.WorldLoadEvent
 import org.bukkit.scoreboard.Team
 import org.bukkit.inventory.EquipmentSlot
 import java.io.File
@@ -79,7 +80,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private val quests get() = dialogs.quests
     /** Image skins (`miner.png`, URLs) → MineSkin textures; NPCs wearing one are rebuilt once it's ready. */
     private val skins = SkinService(plugin, dataFolder) { skin, slim ->
-        npcs.values.filter { it.skin == skin && it.slim == slim }.forEach(::rebuild)
+        // Called from the upload thread; building the NPC belongs on the server's own thread.
+        Bukkit.getGlobalRegionScheduler().execute(plugin) {
+            npcs.values.filter { it.skin == skin && it.slim == slim }.forEach(::rebuild)
+        }
     }
 
     private class View {
@@ -294,6 +298,13 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     @EventHandler
     fun onRespawn(event: PlayerRespawnEvent) { views[event.player.uniqueId]?.reset = true }
 
+    /** NPCs in a world that wasn't loaded yet (e.g. a Multiverse world loaded after FemMobs) are built now. */
+    @EventHandler
+    fun onWorldLoad(event: WorldLoadEvent) {
+        val name = event.world.name
+        npcs.values.filter { it.world == name && built[it.id] == null }.forEach(::rebuild)
+    }
+
     /** Old versions spawned real entities; any left over (shouldn't happen, they weren't saved) is removed. */
     @EventHandler
     fun onEntitiesLoad(event: EntitiesLoadEvent) {
@@ -313,6 +324,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     fun onUseUnknownEntity(event: PlayerUseUnknownEntityEvent) {
         val id = byEntityId[event.entityId] ?: return
         if (event.hand != EquipmentSlot.HAND) return
+        // Only right-clicks: hitting the NPC does nothing.
+        if (event.isAttack) return
         val npc = npcs[id] ?: return
         val player = event.player
         val loc = player.location
