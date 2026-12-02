@@ -1,20 +1,19 @@
-# The bus driver's travel menu (was FancyDialogs' travel_options).
+# The bus driver's travel menu (was FancyDialogs' travel_options), as a chat conversation:
+# the driver's line, two clickable answers, and a note under them.
 
 travel_options:
-  title: "Choose your destination"
-  style: window
+  style: chat
   text:
-    - "Quests are just a short walk away!"
-    - "<gray><i>* Quest NPCs are spread out around the protected spawn area.</i></gray>"
-  columns: 2
+    - "Where to? Quests are just a short walk from spawn!"
   buttons:
     - label: "Random Teleport"
-      width: 200
+      tooltip: "<gray>Somewhere random in the wild"
       actions:
         - "command rtp"
     - label: "Spawn <gold>✦ Quests ✦</gold>*"
-      tooltip: "<gray>Quest NPCs are spread out around the protected spawn area.</gray>"
-      width: 200
+      tooltip: "<gray>The world's spawn at 0, 0. Quest NPCs are spread out around it."
       actions:
         - "console mvtp {player} world"
         - "console tp {player} 0 64 0"
+  footer:
+    - "<dark_gray>* <gray><i>Quest NPCs are spread out around the protected spawn area."
