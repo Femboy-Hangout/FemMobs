@@ -1269,7 +1269,7 @@ mob-stacking:
     SQUID, GLOW_SQUID, BAT, DOLPHIN, AXOLOTL, COD, SALMON, TROPICAL_FISH, PUFFERFISH, TADPOLE, SILVERFISH, ENDERMITE]
 
 # ---------------------------------------------------------------- NPCs and dialogs
-# NPCs live in npcs.yml (/femmobs npc), conversations in the dialogs/ folder (/femmobs dialog). See README.md.
+# NPCs live in npcs.yml (/npc), conversations in the dialogs/ folder (/femmobs dialog). See README.md.
 # Configs without these lines use the values shown.
 dialogs:
   # chat = the NPC's lines in chat with clickable [ answers ], exactly like FemQuests' conversations;

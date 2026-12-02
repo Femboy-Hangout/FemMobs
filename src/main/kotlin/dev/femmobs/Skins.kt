@@ -89,7 +89,7 @@ class SkinService(
         return null
     }
 
-    /** "ready", "uploading", "failed: ...", for /femmobs npc skins. */
+    /** "ready", "uploading", "failed: ...", for /npc skins. */
     fun status(skin: String, slim: Boolean): String {
         val k = key(skin, slim)
         return when {

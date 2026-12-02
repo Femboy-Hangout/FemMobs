@@ -4,14 +4,16 @@ travel_options:
   title: "Choose your destination"
   style: window
   text:
-    - "Where would you like to go?"
+    - "Quests are just a short walk away!"
+    - "<gray><i>* Quest NPCs are spread out around the protected spawn area.</i></gray>"
   columns: 2
   buttons:
     - label: "Random Teleport"
       width: 200
       actions:
         - "command rtp"
-    - label: "General Spawn (0, 0) <gold>✦ Quests ✦</gold>"
+    - label: "Spawn <gold>✦ Quests ✦</gold>*"
+      tooltip: "<gray>Quest NPCs are spread out around the protected spawn area.</gray>"
       width: 200
       actions:
         - "console mvtp {player} world"

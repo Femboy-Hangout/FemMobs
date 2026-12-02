@@ -38,7 +38,7 @@ To revoke access, set the node to `false` for that group or user. Players withou
 | `/femmobs structures reset` | Makes the structure you're standing in ready again (drops its cooldown and current mobs), for testing. Outside a structure it resets the nearest one within 128 blocks, so you can walk in and see its message. |
 | `/femmobs stacking [toggle]` | Shows mob stacking settings, or turns it on or off. See [Mob stacking](#mob-stacking). |
 | `/femmobs trader ...` | Builds, saves, and spawns custom villager and wandering traders. See [Custom traders](#custom-traders). |
-| `/femmobs npc ...` | Creates NPCs with skins, dialogs and FemQuests questlines. See [NPCs and dialogs](#npcs-and-dialogs). |
+| `/npc ...` | Creates NPCs with skins, dialogs and FemQuests questlines. See [NPCs and dialogs](#npcs-and-dialogs). |
 | `/femmobs dialog ...` | Lists, opens and imports dialogs, and shows what conversations remember about a player. See [Dialogs and conversations](#dialogs-and-conversations). |
 | `/femmobs status` | Lists running events and how many of their mobs remain. |
 | `/femmobs cleanup` | Removes leftover event mobs from earlier runs (after a restart or plugin reload) within 64 blocks of any online player. |
@@ -277,21 +277,21 @@ Spawned and applied traders get the tag `femmobs.trader`. Tagged villagers never
 
 NPCs that stand in place, look at nearby players, and do something when right-clicked: open a dialog, open a FemQuests questline, send a message, run commands or play a sound. By default an NPC is a **mannequin**, a player-shaped entity with any player's skin, so no extra plugin (FancyNpcs, Citizens) is needed. Any other living entity type works too (villager, zombie, ...).
 
-NPCs are saved in `plugins/FemMobs/npcs.yml` and spawned whenever their chunk loads. On first start that file holds the server's quest givers from the old FancyNpcs setup (Jade, Hilda, Farmer Joe, Jack, Experius, Old Finn, The Arcane Brewer, Kyle) with their names, held items and `quest`, but **no location**: an NPC without a location isn't spawned anywhere until you stand at its spot and run `/femmobs npc movehere <id>` (`/femmobs npc list` shows them as `[not placed]`). In the file, plain held items are just a material name (`hand: IRON_AXE`); items with a name or enchantments are saved as base64 by `/femmobs npc equip`. They are never saved into the world, so deleting or editing an NPC never leaves an old copy behind. They can't be hurt, pushed, traded with or renamed.
+NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-only**: no entity exists in the world, so they cost the server almost nothing (nothing ticks, is saved or keeps chunks loaded). Each player within 48 blocks is sent the NPC and sees it turn to look at them. On first start that file holds the server's quest givers from the old FancyNpcs setup (Jade, Hilda, Farmer Joe, Jack, Experius, Old Finn, The Arcane Brewer, Kyle) with their names, held items and `quest`, but **no location**: an NPC without a location isn't spawned anywhere until you stand at its spot and run `/npc movehere <id>` (`/npc list` shows them as `[not placed]`). In the file, plain held items are just a material name (`hand: IRON_AXE`); items with a name or enchantments are saved as base64 by `/npc equip`. Nothing is saved into the world, so deleting or editing an NPC never leaves an old copy behind. They can't be hurt, pushed, traded with or renamed. `/npc list` shows `[seen by N]` while players are near one, else `[placed]`.
 
 | Command | What it does |
 | --- | --- |
-| `/femmobs npc create <id> [name]` | Spawns an NPC where you stand, facing your direction, with your skin. Ids use `a-z`, `0-9`, `_` and `-`. The name is MiniMessage (`<gold>Jack`; `&6` codes work too). |
-| `/femmobs npc set <id> <option> <value>` | Changes one setting (see the table below). `none` clears a value. The NPC respawns with it right away. |
-| `/femmobs npc equip <id> <slot>` | Gives the NPC a copy of the item in your hand: `hand`, `off_hand`, `head`, `chest`, `legs`, `feet`. With an empty hand the slot is cleared. |
-| `/femmobs npc action <id> [add <action> \| remove <n> \| clear]` | Lists, adds or removes the NPC's click actions. |
-| `/femmobs npc movehere <id>` | Moves the NPC to where you stand. |
-| `/femmobs npc tp <id>` | Teleports you to the NPC. |
-| `/femmobs npc copy <id> <new id>` | Copies an NPC to where you stand. |
-| `/femmobs npc info <id>` / `list` | Shows one NPC's settings, or every NPC (`[here]` when its chunk is loaded). |
-| `/femmobs npc remove <id>` | Deletes the NPC. |
-| `/femmobs npc import quests [here]` | Creates an NPC for every FemQuests questline that doesn't have one yet, with `quest` already set. Each stands at its FancyNpcs NPC's spot with its skin, glow and size (when FancyNpcs has it), else at the quest file's `npc.location`. With `here` they stand in a circle around you instead. Questlines with no known spot are skipped and listed. |
-| `/femmobs npc skins` | Lists the skin images and whether each is uploaded. |
+| `/npc create <id> [name]` | Spawns an NPC where you stand, facing your direction, with your skin. Ids use `a-z`, `0-9`, `_` and `-`. The name is MiniMessage (`<gold>Jack`; `&6` codes work too). |
+| `/npc set <id> <option> <value>` | Changes one setting (see the table below). `none` clears a value. The NPC respawns with it right away. |
+| `/npc equip <id> <slot>` | Gives the NPC a copy of the item in your hand: `hand`, `off_hand`, `head`, `chest`, `legs`, `feet`. With an empty hand the slot is cleared. |
+| `/npc action <id> [add <action> \| remove <n> \| clear]` | Lists, adds or removes the NPC's click actions. |
+| `/npc movehere <id>` | Moves the NPC to where you stand. |
+| `/npc tp <id>` | Teleports you to the NPC. |
+| `/npc copy <id> <new id>` | Copies an NPC to where you stand. |
+| `/npc info <id>` / `list` | Shows one NPC's settings, or every NPC (`[here]` when its chunk is loaded). |
+| `/npc remove <id>` | Deletes the NPC. |
+| `/npc import quests [here]` | Creates an NPC for every FemQuests questline that doesn't have one yet, with `quest` already set. Each stands at its FancyNpcs NPC's spot with its skin, glow and size (when FancyNpcs has it), else at the quest file's `npc.location`. With `here` they stand in a circle around you instead. Questlines with no known spot are skipped and listed. |
+| `/npc skins` | Lists the skin images and whether each is uploaded. |
 
 | Option | Values | Default |
 | --- | --- | --- |
@@ -311,11 +311,11 @@ NPCs are saved in `plugins/FemMobs/npcs.yml` and spawned whenever their chunk lo
 | `cooldown` | seconds between clicks per player | `1` |
 | `permission` | only players with this permission can use the NPC | none |
 
-**Skins from images.** Like FancyNpcs: put a 64x64 skin `.png` in `plugins/FemMobs/skins/` and run `/femmobs npc set <id> skin <file>.png` (set `slim true` first for thin arms). FemMobs uploads the image to [MineSkin](https://mineskin.org) once, which turns it into a skin every player sees, and caches the result in `skin-cache.yml`; until then the NPC wears the default skin. Changing the image uploads it again. `/femmobs npc skins` lists the images and whether each is ready. It works without an account; with many uploads, a free MineSkin API key in `config.yml` (`npcs.mineskin-api-key`) raises the rate limit. The server's NPC skins are bundled and copied into the folder on first start.
+**Skins from images.** Like FancyNpcs: put a 64x64 skin `.png` in `plugins/FemMobs/skins/` and run `/npc set <id> skin <file>.png` (set `slim true` first for thin arms). FemMobs uploads the image to [MineSkin](https://mineskin.org) once, which turns it into a skin every player sees, and caches the result in `skin-cache.yml`; until then the NPC wears the default skin. Changing the image uploads it again. `/npc skins` lists the images and whether each is ready. It works without an account; with many uploads, a free MineSkin API key in `config.yml` (`npcs.mineskin-api-key`) raises the rate limit. The server's NPC skins are bundled and copied into the folder on first start.
 
 **What a right-click does.** If the NPC has actions, they run in order. Without actions it opens its `dialog`, or else its `quest`. Each click also counts for FemQuests `talk` objectives under the NPC's id, its plain name and its questline.
 
-**Actions** run on a right-click (`/femmobs npc action <id> add <action>`) and from dialog buttons; the list is under [Dialogs and conversations](#dialogs-and-conversations).
+**Actions** run on a right-click (`/npc action <id> add <action>`) and from dialog buttons; the list is under [Dialogs and conversations](#dialogs-and-conversations).
 
 ### Dialogs and conversations
 
@@ -391,7 +391,7 @@ FancyDialogs' action names (`player_command`, `console_command`, `open_dialog`, 
 
 ### Quest NPCs (FemQuests)
 
-An NPC gives out a FemQuests questline with `quest: <questline>` in `npcs.yml` (the quest file's name without `.yml`; `/femmobs npc set jack quest timber`, tab completion lists them). What a right-click does then:
+An NPC gives out a FemQuests questline with `quest: <questline>` in `npcs.yml` (the quest file's name without `.yml`; `/npc set jack quest timber`, tab completion lists them). What a right-click does then:
 
 - **Only `quest:`**: straight into the FemQuests conversation (offer, progress, turn-in).
 - **`quest:` and `dialog:`** (how the bundled quest NPCs are set up): the NPC says its dialog first, and `then: quest` in that dialog continues into the FemQuests conversation in the same chat, so it reads as one conversation:
@@ -410,7 +410,7 @@ jack:                           jack:
   The first time a player talks to Jack, he introduces himself and the quest offer follows. After that the greeting is skipped and he goes straight to his quests. Drop the `if:` to have him say it every time, or give the dialog buttons and put `actions: [quest]` on one of them to let the player choose first (`quest_giver` in `examples.yml`).
 - **Only `dialog:`**: a normal conversation that never touches FemQuests (the bus driver).
 
-To add a quest NPC: `/femmobs npc create <id> <name>`, `/femmobs npc set <id> quest <questline>`, copy one of the intros in `dialogs/quests.yml` under the new id, `/femmobs npc set <id> dialog <id>`, then `/femmobs reload`.
+To add a quest NPC: `/npc create <id> <name>`, `/npc set <id> quest <questline>`, copy one of the intros in `dialogs/quests.yml` under the new id, `/npc set <id> dialog <id>`, then `/femmobs reload`.
 
 FemQuests then uses this NPC's real position in its "return to Jack (x, y, z)" messages, boss bar and `/femquests npc list`. If the quest file still names a FancyNpcs NPC that exists, that one wins. Both plugins find each other at runtime; either works without the other.
 

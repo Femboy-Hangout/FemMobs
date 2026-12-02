@@ -44,14 +44,15 @@ data class NpcSpec(
     val cooldownMs: Long = 1000,
     val permission: String? = null,
 ) {
-    /** Null while the NPC isn't placed yet (no `location:` in npcs.yml; `/femmobs npc movehere` places it). */
+    /** Null while the NPC isn't placed yet (no `location:` in npcs.yml; `/npc movehere` places it). */
     fun location(): Location? = if (!placed) null else Bukkit.getWorld(world)?.let { Location(it, x, y, z, yaw, pitch) }
     val placed get() = world.isNotBlank()
     val chunkX get() = x.toInt().let { Math.floorDiv(it, 16) }
     val chunkZ get() = z.toInt().let { Math.floorDiv(it, 16) }
 
+    /** Stands at [location], facing its direction but looking straight ahead (not at the ground the admin looked at). */
     fun at(location: Location) = copy(world = location.world.name, x = location.x, y = location.y, z = location.z,
-        yaw = location.yaw, pitch = location.pitch)
+        yaw = location.yaw, pitch = 0f)
 }
 
 class NpcStore(private val file: File, private val logger: Logger) {
@@ -107,7 +108,7 @@ class NpcStore(private val file: File, private val logger: Logger) {
     fun save(npcs: Collection<NpcSpec>) {
         val yaml = YamlConfiguration()
         yaml.options().setHeader(listOf(
-            "FemMobs NPCs. Edit with /femmobs npc ..., or by hand followed by /femmobs reload.",
+            "FemMobs NPCs. Edit with /npc ..., or by hand followed by /femmobs reload.",
             "See README.md (NPCs) for every option.",
         ))
         for (n in npcs.sortedBy { it.id }) {
@@ -154,18 +155,34 @@ class NpcStore(private val file: File, private val logger: Logger) {
         fun slotOf(name: String): EquipmentSlot? = SLOTS[name.lowercase()]
         fun slotName(slot: EquipmentSlot) = if (slot == EquipmentSlot.OFF_HAND) "off_hand" else slot.name.lowercase()
 
-        /** A material name (`IRON_AXE`), Paper's binary item as base64 (anything with a name, enchants, ...), or a Bukkit item section. */
+        /**
+         * A material name (`IRON_AXE`), a potion as `POTION:<type>` (`SPLASH_POTION:healing`, colored by its type),
+         * Paper's binary item as base64 (anything with a name, enchants, ...), or a Bukkit item section.
+         */
         fun readItem(value: Any?): ItemStack? = when (value) {
             null -> null
             is ItemStack -> value
-            is String -> org.bukkit.Material.matchMaterial(value)?.let { ItemStack(it) }
+            is String -> potion(value) ?: org.bukkit.Material.matchMaterial(value)?.let { ItemStack(it) }
                 ?: ItemStack.deserializeBytes(Base64.getDecoder().decode(value))
             else -> error("not an item")
         }?.takeUnless { it.type.isAir }
 
-        /** Plain single items are written as their material name, so npcs.yml stays readable and hand-editable. */
-        fun writeItem(item: ItemStack): String =
-            if (item.amount == 1 && item.isSimilar(ItemStack(item.type))) item.type.name
-            else Base64.getEncoder().encodeToString(item.serializeAsBytes())
+        private fun potion(value: String): ItemStack? {
+            val (material, type) = value.split(':', limit = 2).takeIf { it.size == 2 } ?: return null
+            val item = ItemStack(org.bukkit.Material.matchMaterial(material)?.takeIf { it.name.endsWith("POTION") || it == org.bukkit.Material.TIPPED_ARROW } ?: return null)
+            val potionType = org.bukkit.Registry.POTION.get(org.bukkit.NamespacedKey.minecraft(type.lowercase())) ?: error("unknown potion '$type'")
+            item.editMeta(org.bukkit.inventory.meta.PotionMeta::class.java) { it.basePotionType = potionType }
+            return item
+        }
+
+        /** Plain single items are written as their material name (potions as `POTION:<type>`), so npcs.yml stays hand-editable. */
+        fun writeItem(item: ItemStack): String {
+            if (item.amount == 1 && item.isSimilar(ItemStack(item.type))) return item.type.name
+            val type = (item.itemMeta as? org.bukkit.inventory.meta.PotionMeta)?.basePotionType
+            if (type != null && item.amount == 1 && runCatching { item.isSimilar(potion("${item.type.name}:${type.key.key}")) }.getOrDefault(false)) {
+                return "${item.type.name}:${type.key.key}"
+            }
+            return Base64.getEncoder().encodeToString(item.serializeAsBytes())
+        }
     }
 }

@@ -152,6 +152,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(buildCommand(), "FemMobs admin commands")
+            // NPCs get their own /npc (also still /npc). Takes over FancyNpcs' /npc; theirs stays /fancynpcs:npc.
+            event.registrar().register(npcs.command().requires { source -> isAdmin(source.sender) }.build(), "FemMobs NPCs")
         }
         // After a PlugManX reload, event mobs from the previous instance may still be loaded.
         Bukkit.getGlobalRegionScheduler().runDelayed(this, { sweepOrphansNearPlayers(null) }, 20L)
@@ -284,7 +286,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "/femmobs stacking [toggle]" to "merge nearby mobs into stacks",
             "/femmobs simulate [event] <name|all> <kit>" to "balance test: a test knight fights a boss or a whole event",
             "/femmobs trader" to "build and spawn custom traders",
-            "/femmobs npc" to "NPCs with skins, dialogs and FemQuests questlines",
+            "/npc" to "NPCs with skins, dialogs and FemQuests questlines",
             "/femmobs dialog" to "conversations and dialog windows (plugins/FemMobs/dialogs/)",
             "/femmobs status" to "events, structures and stacking",
             "/femmobs fights [days]" to "how real players did in events (from the saved fight reports)",
