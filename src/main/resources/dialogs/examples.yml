@@ -1,6 +1,6 @@
 # FemMobs dialogs: every .yml file in this folder (and its subfolders) holds dialogs, one per top-level key.
 # Make as many files as you like (one per NPC works well). After editing: /femmobs reload.
-# Try one: /femmobs dialog open <id>. Give an NPC one: /femmobs npc set <npc> dialog <id>.
+# Try one: /femmobs dialog open <id>. Give an NPC one: /npc set <npc> dialog <id>.
 #
 # ---------------------------------------------------------------- a dialog
 #   my_dialog:

@@ -1,5 +1,6 @@
 package dev.femmobs
 
+import com.destroystokyo.paper.event.player.PlayerUseUnknownEntityEvent
 import com.destroystokyo.paper.profile.ProfileProperty
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -41,13 +42,12 @@ import org.bukkit.entity.Pose
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
-import org.bukkit.event.entity.CreatureSpawnEvent
-import org.bukkit.event.entity.EntityDamageEvent
-import org.bukkit.event.player.PlayerInteractAtEntityEvent
-import org.bukkit.event.player.PlayerInteractEntityEvent
+import org.bukkit.event.player.PlayerChangedWorldEvent
+import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
-import org.bukkit.event.world.ChunkLoadEvent
+import org.bukkit.event.player.PlayerRespawnEvent
 import org.bukkit.event.world.EntitiesLoadEvent
+import org.bukkit.scoreboard.Team
 import org.bukkit.inventory.EquipmentSlot
 import java.io.File
 import java.time.Duration
@@ -57,9 +57,10 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.logging.Level
 
 /**
- * NPCs. They are real, non-persistent entities (a player-shaped Mannequin by default) spawned from npcs.yml whenever
- * their chunk loads, so the file is always the truth and nothing is left behind in the world. Right-clicking one runs
- * its actions (or opens its dialog / FemQuests questline) through [DialogFeature].
+ * NPCs, packet-only like FancyNpcs: no entity exists in the world (nothing ticks, saves or keeps chunks loaded).
+ * Each player within [VIEW_DISTANCE] blocks is sent the NPC (a player-shaped Mannequin by default) and sees it turn
+ * to look at them. npcs.yml is the only truth. Right-clicking one runs its actions (or opens its dialog / FemQuests
+ * questline) through [DialogFeature].
  */
 class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private val dialogs: DialogFeature) : Listener {
     private val npcFile = File(dataFolder, "npcs.yml")
@@ -68,16 +69,26 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     @Volatile private var npcs: Map<String, NpcSpec> = emptyMap()
 
-    /** NPC id → the entity currently standing in for it. */
-    private val alive = ConcurrentHashMap<String, UUID>()
-    private val lookTasks = ConcurrentHashMap<UUID, ScheduledTask>()
+    /** NPC id → its packet entity, rebuilt on every change. Players' [View]s notice and resend it. */
+    private val built = ConcurrentHashMap<String, PacketNpc>()
+    /** Client entity id → NPC id, for clicks. */
+    private val byEntityId = ConcurrentHashMap<Int, String>()
+    /** What each online player currently has on screen. Only that player's own scheduler task touches it. */
+    private val views = ConcurrentHashMap<UUID, View>()
     private val lastClick = ConcurrentHashMap<String, Long>()
     private val quests get() = dialogs.quests
-    /** Image skins (`miner.png`, URLs) → MineSkin textures; NPCs wearing one respawn once it's ready. */
+    /** Image skins (`miner.png`, URLs) → MineSkin textures; NPCs wearing one are rebuilt once it's ready. */
     private val skins = SkinService(plugin, dataFolder) { skin, slim ->
-        Bukkit.getGlobalRegionScheduler().execute(plugin) {
-            npcs.values.filter { it.skin == skin && it.slim == slim }.forEach(::respawn)
-        }
+        npcs.values.filter { it.skin == skin && it.slim == slim }.forEach(::rebuild)
+    }
+
+    private class View {
+        val shown = HashMap<String, PacketNpc>()
+        val facing = HashMap<String, Int>()
+        /** Set when the client dropped every entity (world change, respawn); the next tick starts over. */
+        @Volatile var reset = false
+        @Volatile var waitUntil = System.currentTimeMillis() + 1000
+        var task: ScheduledTask? = null
     }
 
     val count get() = npcs.size
@@ -94,23 +105,26 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         skins.preload(loaded.values.mapNotNull { n -> n.skin?.let { it to n.slim } })
         val old = npcs
         npcs = loaded
-        // Respawn what changed (or everything on the first load); remove NPCs that are gone.
+        // Rebuild what changed (or everything on the first load); drop NPCs that are gone.
         old.keys.filter { it !in loaded }.forEach(::despawn)
-        loaded.values.filter { old[it.id] != it || alive[it.id] == null }.forEach(::respawn)
+        loaded.values.filter { old[it.id] != it || built[it.id] == null }.forEach(::rebuild)
         loaded.values.forEach { npc ->
             npc.dialog?.takeIf { !dialogs.has(it) }?.let { plugin.logger.warning("NPC '${npc.id}' uses unknown dialog '$it'") }
         }
+        Bukkit.getOnlinePlayers().forEach(::watch)
     }
 
     fun shutdown() {
         skins.shutdown()
-        lookTasks.values.forEach { runCatching { it.cancel() } }
-        lookTasks.clear()
-        // Non-persistent, so a server stop drops them anyway; on Paper also remove them for a plugin reload.
-        if (runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isFailure) {
-            alive.values.forEach { id -> runCatching { Bukkit.getEntity(id)?.remove() } }
+        // Take them off everyone's screen (matters for a plugin reload; on a stop the clients disconnect anyway).
+        for ((uuid, view) in views) {
+            runCatching { view.task?.cancel() }
+            val player = Bukkit.getPlayer(uuid) ?: continue
+            view.shown.values.forEach { runCatching { it.hide(player) } }
         }
-        alive.clear()
+        views.clear()
+        built.clear()
+        byEntityId.clear()
     }
 
     private fun save() {
@@ -125,76 +139,53 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private fun putAll(added: List<NpcSpec>) {
         npcs = LinkedHashMap(npcs).apply { added.forEach { put(it.id, it) } }
         save()
-        added.forEach(::respawn)
+        added.forEach(::rebuild)
     }
 
     private fun put(npc: NpcSpec) {
         npcs = LinkedHashMap(npcs).apply { put(npc.id, npc) }
         save()
-        respawn(npc)
+        rebuild(npc)
     }
 
-    // ---------------------------------------------------------------- entities
+    // ---------------------------------------------------------------- packet entities
 
-    private fun entityOf(id: String): Entity? = alive[id]?.let { Bukkit.getEntity(it) }?.takeIf { it.isValid }
+    /** Same UUID every time, so scoreboard teams (glow color, no pushing) keep their entry. */
+    private fun uuidOf(id: String): UUID = UUID.nameUUIDFromBytes("femmobs-npc:$id".toByteArray())
 
     private fun despawn(id: String) {
-        val uuid = alive.remove(id) ?: return
-        lookTasks.remove(uuid)?.let { runCatching { it.cancel() } }
-        Bukkit.getEntity(uuid)?.let { e -> e.scheduler.run(plugin, { e.remove() }, null) }
+        built.remove(id)?.let { byEntityId.remove(it.id) }
+        val entry = uuidOf(id).toString()
+        Bukkit.getGlobalRegionScheduler().execute(plugin) { runCatching { npcTeamOf(entry)?.removeEntry(entry) } }
     }
 
-    /** Removes the NPC's entity (if any) and spawns it again from its current settings, if its chunk is loaded. */
-    private fun respawn(npc: NpcSpec) {
-        despawn(npc.id)
-        val location = npc.location() ?: return
-        Bukkit.getRegionScheduler().runDelayed(plugin, location, { spawnHere(npc.id) }, 2L)
-    }
-
-    /** Spawns [id] if its chunk is loaded and it isn't standing there already. Region thread. */
-    private fun spawnHere(id: String) {
-        val npc = npcs[id] ?: return
-        val location = npc.location() ?: return
-        if (!location.world.isChunkLoaded(npc.chunkX, npc.chunkZ)) return
-        if (entityOf(id) != null) return
-        val entity = runCatching {
-            location.world.spawnEntity(location, npc.type, CreatureSpawnEvent.SpawnReason.CUSTOM) { configure(it, npc) }
-        }.onFailure { plugin.logger.warning("Could not spawn NPC '$id' (${npc.type}): ${it.message}") }.getOrNull() ?: return
-        if (!entity.isValid) { plugin.logger.warning("NPC '$id' was blocked from spawning (by another plugin or the world)."); return }
-        alive[id] = entity.uniqueId
-        if (npc.lookAtPlayers) startLooking(entity, npc)
+    /** Makes the NPC's packet entity from its current settings. Players see the new one within a few ticks. */
+    private fun rebuild(npc: NpcSpec) {
+        val location = npc.location()
+        if (location == null) { despawn(npc.id); return }
+        val made = runCatching { PacketNpc.create(npc, location, uuidOf(npc.id)) { configure(it, npc) } }
+            .onFailure { plugin.logger.log(Level.WARNING, "Could not build NPC '${npc.id}' (${npc.type})", it) }.getOrNull()
+        if (made == null) { despawn(npc.id); return }
+        built.put(npc.id, made)?.let { byEntityId.remove(it.id) }
+        byEntityId[made.id] = npc.id
+        val entry = uuidOf(npc.id).toString()
+        Bukkit.getGlobalRegionScheduler().execute(plugin) { runCatching { team(npc, entry) } }
     }
 
     private fun configure(entity: Entity, npc: NpcSpec) {
-        entity.addScoreboardTag(TAG)
-        entity.addScoreboardTag(TAG_PREFIX + npc.id)
-        entity.isPersistent = false
         entity.isSilent = true
-        entity.isInvulnerable = true
         val name = parse(npc.name)
         entity.customName(name)
         entity.isCustomNameVisible = npc.showName && PlainTextComponentSerializer.plainText().serialize(name).isNotBlank()
-        entity.setGravity(npc.type != EntityType.MANNEQUIN || npc.pose == null)
-        if (entity is Mob) entity.setAI(false)
         if (entity is LivingEntity) {
-            entity.removeWhenFarAway = false
-            entity.isCollidable = npc.collidable
             entity.getAttribute(Attribute.SCALE)?.baseValue = npc.scale.coerceIn(0.0625, 16.0)
-            entity.equipment?.let { eq ->
-                npc.equipment.forEach { (slot, item) ->
-                    eq.setItem(slot, item.clone())
-                    if (entity is Mob) runCatching { eq.setDropChance(slot, 0f) }
-                }
-            }
+            entity.equipment?.let { eq -> npc.equipment.forEach { (slot, item) -> eq.setItem(slot, item.clone(), true) } }
         }
-        if (npc.glowing) {
-            entity.isGlowing = true
-            npc.glowColor?.let { glowTeam(entity, it) }
-        }
+        if (npc.glowing) entity.isGlowing = true
         npc.pose?.let { pose -> runCatching { entity.setPose(pose, true) } }
         if (entity is Mannequin) {
             runCatching { entity.profile = profile(npc) }.onFailure { plugin.logger.warning("NPC '${npc.id}': bad skin '${npc.skin}': ${it.message}") }
-            entity.isImmovable = true
+            runCatching { entity.isImmovable = true }
             runCatching { entity.description = npc.description?.let(::parse) }
         }
     }
@@ -207,7 +198,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 val parts = skin.removePrefix("texture:").split(':')
                 builder.addProperty(ProfileProperty("textures", parts[0], parts.getOrNull(1)?.takeIf { it.isNotBlank() }))
             }
-            // An image: the default look until MineSkin's texture is ready, then the NPC respawns with it.
+            // An image: the default look until MineSkin's texture is ready, then the NPC is rebuilt with it.
             skins.isImage(skin) -> {
                 val texture = skins.texture(skin, npc.slim) ?: return Mannequin.defaultProfile()
                 builder.addProperty(ProfileProperty("textures", texture.value, texture.signature))
@@ -218,90 +209,116 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         return builder.build()
     }
 
-    private fun glowTeam(entity: Entity, color: NamedTextColor) {
-        runCatching {
-            val board = Bukkit.getScoreboardManager().mainScoreboard
-            val name = "femmobs_glow_$color".take(64)
-            val team = board.getTeam(name) ?: board.registerNewTeam(name).also { it.color(color) }
-            team.addEntity(entity)
-        }
-    }
-
-    /** Turns the NPC's head to the nearest player in range, and back to its own facing when nobody is near. */
-    private fun startLooking(entity: Entity, npc: NpcSpec) {
-        var watching = false
-        val task = entity.scheduler.runAtFixedRate(plugin, { _ ->
-            val target = entity.location.getNearbyPlayers(npc.lookDistance)
-                .filter { it.gameMode != org.bukkit.GameMode.SPECTATOR }
-                .minByOrNull { it.location.distanceSquared(entity.location) }
-            if (target != null) {
-                entity.lookAt(target.eyeLocation, LookAnchor.EYES)
-                if (entity is LivingEntity) entity.bodyYaw = entity.location.yaw
-                watching = true
-            } else if (watching) {
-                entity.setRotation(npc.yaw, npc.pitch)
-                if (entity is LivingEntity) entity.bodyYaw = npc.yaw
-                watching = false
-            }
-        }, { lookTasks.remove(entity.uniqueId) }, 1L, 4L)
-        if (task != null) lookTasks[entity.uniqueId] = task
-    }
-
-    @EventHandler
-    fun onChunkLoad(event: ChunkLoadEvent) {
-        val world = event.world.name
-        val c = event.chunk
-        npcs.values.filter { it.world == world && it.chunkX == c.x && it.chunkZ == c.z }.forEach { npc ->
-            npc.location()?.let { loc -> Bukkit.getRegionScheduler().runDelayed(plugin, loc, { spawnHere(npc.id) }, 1L) }
-        }
-    }
-
-    /** Never expected (NPCs aren't saved), but an NPC entity that isn't the current one is removed. */
-    @EventHandler
-    fun onEntitiesLoad(event: EntitiesLoadEvent) {
-        event.entities.filter { TAG in it.scoreboardTags && it.uniqueId !in alive.values }
-            .forEach { e -> e.scheduler.run(plugin, { e.remove() }, null) }
-    }
+    private fun npcTeamOf(entry: String) =
+        Bukkit.getScoreboardManager().mainScoreboard.getEntryTeam(entry)?.takeIf { it.name.startsWith(TEAM) }
 
     /**
-     * NPCs are not mobs: protection plugins (Lands, WorldGuard, spawn plugins) that turn off mob spawning in an
-     * area would otherwise block them, e.g. a bus driver at spawn. The tags are set before the spawn event fires,
-     * so only FemMobs' own NPC spawns are let through.
+     * Glow color and "don't push players around" both come from a scoreboard team (the client decides pushing).
+     * The teams are FemMobs NPCs' own, so event mobs' glow teams are left alone.
      */
-    @EventHandler(priority = EventPriority.HIGHEST)
-    fun onNpcSpawn(event: CreatureSpawnEvent) {
-        if (event.isCancelled && event.spawnReason == CreatureSpawnEvent.SpawnReason.CUSTOM && TAG in event.entity.scoreboardTags) {
-            event.isCancelled = false
+    private fun team(npc: NpcSpec, entry: String) {
+        val board = Bukkit.getScoreboardManager().mainScoreboard
+        val color = npc.glowColor?.takeIf { npc.glowing }
+        val wanted = if (color == null && npc.collidable) null
+            else TEAM + (color?.let { "_$it" } ?: "") + if (npc.collidable) "_solid" else ""
+        npcTeamOf(entry)?.takeIf { it.name != wanted }?.removeEntry(entry)
+        if (wanted == null) return
+        val team = board.getTeam(wanted) ?: board.registerNewTeam(wanted).also { t ->
+            color?.let { t.color(it) }
+            t.setOption(Team.Option.COLLISION_RULE, if (npc.collidable) Team.OptionStatus.ALWAYS else Team.OptionStatus.NEVER)
+        }
+        if (!team.hasEntry(entry)) team.addEntry(entry)
+    }
+
+    /** Starts showing NPCs to [player]: a small task on the player's own scheduler, every 4 ticks. */
+    private fun watch(player: Player) {
+        val uuid = player.uniqueId
+        if (views.containsKey(uuid)) return
+        val view = View()
+        views[uuid] = view
+        view.task = player.scheduler.runAtFixedRate(plugin, { tick(player, view) }, { views.remove(uuid, view) }, 5L, 4L)
+        if (view.task == null) views.remove(uuid, view)
+    }
+
+    private fun tick(player: Player, view: View) {
+        val now = System.currentTimeMillis()
+        if (view.reset) {
+            // The client already forgot them: no remove packets, just show them again after a moment.
+            view.shown.clear(); view.facing.clear(); view.reset = false
+            view.waitUntil = now + 1000
+        }
+        if (now < view.waitUntil) return
+        val loc = player.location
+        val world = loc.world.name
+        fun near(n: PacketNpc) = n.world == world &&
+            (n.x - loc.x).let { it * it } + (n.y - loc.y).let { it * it } + (n.z - loc.z).let { it * it } <= VIEW_DISTANCE_SQ
+
+        val gone = view.shown.entries.iterator()
+        while (gone.hasNext()) {
+            val (id, shown) = gone.next()
+            if (built[id] === shown && near(shown)) continue
+            shown.hide(player)
+            gone.remove()
+            view.facing.remove(id)
+        }
+        for ((id, npc) in built) {
+            if (id in view.shown || !near(npc)) continue
+            npc.show(player)
+            view.shown[id] = npc
+        }
+
+        // Each player sees the NPC look at them (it's their own copy), back to its own facing when they walk off.
+        val eye = player.eyeLocation
+        val spectator = player.gameMode == org.bukkit.GameMode.SPECTATOR
+        for ((id, npc) in view.shown) {
+            val spec = npc.spec
+            if (!spec.lookAtPlayers) continue
+            val dx = eye.x - npc.x; val dz = eye.z - npc.z; val dy = eye.y - (npc.y + npc.eyeHeight)
+            val inRange = !spectator && dx * dx + dy * dy + dz * dz <= spec.lookDistance * spec.lookDistance
+            val yaw = if (inRange) Math.toDegrees(Math.atan2(-dx, dz)).toFloat() else spec.yaw
+            val pitch = if (inRange) (-Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)))).toFloat() else spec.pitch
+            val packed = (PacketNpc.angle(yaw).toInt() and 0xff) shl 8 or (PacketNpc.angle(pitch).toInt() and 0xff)
+            val last = view.facing[id]
+            if (last == packed || (last == null && !inRange)) continue
+            view.facing[id] = packed
+            npc.look(player, yaw, pitch)
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    fun onDamage(event: EntityDamageEvent) {
-        if (TAG in event.entity.scoreboardTags) event.isCancelled = true
+    @EventHandler
+    fun onJoin(event: PlayerJoinEvent) = watch(event.player)
+
+    @EventHandler
+    fun onWorldChange(event: PlayerChangedWorldEvent) { views[event.player.uniqueId]?.reset = true }
+
+    @EventHandler
+    fun onRespawn(event: PlayerRespawnEvent) { views[event.player.uniqueId]?.reset = true }
+
+    /** Old versions spawned real entities; any left over (shouldn't happen, they weren't saved) is removed. */
+    @EventHandler
+    fun onEntitiesLoad(event: EntitiesLoadEvent) {
+        event.entities.filter { TAG in it.scoreboardTags }.forEach { e -> e.scheduler.run(plugin, { e.remove() }, null) }
     }
 
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
+        views.remove(event.player.uniqueId)?.task?.let { runCatching { it.cancel() } }
         lastClick.keys.removeIf { it.startsWith(event.player.uniqueId.toString()) }
     }
 
     // ---------------------------------------------------------------- clicking
 
-    @EventHandler(priority = EventPriority.LOW)
-    fun onInteractEntity(event: PlayerInteractEntityEvent) = handleClick(event)
-
-    @EventHandler(priority = EventPriority.LOW)
-    fun onInteractAtEntity(event: PlayerInteractAtEntityEvent) = handleClick(event)
-
-    private fun handleClick(event: PlayerInteractEntityEvent) {
-        val tags = event.rightClicked.scoreboardTags
-        if (TAG !in tags) return
-        // No trading, no name tags, no armor swapping.
-        event.isCancelled = true
+    /** NPCs aren't real entities, so a click on one reaches the server as an unknown entity id. */
+    @EventHandler
+    fun onUseUnknownEntity(event: PlayerUseUnknownEntityEvent) {
+        val id = byEntityId[event.entityId] ?: return
         if (event.hand != EquipmentSlot.HAND) return
-        val id = tags.firstOrNull { it.startsWith(TAG_PREFIX) }?.removePrefix(TAG_PREFIX) ?: return
         val npc = npcs[id] ?: return
         val player = event.player
+        val loc = player.location
+        // A hacked client could send any id: only count clicks from about arm's reach.
+        val reach = 6.0 + 2 * npc.scale
+        if (loc.world.name != npc.world || (loc.x - npc.x).let { it * it } + (loc.y - npc.y).let { it * it } + (loc.z - npc.z).let { it * it } > reach * reach) return
         val now = System.currentTimeMillis()
         val key = "${player.uniqueId}:$id"
         val last = lastClick[key] ?: 0
@@ -406,17 +423,17 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private fun help(sender: CommandSender) {
         sender.sendMessage(Msg.line("NPCs (${npcs.size})", Msg.Tone.INFO))
         listOf(
-            "/femmobs npc create <id> [name]" to "an NPC where you stand, with your skin",
-            "/femmobs npc set <id> <option> <value>" to "name, skin, type, dialog, quest, glowing, ...",
-            "/femmobs npc equip <id> <slot>" to "give it the item in your hand (empty hand clears)",
-            "/femmobs npc action <id> add <action>" to "message, command, console, sound, dialog, quest, set",
-            "/femmobs npc movehere <id>" to "move it to where you stand",
-            "/femmobs npc info <id>" to "all its settings",
-            "/femmobs npc list" to "every NPC",
-            "/femmobs npc copy <id> <new id>" to "duplicate an NPC where you stand",
-            "/femmobs npc remove <id>" to "delete an NPC",
-            "/femmobs npc import quests [here]" to "place every unplaced quest NPC at its known spot (or around you)",
-            "/femmobs npc skins" to "skin images in plugins/FemMobs/skins and whether they're uploaded",
+            "/npc create <id> [name]" to "an NPC where you stand, with your skin",
+            "/npc set <id> <option> <value>" to "name, skin, type, dialog, quest, glowing, ...",
+            "/npc equip <id> <slot>" to "give it the item in your hand (empty hand clears)",
+            "/npc action <id> add <action>" to "message, command, console, sound, dialog, quest, set",
+            "/npc movehere <id>" to "move it to where you stand",
+            "/npc info <id>" to "all its settings",
+            "/npc list" to "every NPC",
+            "/npc copy <id> <new id>" to "duplicate an NPC where you stand",
+            "/npc remove <id>" to "delete an NPC",
+            "/npc import quests [here]" to "place every unplaced quest NPC at its known spot (or around you)",
+            "/npc skins" to "skin images in plugins/FemMobs/skins and whether they're uploaded",
         ).forEach { (c, d) -> sender.sendMessage(Msg.command(c, d)) }
         if (!quests.available) sender.sendMessage(Msg.detail("FemQuests isn't running, so 'quest' does nothing yet."))
     }
@@ -431,7 +448,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val npc = NpcSpec(id = id.lowercase(), name = name ?: id, skin = sender.name, world = "", x = 0.0, y = 0.0, z = 0.0, yaw = 0f, pitch = 0f)
             .at(sender.location)
         put(npc)
-        sender.say("Spawned NPC '${npc.id}'. Change it with /femmobs npc set ${npc.id} <option> <value>.")
+        sender.say("Spawned NPC '${npc.id}'. Change it with /npc set ${npc.id} <option> <value>.")
         return 1
     }
 
@@ -445,19 +462,21 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     }
 
     private fun list(sender: CommandSender): Int {
-        if (npcs.isEmpty()) { sender.say("No NPCs yet. Make one with /femmobs npc create <id>."); return 1 }
+        if (npcs.isEmpty()) { sender.say("No NPCs yet. Make one with /npc create <id>."); return 1 }
         sender.sendMessage(Msg.line("NPCs (${npcs.size})", Msg.Tone.INFO))
         npcs.values.sortedBy { it.id }.forEach { n ->
             val does = listOfNotNull(n.dialog?.let { "dialog $it" }, n.quest?.let { "quest $it" },
                 n.actions.size.takeIf { it > 0 }?.let { "$it action(s)" }).joinToString(", ").ifEmpty { "does nothing yet" }
             val where = if (n.placed) "${n.world} ${n.x.toInt()} ${n.y.toInt()} ${n.z.toInt()}" else "not placed"
+            val viewers = views.values.count { n.id in it.shown }
             val (tag, color) = when {
                 !n.placed -> "not placed" to Msg.ERROR_COLOR
-                entityOf(n.id) != null -> "here" to Msg.SUCCESS_COLOR
-                else -> "unloaded" to Msg.MUTED_COLOR
+                built[n.id] == null -> "world not loaded" to Msg.ERROR_COLOR
+                viewers > 0 -> "seen by $viewers" to Msg.SUCCESS_COLOR
+                else -> "placed" to Msg.SUCCESS_COLOR
             }
             sender.sendMessage(Msg.entry(n.id, "${plain(n.name)} · $where · $does",
-                if (n.placed) "/femmobs npc info ${n.id}" else "/femmobs npc movehere ${n.id}", run = true,
+                if (n.placed) "/npc info ${n.id}" else "/npc movehere ${n.id}", run = true,
                 hover = if (n.placed) "Click for details" else "Click to place it where you stand", tag = tag, tagColor = color))
         }
         return 1
@@ -468,7 +487,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         sender.sendMessage(Msg.line("NPC ${n.id}", Msg.Tone.INFO))
         listOf(
             "name" to n.name, "type" to n.type.name.lowercase(), "skin" to (n.skin ?: "default") + if (n.slim) " (slim)" else "",
-            "location" to if (!n.placed) "not placed (/femmobs npc movehere ${n.id})"
+            "location" to if (!n.placed) "not placed (/npc movehere ${n.id})"
                 else "${n.world} ${"%.1f".format(n.x)} ${"%.1f".format(n.y)} ${"%.1f".format(n.z)}",
             "show-name" to "${n.showName}", "description" to (n.description ?: "none"),
             "look-at-players" to "${n.lookAtPlayers} (${n.lookDistance} blocks)",
@@ -494,7 +513,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         if (sender !is Player) { sender.say("Only a player can do that."); return 0 }
         val n = find(sender, id) ?: return 0
         val loc = n.location() ?: run {
-            sender.say(if (!n.placed) "NPC '${n.id}' isn't placed yet. Use /femmobs npc movehere ${n.id}." else "NPC '${n.id}' is in world '${n.world}', which isn't loaded.")
+            sender.say(if (!n.placed) "NPC '${n.id}' isn't placed yet. Use /npc movehere ${n.id}." else "NPC '${n.id}' is in world '${n.world}', which isn't loaded.")
             return 0
         }
         sender.teleportAsync(loc)
@@ -574,8 +593,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         sender.sendMessage(Msg.line("Actions of ${n.id}", Msg.Tone.INFO))
         if (n.actions.isEmpty()) sender.sendMessage(Msg.detail("none: a right-click opens ${n.dialog?.let { "dialog $it" } ?: n.quest?.let { "quest $it" } ?: "nothing"}"))
         n.actions.forEachIndexed { i, a -> sender.sendMessage(Msg.detail("${i + 1}. $a")) }
-        sender.sendMessage(Msg.command("/femmobs npc action ${n.id} add <action>", "message, command, console, sound, dialog, quest, close",
-            fill = "/femmobs npc action ${n.id} add"))
+        sender.sendMessage(Msg.command("/npc action ${n.id} add <action>", "message, command, console, sound, dialog, quest, close",
+            fill = "/npc action ${n.id} add"))
         return 1
     }
 
@@ -654,10 +673,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         sender.say("Placed ${changed.size} quest NPC(s)" + (if (changed.isEmpty()) "." else ": ${changed.joinToString(", ") { it.id }}."))
         if (made.isNotEmpty()) sender.sendMessage(Msg.detail("New (the questline had no FemMobs NPC): ${made.joinToString(", ")}."))
         if (!here && changed.isNotEmpty()) sender.sendMessage(Msg.detail("$fromFancy at their FancyNpcs NPC, ${changed.size - fromFancy} at the quest file's npc.location. " +
-            "Each appears when its chunk loads."))
+            "Players within 48 blocks see them right away."))
         if (fromFancy > 0) sender.sendMessage(Msg.detail("The FancyNpcs NPCs still stand there too: remove them in FancyNpcs (/npc remove <name>) once these look right."))
         if (skipped.isNotEmpty()) sender.sendMessage(Msg.detail("No known spot, left unplaced: ${skipped.joinToString(", ")} " +
-            "(stand where each should be and /femmobs npc movehere <id>, or /femmobs npc import quests here)."))
+            "(stand where each should be and /npc movehere <id>, or /npc import quests here)."))
         if (alreadyPlaced.isNotEmpty()) sender.sendMessage(Msg.detail("${alreadyPlaced.size} already placed, left where they are."))
         return 1
     }
@@ -679,7 +698,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private fun listSkins(sender: CommandSender): Int {
         val files = skins.files()
         sender.sendMessage(Msg.line("Skin images (${files.size}) in plugins/FemMobs/skins/", Msg.Tone.INFO))
-        if (files.isEmpty()) sender.sendMessage(Msg.detail("None. Drop a 64x64 skin .png there, then /femmobs npc set <id> skin <file>.png"))
+        if (files.isEmpty()) sender.sendMessage(Msg.detail("None. Drop a 64x64 skin .png there, then /npc set <id> skin <file>.png"))
         files.forEach { f ->
             val users = npcs.values.filter { it.skin.equals(f, true) || it.skin.equals("file:$f", true) }
             sender.sendMessage(Msg.detail(if (users.isEmpty()) "$f: not used"
@@ -693,6 +712,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     companion object {
         const val TAG = "femmobs.npc"
         const val TAG_PREFIX = "femmobs.npc."
+        private const val TEAM = "femmobs_npc"
+        /** Players this close get the NPC sent to them (FancyNpcs' default). */
+        const val VIEW_DISTANCE = 48.0
+        private const val VIEW_DISTANCE_SQ = VIEW_DISTANCE * VIEW_DISTANCE
         private val ID = Regex("[A-Za-z0-9_-]{1,32}")
         private val OPTIONS = linkedMapOf(
             "name" to "", "skin" to "", "slim" to "", "type" to "", "show-name" to "", "description" to "",

@@ -1,235 +1,250 @@
-# FemMobs NPCs. Edit with /femmobs npc ..., or by hand followed by /femmobs reload. See README.md (NPCs).
+# FemMobs NPCs. Edit with /npc ..., or by hand followed by /femmobs reload. See README.md (NPCs).
 #
-# These are the NPCs from the live server's FancyNpcs setup (names, skins, held items); the quest givers are
-# linked to their FemQuests questline with `quest:`. They have no location yet, so they don't appear anywhere:
-# stand where one should be and run /femmobs npc movehere <id>.
+# These are the NPCs from the live server's FancyNpcs setup (skins, held items) plus the newer questlines' givers;
+# each quest giver is linked to its FemQuests questline with `quest:`. They have no location yet, so they don't
+# appear anywhere: stand where one should be and run /npc movehere <id>.
 #
+# name / description: MiniMessage (<gradient:#a:#b>, <bold>, ...) or & codes. description is the small line
+# under the name: the NPC's job and its questline.
 # skin: an image in plugins/FemMobs/skins/ (miner.png; uploaded to MineSkin once, like FancyNpcs does),
 # an image URL, a player name, or texture:<value>:<signature>. slim: true for the slim arm model.
-# equipment: a material name per slot (hand, off_hand, head, chest, legs, feet); items with names or
-# enchantments are stored as base64 when set with /femmobs npc equip <id> <slot>.
+# equipment: a material name per slot (hand, off_hand, head, chest, legs, feet), POTION:<type> for a colored
+# potion; items with names or enchantments are stored as base64 when set with /npc equip <id> <slot>.
+# collidable: false lets players walk right up to them without being pushed.
 npcs:
+  kyle:
+    name: '<bold><gradient:#f87171:#b91c1c>Kyle Butler'
+    description: '<gray>Guide <dark_gray>· <#38bdf8>⚑ First Steps'
+    type: MANNEQUIN
+    skin: dexter-skin.png
+    show-name: true
+    look-at-players: true
+    collidable: false
+    equipment:
+      hand: COMPASS
+      off_hand: WRITABLE_BOOK
+    dialog: kyle
+    quest: starter
   jade:
-    name: '&8&l&nJ&7&l&na&8&l&nd&7&l&ne'
+    name: '<bold><gradient:#d4d4d8:#52525b>Jade'
+    description: '<gray>Miner <dark_gray>· <gold>⚒ Autosmelt'
     type: MANNEQUIN
     skin: miner.png
     slim: true
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: IRON_PICKAXE
       off_hand: TORCH
     dialog: jade
     quest: autosmelt
   hilda:
-    name: '&0&k!!!&4&nH&c&ni&4&nl&c&nd&4&na&0&k!!!&r'
+    name: '<black><obfuscated>!!!</obfuscated></black> <bold><gradient:#ff4d4d:#8b0000>Hilda</gradient></bold> <black><obfuscated>!!!</obfuscated></black>'
+    description: '<gray>Warrior <dark_gray>· <red>⚔ Last Stand'
     type: MANNEQUIN
     skin: warrior.png
     slim: true
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: NETHERITE_SWORD
       off_hand: TOTEM_OF_UNDYING
     dialog: hilda
     quest: laststand
   farmer_joe:
-    name: '&6&oF&e&oa&6&or&e&om&6&oe&e&or &6&oJ&e&oo&6&oe'
+    name: '<bold><gradient:#fde047:#d97706>Farmer Joe'
+    description: '<gray>Farmer <dark_gray>· <green>❀ Replenish'
     type: MANNEQUIN
     skin: farmer.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: BREAD
       off_hand: WOODEN_HOE
     dialog: farmer_joe
     quest: replenish
   jack:
-    name: '&a&lJ&2&la&a&lc&2&lk'
+    name: '<bold><gradient:#7ee8a2:#15803d>Jack'
+    description: '<gray>Lumberjack <dark_gray>· <dark_green>♣ Timber'
     type: MANNEQUIN
     skin: lumber_jack.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: IRON_AXE
       off_hand: ENCHANTED_BOOK
     dialog: jack
     quest: timber
   experius:
-    name: '&5&o&lE&d&o&lx&5&o&lp&d&o&le&5&o&lr&d&o&li&5&o&lu&d&o&ls'
+    name: '<bold><gradient:#e879f9:#7e22ce>Experius'
+    description: '<gray>Wizard <dark_gray>· <light_purple>✧ Experience Siphon'
     type: MANNEQUIN
     skin: wizard.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: BLAZE_ROD
       off_hand: ENDER_EYE
-      head: BREWING_STAND
     dialog: experius
     quest: experiencesiphon
   old_finn:
-    name: 'Old Finn'
+    name: '<bold><gradient:#7dd3fc:#0369a1>Old Finn'
+    description: '<gray>Fisherman <dark_gray>· <aqua>⚓ Fishing'
     type: MANNEQUIN
     skin: fisher.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: FISHING_ROD
+      off_hand: COD
     dialog: old_finn
     quest: fishing
   arcane_brewer:
-    name: '&d&lThe Arcane Brewer'
+    name: '<bold><gradient:#f0abfc:#9333ea>The Arcane Brewer'
+    description: '<gray>Potion Master <dark_gray>· <light_purple>✧ Alchemist'
     type: MANNEQUIN
     skin: alchemist.png
     slim: true
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
-      hand: POTION
+      hand: POTION:regeneration
       off_hand: NETHER_WART
     dialog: arcane_brewer
     quest: alchemist
-  kyle:
-    name: '&c&lKyle Butler'
-    type: MANNEQUIN
-    skin: dexter-skin.png
-    show-name: true
-    look-at-players: true
-    collidable: true
-    dialog: kyle
-    quest: starter
   # The newer FemQuests questlines (not on the live FancyNpcs setup), each with its own skin image;
-  # change them with /femmobs npc set <id> skin <image, url or player name>.
+  # change them with /npc set <id> skin <image, url or player name>.
   brom:
-    name: '&6&lB&c&lr&6&lo&c&lm'
+    name: '<bold><gradient:#fbbf24:#dc2626>Brom'
+    description: '<gray>Blacksmith <dark_gray>· <gray>⚒ The Forge'
     type: MANNEQUIN
     skin: brom.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: IRON_INGOT
       off_hand: COAL
     dialog: brom
     quest: forge
   silas:
-    name: '&2&lS&6&li&2&ll&6&la&2&ls'
+    name: '<bold><gradient:#4ade80:#ca8a04>Silas'
+    description: '<gray>Merchant <dark_gray>· <green>⚖ The Merchant'
     type: MANNEQUIN
     skin: silas.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: EMERALD
       off_hand: BOOK
     dialog: silas
     quest: merchant
   zuri:
-    name: '&4&lZ&6&lu&4&lr&6&li'
+    name: '<bold><gradient:#ef4444:#f59e0b>Zuri'
+    description: '<gray>Trader <dark_gray>· <gold>🔥 Nether Trader'
     type: MANNEQUIN
     skin: zuri.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: GOLD_INGOT
       off_hand: CRIMSON_FUNGUS
     dialog: zuri
     quest: nether
   thorne:
-    name: '&7&lCaptain &3&lT&8&lh&3&lo&8&lr&3&ln&8&le'
+    name: '<bold><gray>Captain</gray> <gradient:#22d3ee:#475569>Thorne'
+    description: '<gray>Village Guard <dark_gray>· <dark_aqua>⚔ The Pillager Threat'
     type: MANNEQUIN
     skin: thorne.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: CROSSBOW
       off_hand: SHIELD
     dialog: thorne
     quest: pillager
   seraph:
-    name: '&5&k!&r &e&lS&5&le&e&lr&5&la&e&lp&5&lh &5&k!&r'
+    name: '<dark_purple><obfuscated>!</obfuscated></dark_purple> <bold><gradient:#fde047:#a855f7>Seraph</gradient></bold> <dark_purple><obfuscated>!</obfuscated></dark_purple>'
+    description: '<gray>Void Seer <dark_gray>· <dark_purple>🌌 The Void'
     type: MANNEQUIN
     skin: seraph.png
     slim: true
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: ENDER_EYE
       off_hand: CHORUS_FRUIT
     dialog: seraph
     quest: theend
   willow:
-    name: '&a&lW&d&li&a&ll&d&ll&a&lo&d&lw'
+    name: '<bold><gradient:#86efac:#f0abfc>Willow'
+    description: '<gray>Botanist <dark_gray>· <#a3e635>✾ The Lush Caves'
     type: MANNEQUIN
     skin: willow.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: GLOW_BERRIES
       off_hand: FLOWERING_AZALEA
     dialog: willow
     quest: lushcaves
   marlowe:
-    name: '&9&lCaptain &3&lM&b&la&3&lr&b&ll&3&lo&b&lw&3&le'
+    name: '<bold><blue>Captain</blue> <gradient:#22d3ee:#1e40af>Marlowe'
+    description: '<gray>Sea Captain <dark_gray>· <blue>Ψ The Sunken Temple'
     type: MANNEQUIN
     skin: marlowe.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: TRIDENT
       off_hand: HEART_OF_THE_SEA
     dialog: marlowe
     quest: ocean
   ostrava:
-    name: '&6&lO&3&ls&6&lt&3&lr&6&la&3&lv&6&la'
+    name: '<bold><gradient:#fbbf24:#0e7490>Ostrava'
+    description: '<gray>Trial Seeker <dark_gray>· <yellow>⚡ The Trial Chambers'
     type: MANNEQUIN
     skin: ostrava.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: TRIAL_KEY
       off_hand: BREEZE_ROD
     dialog: ostrava
     quest: trials
   morwen:
-    name: '&8&k!&r &f&lM&8&lo&f&lr&8&lw&f&le&8&ln &8&k!&r'
+    name: '<dark_gray><obfuscated>!</obfuscated></dark_gray> <bold><gradient:#f5f5f5:#525252>Morwen</gradient></bold> <dark_gray><obfuscated>!</obfuscated></dark_gray>'
+    description: '<gray>Bone Witch <dark_gray>· <white>☠ The Wither'
     type: MANNEQUIN
     skin: morwen.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     equipment:
       hand: WITHER_SKELETON_SKULL
       off_hand: BONE
     dialog: morwen
     quest: wither
-  adam:
-    name: 'Adam'
-    type: MANNEQUIN
-    skin: explorer.png
-    show-name: true
-    look-at-players: true
-    collidable: true
-    equipment:
-      hand: SPYGLASS
   bus_driver:
-    name: 'Lets go!'
+    name: '<bold><gradient:#fde047:#f97316>Bus Driver'
+    description: '<gray>Click to travel'
     type: MANNEQUIN
     skin: bus-driver-npc.png
     show-name: true
     look-at-players: true
-    collidable: true
+    collidable: false
     dialog: travel_options

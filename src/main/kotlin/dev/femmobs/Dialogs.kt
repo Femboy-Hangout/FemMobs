@@ -103,10 +103,17 @@ object MiniText {
 
     fun legacyToMini(text: String): String {
         if ('&' !in text) return text
+        // As in Minecraft's own & codes, a color ends bold/underline/scrambled/...: "&k!!!&4Hilda" scrambles only "!!!".
+        var styled = false
         return Regex("&([0-9a-fk-or])", RegexOption.IGNORE_CASE).replace(text) { m ->
             when (val c = m.groupValues[1].lowercase()) {
-                "l" -> "<bold>"; "o" -> "<italic>"; "n" -> "<underlined>"; "m" -> "<strikethrough>"; "k" -> "<obfuscated>"; "r" -> "<reset>"
-                else -> "<${LEGACY[c]}>"
+                "l" -> { styled = true; "<bold>" }
+                "o" -> { styled = true; "<italic>" }
+                "n" -> { styled = true; "<underlined>" }
+                "m" -> { styled = true; "<strikethrough>" }
+                "k" -> { styled = true; "<obfuscated>" }
+                "r" -> { styled = false; "<reset>" }
+                else -> (if (styled) "<reset>" else "").also { styled = false } + "<${LEGACY[c]}>"
             }
         }
     }
