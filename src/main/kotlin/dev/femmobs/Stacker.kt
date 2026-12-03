@@ -25,6 +25,8 @@ import org.bukkit.event.Listener
 import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason
 import org.bukkit.persistence.PersistentDataType
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** Where a stackable mob came from; each has its own biggest stack size. */
 enum class StackSource { NATURAL, SPAWNER, STRUCTURE }
@@ -71,6 +73,8 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
     private val sourceKey = NamespacedKey(plugin, "stack_source")
     private val mini = MiniMessage.miniMessage()
     @Volatile private var task: ScheduledTask? = null
+    /** Mobs standing up for the rest of a stack right now; protection plugins may not block them (see [onRestSpawn]). */
+    private val standingUp = ConcurrentHashMap.newKeySet<UUID>()
 
     private val settings: StackSettings get() = plugin.stackSettings
 
@@ -197,7 +201,10 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
         val left = size - 1
         entity.persistentDataContainer.remove(sizeKey)
         val profile = plugin.profileOf(entity)
+        var nextId: UUID? = null
         fun copy(next: LivingEntity) {
+            nextId = next.uniqueId
+            standingUp += next.uniqueId
             entity.scoreboardTags.forEach(next::addScoreboardTag)
             next.isPersistent = entity.isPersistent
             next.removeWhenFarAway = entity.removeWhenFarAway
@@ -214,11 +221,26 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
                 @Suppress("UNCHECKED_CAST")
                 entity.world.spawn(entity.location, entity.type.entityClass as Class<LivingEntity>, true) { copy(it) }
             }
+            if (!next.isValid) {
+                plugin.logger.warning("Couldn't stand up the rest of a ${entity.type} stack ($left left): another plugin blocked it.")
+                return null
+            }
             next to left
         } catch (failure: Throwable) {
             plugin.logger.warning("Couldn't stand up the rest of a ${entity.type} stack: ${failure.message}")
             null
+        } finally {
+            nextId?.let { standingUp.remove(it) }
         }
+    }
+
+    /**
+     * The rest of a stack was already standing there, so it may come back even where protection plugins (Lands,
+     * WorldGuard, spawn plugins) block mob spawning. Only mobs [onDeath] is spawning right now are let through.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun onRestSpawn(event: CreatureSpawnEvent) {
+        if (event.isCancelled && event.entity.uniqueId in standingUp) event.isCancelled = false
     }
 
     /** A name tag on a stack would hide its count and keep it from despawning; name single mobs instead. */

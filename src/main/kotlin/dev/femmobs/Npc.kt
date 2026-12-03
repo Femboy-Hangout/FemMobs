@@ -47,8 +47,6 @@ data class NpcSpec(
     /** Null while the NPC isn't placed yet (no `location:` in npcs.yml; `/npc movehere` places it). */
     fun location(): Location? = if (!placed) null else Bukkit.getWorld(world)?.let { Location(it, x, y, z, yaw, pitch) }
     val placed get() = world.isNotBlank()
-    val chunkX get() = x.toInt().let { Math.floorDiv(it, 16) }
-    val chunkZ get() = z.toInt().let { Math.floorDiv(it, 16) }
 
     /** Stands at [location], facing its direction but looking straight ahead (not at the ground the admin looked at). */
     fun at(location: Location) = copy(world = location.world.name, x = location.x, y = location.y, z = location.z,

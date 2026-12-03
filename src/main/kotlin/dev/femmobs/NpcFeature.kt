@@ -9,24 +9,9 @@ import com.mojang.brigadier.suggestion.SuggestionProvider
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.datacomponent.item.ResolvableProfile
-import io.papermc.paper.dialog.Dialog
-import io.papermc.paper.entity.LookAnchor
-import io.papermc.paper.registry.data.dialog.ActionButton
-import io.papermc.paper.registry.data.dialog.DialogBase
-import io.papermc.paper.registry.data.dialog.action.DialogAction
-import io.papermc.paper.registry.data.dialog.body.DialogBody
-import io.papermc.paper.registry.data.dialog.type.DialogType
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
-import net.kyori.adventure.key.Key
-import net.kyori.adventure.sound.Sound
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.event.ClickCallback
-import net.kyori.adventure.text.event.ClickEvent
-import net.kyori.adventure.text.event.HoverEvent
 import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.minimessage.MiniMessage
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.Location
@@ -36,7 +21,6 @@ import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Mannequin
-import org.bukkit.entity.Mob
 import org.bukkit.entity.Player
 import org.bukkit.entity.Pose
 import org.bukkit.event.EventHandler
@@ -51,10 +35,8 @@ import org.bukkit.event.world.WorldLoadEvent
 import org.bukkit.scoreboard.Team
 import org.bukkit.inventory.EquipmentSlot
 import java.io.File
-import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 import java.util.logging.Level
 
 /**
@@ -591,11 +573,13 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "feet", "boots" -> EquipmentSlot.FEET
             else -> { sender.say("Unknown slot '$slotName'. Slots: hand, off_hand, head, chest, legs, feet."); return 0 }
         }
-        sender.scheduler.run(plugin, {
+        sender.scheduler.run(plugin, task@{
             val item = sender.inventory.itemInMainHand
-            val equipment = LinkedHashMap(n.equipment)
+            // The NPC as it is now (it may have changed since the command was typed); gone if it was removed meanwhile.
+            val current = npcs[n.id] ?: run { sender.say("NPC '${n.id}' no longer exists."); return@task }
+            val equipment = LinkedHashMap(current.equipment)
             if (item.type.isAir) equipment.remove(slot) else equipment[slot] = item.clone()
-            put((npcs[n.id] ?: n).copy(equipment = equipment))
+            put(current.copy(equipment = equipment))
             sender.say(if (item.type.isAir) "Cleared ${n.id}'s ${slotName.lowercase()} slot." else "Saved: ${n.id} now has that item in ${slotName.lowercase()}.")
         }, null)
         return 1
@@ -619,11 +603,6 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         return listActions(sender, n.id)
     }
 
-    /**
-     * Creates a FemMobs NPC for every FemQuests questline that doesn't have one yet, with `quest` set. Spot and look
-     * come from the FancyNpcs NPC when FancyNpcs has it, else the quest file's `npc.location`; with [here], they
-     * stand in a circle around the player instead (for a test server).
-     */
     /**
      * Puts every FemQuests questline's NPC in its spot: an unplaced FemMobs NPC with that `quest:` (the bundled
      * ones) is moved there, keeping its skin and everything else; a questline with no FemMobs NPC at all gets a new
@@ -724,7 +703,6 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     companion object {
         const val TAG = "femmobs.npc"
-        const val TAG_PREFIX = "femmobs.npc."
         private const val TEAM = "femmobs_npc"
         /** Players this close get the NPC sent to them (FancyNpcs' default). */
         const val VIEW_DISTANCE = 48.0

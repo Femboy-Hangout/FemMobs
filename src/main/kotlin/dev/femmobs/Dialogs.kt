@@ -136,6 +136,8 @@ class DialogMemory(private val plugin: FemMobsPlugin, private val file: File) {
     private val dirty = AtomicBoolean(false)
 
     fun load() {
+        // A change from the last 2 seconds isn't on disk yet: write it first, or a reload would forget it.
+        if (dirty.get()) save()
         flags.clear()
         val yaml = YamlConfiguration.loadConfiguration(file)
         for (key in yaml.getKeys(false)) {
