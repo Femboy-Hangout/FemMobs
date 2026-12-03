@@ -166,7 +166,7 @@ Loot comes from FemItems: each boss and minion has its own scoreboard tag (`fors
 
 **Fight reports** (`fight-reports` in config.yml): every real event is saved to `plugins/FemMobs/fights/` when it ends, as a YAML file per event: each player's gear (armor tier, Protection, weapon, shield), hearts taken and from what, damage dealt, kills, deaths, golden apples and potions, and who got the loot. Players are saved as "Player 1", "Player 2", ... with no names or UUIDs. `/femmobs fights [days]` averages them by event, armor tier and group size, and saves that to `plugins/FemMobs/fights-summaries/`. Reports older than `keep-days` (default 30) are deleted.
 
-**Who gets the loot** (`boss-loot` in config.yml): a boss's drops, including FemItems loot, go to one player. By default (`mode: top-damage`) that's whoever dealt the most damage, so nobody can steal the loot with the final blow. `last-hit` gives it to the killer, `everyone` turns this off. The drops land where the boss died, glowing, and only that player can pick them up for `free-after-seconds` (default 60), then anyone can. If that player has left, died or is more than 96 blocks away, the next one in line gets it. This also covers the boss of an event, such as the Dreadbound in its Assault. XP orbs and event rewards are shared as before. When 2 or more players fought it, they're told who got the loot and with what share of the damage (`boss-loot` in messages.yml).
+**Who gets the loot** (`boss-loot` in config.yml): a boss's custom drops (FemItems items: its weapon, gear, platinum) go to one player; normal drops (rotten flesh, bones, ...) and XP fall on the ground as usual for anyone. By default (`mode: top-damage`) the loot goes to whoever dealt the most damage, so nobody can steal the loot with the final blow. `last-hit` gives it to the killer, `everyone` turns this off. The custom drops go straight into that player's inventory, so nothing lies on the ground for hoppers or other players to take. Whatever doesn't fit drops at their feet, glowing, and only they can pick it up for `free-after-seconds` (default 60), then anyone can. The winner is told the loot is in their inventory (`boss-loot-received` and `boss-loot-full` in messages.yml). If that player has left, died or is more than 96 blocks away, the next one in line gets it. This also covers the boss of an event, such as the Dreadbound in its Assault. Event rewards are shared as before. When 2 or more players fought it, they're told who got the loot and with what share of the damage (`boss-loot-given` in messages.yml).
 
 ## Server events
 
@@ -288,9 +288,9 @@ NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-
 | `/npc movehere <id>` | Moves the NPC to where you stand. |
 | `/npc tp <id>` | Teleports you to the NPC. |
 | `/npc copy <id> <new id>` | Copies an NPC to where you stand. |
-| `/npc info <id>` / `list` | Shows one NPC's settings, or every NPC (`[here]` when its chunk is loaded). |
+| `/npc info <id>` / `list` | Shows one NPC's settings, or every NPC (`[seen by N]` while players are near it). |
 | `/npc remove <id>` | Deletes the NPC. |
-| `/npc import quests [here]` | Creates an NPC for every FemQuests questline that doesn't have one yet, with `quest` already set. Each stands at its FancyNpcs NPC's spot with its skin, glow and size (when FancyNpcs has it), else at the quest file's `npc.location`. With `here` they stand in a circle around you instead. Questlines with no known spot are skipped and listed. |
+| `/npc import quests [here]` | Places every questline's unplaced NPC (the bundled ones keep their skin and settings) and creates one for a questline that has none, with `quest` already set. Each stands at its FancyNpcs NPC's spot with its skin, glow and size (when FancyNpcs has it), else at the quest file's `npc.location`. With `here` they stand in a circle around you instead. Questlines with no known spot are skipped and listed; NPCs already placed are never moved. |
 | `/npc skins` | Lists the skin images and whether each is uploaded. |
 
 | Option | Values | Default |

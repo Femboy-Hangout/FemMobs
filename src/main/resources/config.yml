@@ -734,12 +734,13 @@ event-scaling:
   mobs-per-player: 0.35
   max-mobs: 2.5
 
-# Who gets a boss's drops (bosses, and the boss of an event such as the Dreadbound). They land where it died,
-# glowing, and only that player can pick them up until free-after-seconds have passed (0 = never freed).
-# XP orbs and event rewards are not affected.
+# Who gets a boss's custom drops (FemItems items: its weapon, gear, platinum), for bosses and the boss of an event
+# such as the Dreadbound. They go straight into that player's inventory; what doesn't fit drops at their feet,
+# glowing, and only they can pick it up until free-after-seconds have passed (0 = never freed). Normal drops
+# (rotten flesh, bones, ...), XP orbs and event rewards are not affected and drop as usual.
 #   top-damage: the player who dealt the most damage (default: nobody can steal it with the last hit).
 #   last-hit:   the player who killed it.
-#   everyone:   anyone can pick them up (vanilla).
+#   everyone:   custom drops fall on the ground for anyone (vanilla).
 # If that player has left, died or is more than 96 blocks away, the loot goes to the next one.
 boss-loot:
   mode: top-damage
@@ -1274,7 +1275,7 @@ mob-stacking:
 dialogs:
   # chat = the NPC's lines in chat with clickable [ answers ], exactly like FemQuests' conversations;
   # window = Paper's dialog screen with buttons and fields (Minecraft 1.21.6+). Each dialog can pick its own
-  # with style:. The bus driver's travel menu uses window.
+  # with style:. The bus driver's travel menu is a chat conversation.
   default-style: chat
   # How long a dialog's buttons keep working after it opened.
   answer-timeout-seconds: 300

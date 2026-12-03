@@ -152,7 +152,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(buildCommand(), "FemMobs admin commands")
-            // NPCs get their own /npc (also still /npc). Takes over FancyNpcs' /npc; theirs stays /fancynpcs:npc.
+            // NPCs get their own /npc (also still /femmobs npc). Takes over FancyNpcs' /npc; theirs stays /fancynpcs:npc.
             event.registrar().register(npcs.command().requires { source -> isAdmin(source.sender) }.build(), "FemMobs NPCs")
         }
         // After a PlugManX reload, event mobs from the previous instance may still be loaded.
