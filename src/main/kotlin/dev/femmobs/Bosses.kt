@@ -290,6 +290,8 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                     val spot = summonSpot(boss.location, ability.radius) ?: return@repeat
                     world.spawnParticle(Particle.LARGE_SMOKE, spot, 15, 0.3, 0.5, 0.3, 0.01)
                     val minion = plugin.spawnProfile(profile, spot) { it.addScoreboardTag(MINION_TAG) }
+                    // Blocked by a protection plugin: it isn't there, so it mustn't fill the summon limit or the event.
+                    if (!minion.isValid) return@repeat
                     state.summons.add(minion.uniqueId)
                     (minion as? Mob)?.target = target
                     plugin.adoptMinion(boss, minion)

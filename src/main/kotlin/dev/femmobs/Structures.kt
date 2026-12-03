@@ -404,6 +404,13 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
                 @Suppress("UNCHECKED_CAST")
                 spot.world.spawn(spot, mob.type!!.entityClass as Class<LivingEntity>, true) { mark(it) }
             }
+            if (!entity.isValid) {
+                // A protection plugin blocked it: it never existed, so it mustn't count as alive (the structure
+                // could never be cleared).
+                run.units.remove(entity.uniqueId)
+                siteOf.remove(entity.uniqueId)
+                return null
+            }
             run.spawned++
             return entity
         } catch (failure: Throwable) {

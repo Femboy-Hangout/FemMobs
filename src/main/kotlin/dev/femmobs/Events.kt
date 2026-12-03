@@ -639,6 +639,14 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                         event.alive.add(entity.uniqueId)
                         event.profileOf[entity.uniqueId] = profile.key
                     }
+                    if (!mob.isValid) {
+                        // A protection plugin (Lands, WorldGuard, ...) blocked it: don't count a mob that isn't
+                        // there (the event could never be cleared), try another spot.
+                        event.alive.remove(mob.uniqueId)
+                        event.profileOf.remove(mob.uniqueId)
+                        retryOrGiveUp(event, profile, attempt, boss)
+                        return@execute
+                    }
                     if (event.spec.glowing) makeGlow(mob)
                     if (boss) event.bossIds.add(mob.uniqueId)
                     event.spawned.incrementAndGet()
