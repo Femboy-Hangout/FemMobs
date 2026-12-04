@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 32
+config-version: 33
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -1566,6 +1566,9 @@ mob-stacking:
   # false: a stack's count ("x5 Zombie") only shows when you look right at it. true: always shown, but
   # Minecraft draws always-visible names through walls, so players can spot stacks behind blocks.
   name-always-visible: false
+  # false: farm animals (cows, sheep, pigs, chickens, horses, ... anything that breeds) never stack, so players
+  # can breed them; animal stacks made before this split up again near players or when right-clicked.
+  stack-animals: false
   # Never stacked. Water mobs and bats are left out so oceans and caves don't fill with "x4 Glow Squid".
   # Silverfish and endermites are left out for XP farms: one sweep kills several of them, as in vanilla.
   ignore-types: [VILLAGER, WANDERING_TRADER, IRON_GOLEM, SNOW_GOLEM, ALLAY, ENDER_DRAGON, WITHER, WARDEN, ELDER_GUARDIAN, SHULKER, PIGLIN_BRUTE,

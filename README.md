@@ -258,6 +258,7 @@ The `structures:` section brings back the mobs a structure was built with that v
 The `mob-stacking:` section merges mobs of the same kind standing within `merge-radius` blocks into one mob with a count, shown as its name (`x5 Zombie`, text in `messages.yml` under `stacking.name`). Killing it kills one; the rest stand up in its place with the same tags. Turn it on or off with `mob-stacking.enabled`, `/femmobs stacking toggle`, or the **World mobs** menu.
 
 - Only mobs from **natural spawning**, **mob spawners** and **structure respawns** stack, each up to its own `max-stack` size. Event mobs, bosses, mobs from `/femmobs spawn`, and named, tamed, leashed or ridden mobs never stack, nor do the types in `ignore-types`.
+- **Farm animals never stack** (`stack-animals: false`, the default): anything that breeds (cows, sheep, pigs, chickens, horses, ...) stays a single animal so players can breed it. Animal stacks made before 2.1.9 split back into single animals when a player comes near or right-clicks one.
 - New mobs merge as they spawn. Every `check-interval-seconds`, mobs near players that walked together merge too (0 = only at spawn).
 - `max-stack.natural` is kept low on purpose: vanilla's mob cap counts a stack as one mob, so big natural stacks would mean many more mobs at night.
 - A stack can't be named with a name tag. The count is saved on the mob, so stacks survive restarts.

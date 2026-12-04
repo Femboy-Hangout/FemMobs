@@ -831,6 +831,15 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             changed = true
             logger.info("Config version 32: gentler boss minions and waves: ${notes.joinToString(", ")}.")
         }
+        // Version 33: farm animals no longer stack (players couldn't breed a "x4 Cow"); old animal stacks split up.
+        if (oldVersion in 1 until 33 && config.contains("mob-stacking", true) && !config.contains("mob-stacking.stack-animals", true)) {
+            config.set("mob-stacking.stack-animals", false)
+            config.setComments("mob-stacking.stack-animals", listOf(
+                "false: farm animals (cows, sheep, pigs, chickens, horses, ... anything that breeds) never stack, so players",
+                "can breed them; animal stacks made before this split up again near players or when right-clicked."))
+            changed = true
+            logger.info("Config version 33: farm animals no longer stack (mob-stacking.stack-animals: false); existing animal stacks split up.")
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1547,7 +1556,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 32
+        const val CONFIG_VERSION = 33
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",

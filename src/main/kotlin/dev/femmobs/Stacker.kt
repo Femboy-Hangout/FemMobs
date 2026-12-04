@@ -13,6 +13,7 @@ import org.bukkit.NamespacedKey
 import org.bukkit.command.CommandSender
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.entity.Ageable
+import org.bukkit.entity.Animals
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Mob
@@ -24,6 +25,7 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason
+import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.persistence.PersistentDataType
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -39,6 +41,8 @@ class StackSettings(
     val ignoredTypes: Set<EntityType>,
     /** false: the count only shows when looking at the mob (an always-visible name shows through walls). */
     val nameAlwaysVisible: Boolean,
+    /** false: farm animals (anything breedable) never stack, so players can breed them. */
+    val stackAnimals: Boolean = false,
 ) {
     fun max(source: StackSource) = maxStack[source] ?: 1
 }
@@ -57,6 +61,7 @@ fun loadStackSettings(section: ConfigurationSection?): StackSettings {
         },
         ignoredTypes = ignored,
         nameAlwaysVisible = section?.getBoolean("name-always-visible", false) ?: false,
+        stackAnimals = section?.getBoolean("stack-animals", false) ?: false,
     )
 }
 
@@ -109,6 +114,7 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
     private fun canStack(entity: LivingEntity, source: StackSource?): Boolean {
         val s = settings
         if (!s.enabled || entity !is Mob || entity.type in s.ignoredTypes) return false
+        if (entity is Animals && !s.stackAnimals) return false
         if (source == null || s.max(source) <= 1) return false
         if (entity.isLeashed || entity.isInsideVehicle || entity.passengers.isNotEmpty()) return false
         if ((entity as? Tameable)?.isTamed == true) return false
@@ -252,6 +258,43 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
         }
     }
 
+    /** A player right-clicks a stacked animal (to breed, shear, milk, ...): it splits up first. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    fun onAnimalClick(event: PlayerInteractEntityEvent) {
+        val animal = event.rightClicked as? Animals ?: return
+        if (!settings.stackAnimals && sizeOf(animal) > 1) unstack(animal)
+    }
+
+    /**
+     * Splits a stacked animal back into single animals where it stands (stacks made before animals stopped
+     * stacking, or with `stack-animals` turned off later). Runs on the animal's thread.
+     */
+    private fun unstack(animal: LivingEntity) {
+        val size = sizeOf(animal)
+        if (size <= 1) return
+        val source = sourceOf(animal) ?: StackSource.NATURAL
+        setSize(animal, 1, source)
+        animal.persistentDataContainer.remove(sizeKey)
+        repeat(size - 1) {
+            try {
+                @Suppress("UNCHECKED_CAST")
+                val copy = animal.world.spawn(animal.location, animal.type.entityClass as Class<LivingEntity>, false) { next ->
+                    // They were already standing here, so protection plugins may not block them (see onRestSpawn).
+                    standingUp += next.uniqueId
+                    next.isPersistent = animal.isPersistent
+                    next.removeWhenFarAway = animal.removeWhenFarAway
+                    (animal as? Ageable)?.let { old -> (next as? Ageable)?.let { if (old.isAdult) it.setAdult() else it.setBaby() } }
+                    (animal as? Sheep)?.let { old -> (next as? Sheep)?.color = old.color }
+                }
+                standingUp.remove(copy.uniqueId)
+                if (!copy.isValid) plugin.logger.warning("Couldn't split a ${animal.type} stack: another plugin blocked it.")
+            } catch (failure: Throwable) {
+                plugin.logger.warning("Couldn't split a ${animal.type} stack: ${failure.message}")
+                return
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- merging mobs that walked together
 
     private fun sweep() {
@@ -268,6 +311,7 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
         } catch (e: IllegalStateException) { return }
         val visible = settings.nameAlwaysVisible
         mobs.forEach { mob -> if (sizeOf(mob) > 1 && mob.isCustomNameVisible != visible) mob.isCustomNameVisible = visible }
+        if (!settings.stackAnimals) mobs.forEach { mob -> if (mob is Animals && sizeOf(mob) > 1) unstack(mob) }
         mobs.mapNotNull { mob -> sourceOf(mob)?.takeIf { canStack(mob, it) }?.let { Triple(mob, it, kindOf(mob, it)) } }
             .groupBy { it.third }.values.filter { it.size > 1 }.forEach { group ->
                 val sorted = group.sortedByDescending { sizeOf(it.first) }
