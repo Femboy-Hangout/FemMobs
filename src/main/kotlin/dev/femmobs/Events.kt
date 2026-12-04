@@ -108,6 +108,8 @@ class EventSpec(
     val messages: EventMessages,
     /** false: this event never grows with more players (see `event-scaling`). */
     val scales: Boolean = true,
+    /** Overrides `event-scaling.mobs-per-player` for this event (boss battles grow their escort less). */
+    val mobsPerPlayer: Double? = null,
 ) {
     /** True when the roster lists exact amounts instead of weights. */
     val exact: Boolean get() = roster.first().amount != null
@@ -193,6 +195,7 @@ fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, 
             )
         }?.takeIf { it.everyone.isNotEmpty() || it.top.isNotEmpty() },
         scales = section.getBoolean("scaling", true),
+        mobsPerPlayer = if (section.contains("mobs-per-player")) section.getDouble("mobs-per-player").coerceIn(0.0, 5.0) else null,
         messages = EventMessages(
             start = message("start", defaults.start),
             warning = message("warning", defaults.warning),
@@ -254,7 +257,8 @@ class ScalingSpec(
     val maxMobs: Double,
 ) {
     fun bossMultiplier(players: Int) = if (!enabled) 1.0 else min(1 + bossHealthPerPlayer * (players - 1).coerceAtLeast(0), maxBossHealth)
-    fun mobMultiplier(players: Int) = if (!enabled) 1.0 else min(1 + mobsPerPlayer * (players - 1).coerceAtLeast(0), maxMobs)
+    fun mobMultiplier(players: Int, perPlayer: Double? = null) =
+        if (!enabled) 1.0 else min(1 + (perPlayer ?: mobsPerPlayer) * (players - 1).coerceAtLeast(0), maxMobs)
 }
 
 fun loadScaling(section: ConfigurationSection?) = ScalingSpec(
@@ -745,7 +749,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         event.scaledFor = players
         event.bossHealth = scaling.bossMultiplier(players)
         // Never past max-mobs-per-wave, in any mode.
-        event.mobScale = min(scaling.mobMultiplier(players), plugin.maxMobsPerEvent.toDouble() / event.spec.mobs).coerceAtLeast(1.0)
+        event.mobScale = min(scaling.mobMultiplier(players, event.spec.mobsPerPlayer), plugin.maxMobsPerEvent.toDouble() / event.spec.mobs).coerceAtLeast(1.0)
         if (event.spec.mode == EventMode.FIXED) {
             val target = (event.spec.mobs * event.mobScale).roundToInt().coerceAtMost(plugin.maxMobsPerEvent)
             val add = target - event.spec.mobs - event.scaledExtra

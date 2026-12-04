@@ -11,6 +11,8 @@ import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket
+import net.minecraft.network.syncher.EntityDataSerializers
+import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EquipmentSlot
@@ -54,6 +56,13 @@ class PacketNpc private constructor(val spec: NpcSpec, private val entity: Entit
 
     fun hide(player: Player) = send(player, ClientboundRemoveEntitiesPacket(entity.id))
 
+    /** Makes the NPC glow (or stop) for this player only, keeping its other flags. Its team decides the color. */
+    fun glow(player: Player, on: Boolean) {
+        val flags = (entity.entityData.nonDefaultValues?.firstOrNull { it.id == FLAGS }?.value as? Byte ?: 0).toInt()
+        val value = if (on) flags or GLOWING else flags and GLOWING.inv()
+        send(player, ClientboundSetEntityDataPacket(entity.id, listOf(SynchedEntityData.DataValue(FLAGS, EntityDataSerializers.BYTE, value.toByte()))))
+    }
+
     /** Turns head and body to [yaw]/[pitch] for this player only. */
     fun look(player: Player, yaw: Float, pitch: Float) {
         val packets = ArrayList<Packet<in ClientGamePacketListener>>()
@@ -67,6 +76,10 @@ class PacketNpc private constructor(val spec: NpcSpec, private val entity: Entit
     }
 
     companion object {
+        /** Entity data slot 0: the shared flags byte; 0x40 is "glowing". */
+        private const val FLAGS = 0
+        private const val GLOWING = 0x40
+
         fun angle(degrees: Float): Byte = Math.floorMod((degrees * 256f / 360f).toInt(), 256).toByte()
 
         /**

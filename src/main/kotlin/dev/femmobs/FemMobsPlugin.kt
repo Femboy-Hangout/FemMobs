@@ -33,6 +33,7 @@ import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityDeathEvent
 import org.bukkit.event.entity.EntityRemoveEvent
 import org.bukkit.event.entity.EntityTransformEvent
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent
 import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.entity.ProjectileLaunchEvent
 import org.bukkit.event.player.PlayerItemConsumeEvent
@@ -753,6 +754,83 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                     "Updated: ${replaced.joinToString(", ")}" + if (kept.isEmpty()) "." else "; kept your own: ${kept.joinToString(", ")}.")
             }
         }
+        // Version 31: every boss summons waves of its own minions at 75%, 50% and 25% health (before, some only
+        // summoned below 30-40% and the Storm Ronin never), and boss battle escorts match their boss. A boss or
+        // escort is changed only while it's still the old default; the new minion profiles came in above.
+        if (oldVersion in 1 until 31) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            val notes = mutableListOf<String>()
+            fun isSummon(row: Map<*, *>) = row["type"]?.toString().equals("summon", true)
+            for ((boss, old) in BOSS_SUMMON_V30) {
+                val path = "mobs.$boss.boss.abilities"
+                if (!config.contains(path, true)) continue
+                val rows = config.getMapList(path)
+                val summons = rows.filter(::isSummon)
+                val stillDefault = if (old == null) summons.isEmpty() else summons.size == 1 && summons[0]["at-health"] == null &&
+                    summons[0]["summon"]?.toString() == old.first && summons[0]["below-health"]?.toString()?.toDoubleOrNull() == old.second
+                if (!stillDefault) continue
+                config.set(path, rows.filterNot(::isSummon) + bundled.getMapList(path).filter(::isSummon))
+                notes += "$boss waves"
+            }
+            for ((event, old) in BOSS_ESCORT_V30) {
+                val path = "events.$event.roster"
+                val now = config.getMapList(path).map { it["profile"]?.toString() to it["amount"]?.toString()?.toIntOrNull() }
+                if (now != old) continue
+                config.set(path, bundled.getMapList(path))
+                notes += "$event escort"
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 31: themed boss minions and summon waves at 75/50/25% health: ${notes.joinToString(", ")}.") }
+        }
+        // Version 32: boss minions toned down to about a Forsaken Grunt (damage, armor, no stacked poison, fire or
+        // invisibility, no zombie reinforcements), smaller waves at least 10 s apart, escorts of 8, and boss battles
+        // add 20% escort per extra player instead of 35%. Version 31 was never released (only the test server ran
+        // it), so a config at 31 gets its version 31 minions, waves and escorts replaced whole.
+        if (oldVersion in 1 until 32) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            val notes = mutableListOf<String>()
+            if (oldVersion == 31) {
+                for (key in MINIONS_V31) if (config.contains("mobs.$key", true)) {
+                    config.set("mobs.$key", null)
+                    copySection(bundled.getConfigurationSection("mobs.$key")!!, config.createSection("mobs.$key"))
+                }
+                fun isSummon(row: Map<*, *>) = row["type"]?.toString().equals("summon", true)
+                for (boss in BOSS_SUMMON_V30.keys) {
+                    val path = "mobs.$boss.boss.abilities"
+                    if (config.contains(path, true)) config.set(path, config.getMapList(path).filterNot(::isSummon) + bundled.getMapList(path).filter(::isSummon))
+                }
+                for (event in BOSS_ESCORT_V30.keys) if (config.contains("events.$event", true)) config.set("events.$event.roster", bundled.getMapList("events.$event.roster"))
+                notes += "version 31 minions, waves and escorts"
+            }
+            fun swap(path: String, old: Any, new: Any) {
+                if (config.contains(path, true) && config.get(path).toString() == old.toString()) { config.set(path, new); notes += path.removePrefix("mobs.") }
+            }
+            swap("mobs.forsaken_guard.attributes.attack-damage", 4.0, 2.0)
+            swap("mobs.forsaken_guard.equipment.chestplate.material", "IRON_CHESTPLATE", "LEATHER_CHESTPLATE")
+            if (config.getString("mobs.forsaken_guard.equipment.chestplate.material") == "LEATHER_CHESTPLATE" && !config.contains("mobs.forsaken_guard.equipment.chestplate.color", true)) {
+                config.set("mobs.forsaken_guard.equipment.chestplate.color", "#3c3a3e")
+                config.createSection("mobs.forsaken_guard.equipment.chestplate.trim", mapOf("material" to "gold", "pattern" to "sentry"))
+            }
+            if (config.contains("mobs.forsaken_guard", true) && !config.contains("mobs.forsaken_guard.attributes.spawn-reinforcements", true))
+                config.set("mobs.forsaken_guard.attributes.spawn-reinforcements", 0.0)
+            swap("mobs.cosmic_shade.attributes.attack-damage", 5.0, 3.0)
+            val shadeEffects = config.getMapList("mobs.cosmic_shade.effects")
+            if (shadeEffects.size == 1 && shadeEffects[0]["type"]?.toString().equals("INVISIBILITY", true)) {
+                config.set("mobs.cosmic_shade.effects", emptyList<Any>()); notes += "cosmic_shade visible"
+            }
+            swap("mobs.molten_spawn.slime-size", 2, 3)
+            swap("mobs.molten_spawn.attributes.max-health", 16.0, 22.0)
+            swap("mobs.molten_spawn.health", 16.0, 22.0)
+            swap("mobs.venom_spider.attributes.max-health", 12.0, 16.0)
+            swap("mobs.venom_spider.health", 12.0, 16.0)
+            for (event in BOSS_ESCORT_V30.keys) {
+                if (config.contains("events.$event", true) && !config.contains("events.$event.mobs-per-player", true)) config.set("events.$event.mobs-per-player", 0.2)
+            }
+            notes += "boss battles mobs-per-player 0.2"
+            changed = true
+            logger.info("Config version 32: gentler boss minions and waves: ${notes.joinToString(", ")}.")
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1020,6 +1098,26 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         if (attacker === event.entity) return
         fun femMob(entity: Entity) = entity.scoreboardTags.any { it.startsWith(BossFeature.PROFILE_TAG_PREFIX) }
         if (femMob(attacker) && femMob(event.entity)) event.isCancelled = true
+    }
+
+    /**
+     * FemMobs mobs only go after players (and `/femmobs simulate` knights): zombies no longer chase villagers,
+     * and no mob turns on iron golems, animals or pets, even when one of those attacks it first.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onFemMobTarget(event: EntityTargetLivingEntityEvent) {
+        val target = event.target ?: return
+        if (target is Player || SimulationFeature.isDummy(target)) return
+        if (event.entity.scoreboardTags.any { it.startsWith(BossFeature.PROFILE_TAG_PREFIX) }) event.isCancelled = true
+    }
+
+    /** ...and don't hurt anything else by accident either (stray arrows, sweeps, fireballs into a villager). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    fun onFemMobHitsBystander(event: EntityDamageByEntityEvent) {
+        val victim = event.entity as? LivingEntity ?: return
+        if (victim is Player || SimulationFeature.isDummy(victim)) return
+        val attacker = (event.damager as? Projectile)?.shooter as? Entity ?: event.damager
+        if (attacker.scoreboardTags.any { it.startsWith(BossFeature.PROFILE_TAG_PREFIX) }) event.isCancelled = true
     }
 
     /** Fight reports: every hit between players and event mobs, after every plugin had its say. */
@@ -1449,7 +1547,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 30
+        const val CONFIG_VERSION = 32
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
@@ -1465,6 +1563,28 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "champion" to (215.0 to 550.0), "molten_warden" to (260.0 to 590.0), "cosmic_wraith" to (230.0 to 590.0),
             "hollow_reaper" to (240.0 to 550.0), "frost_jarl" to (270.0 to 490.0), "storm_ronin" to (220.0 to 520.0),
             "venom_stalker" to (210.0 to 620.0),
+        )
+
+        /** Each boss's single summon ability before version 31 (profile, below-health %); null = it had none. */
+        val BOSS_SUMMON_V30: Map<String, Pair<String, Double>?> = mapOf(
+            "champion" to ("forsaken_guard" to 60.0), "molten_warden" to ("molten_spawn" to 50.0),
+            "cosmic_wraith" to ("cosmic_shade" to 30.0), "hollow_reaper" to ("lost_soul" to 70.0),
+            "frost_jarl" to ("frost_wisp" to 50.0), "storm_ronin" to null, "venom_stalker" to ("venom_spider" to 40.0),
+        )
+
+        /** Minion profiles added in version 31 (never released; replaced whole on a config at 31). */
+        val MINIONS_V31 = listOf("cinder_thrall", "ember_blaze", "astral_archer", "restless_dead", "grave_archer", "frozen_thrall",
+            "storm_disciple", "storm_breeze", "venom_bogged", "blighted_husk")
+
+        /** Boss battle escorts before version 31 (generic grunts, archers and ravagers). */
+        val BOSS_ESCORT_V30: Map<String, List<Pair<String?, Int?>>> = mapOf(
+            "champion_battle" to listOf("ravager" to 2, "grunt" to 2, "archer" to 4),
+            "molten_warden_battle" to listOf("grunt" to 9, "ravager" to 1),
+            "cosmic_wraith_battle" to listOf("archer" to 6, "grunt" to 4),
+            "reaper_battle" to listOf("grunt" to 8, "archer" to 3),
+            "frost_battle" to listOf("archer" to 6, "grunt" to 4),
+            "storm_battle" to listOf("ravager" to 2, "grunt" to 6),
+            "venom_battle" to listOf("archer" to 6, "grunt" to 4),
         )
 
         /** Version 11 melee damage per boss: old default to new. */

@@ -61,6 +61,11 @@ class AbilitySpec(
     val particle: Particle?,
     /** Powder-snow freezing applied to hit players (slam, aura, lightning). */
     val freezeSeconds: Int,
+    /**
+     * Summon only: health fractions (highest first) at which this summon fires once each, as the boss drops
+     * past them, instead of on a cooldown. Empty = a normal cooldown ability.
+     */
+    val atHealth: List<Double> = emptyList(),
 )
 
 class BossSpec(
@@ -70,6 +75,8 @@ class BossSpec(
     val particle: Particle?,
     val particleCount: Int,
     val abilities: List<AbilitySpec>,
+    /** Least time between two `at-health` summon waves, so a fast kill can't bring them all at once. */
+    val waveGapTicks: Int = 200,
 )
 
 fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
@@ -93,6 +100,12 @@ fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
                 ?: throw IllegalArgumentException("Unknown effect '$name' at $at")
         }
         if (type == AbilityType.SUMMON) require(row["summon"] != null) { "summon ability needs a 'summon' mob profile at $at" }
+        val atHealth = when (val raw = row["at-health"]) {
+            null -> emptyList()
+            is List<*> -> raw.map { it.toString().toDoubleOrNull() ?: throw IllegalArgumentException("at-health needs numbers (percent) at $at") }
+            else -> listOf(raw.toString().toDoubleOrNull() ?: throw IllegalArgumentException("at-health needs numbers (percent) at $at"))
+        }.map { (it / 100.0).coerceIn(0.0, 1.0) }.distinct().sortedDescending()
+        require(atHealth.isEmpty() || type == AbilityType.SUMMON) { "at-health only works on summon abilities at $at" }
         if (type == AbilityType.AURA) require(effect != null || int("fire-seconds", 0) > 0 || int("freeze-seconds", 0) > 0) { "aura ability needs an effect, fire-seconds or freeze-seconds at $at" }
         if (type == AbilityType.EMPOWER) require(effect != null) { "empower ability needs an effect (given to the boss itself) at $at" }
         val abilityParticle = row["particle"]?.toString()?.let { name ->
@@ -117,6 +130,7 @@ fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
             message = row["message"]?.toString(),
             particle = abilityParticle,
             freezeSeconds = int("freeze-seconds", 0).coerceIn(0, 30),
+            atHealth = atHealth,
         )
     }
     return BossSpec(
@@ -126,6 +140,7 @@ fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
         particle = particle,
         particleCount = section.getInt("particle-count", 4).coerceIn(0, 40),
         abilities = abilities,
+        waveGapTicks = (section.getDouble("wave-gap-seconds", 10.0) * 20).roundToInt().coerceIn(0, 20 * 300),
     )
 }
 
@@ -137,6 +152,11 @@ class BossFeature(private val plugin: FemMobsPlugin) {
     private inner class BossState(val entity: LivingEntity, val profile: MobProfile, val spec: BossSpec) {
         val cooldowns = IntArray(spec.abilities.size) { index -> spec.abilities[index].cooldownTicks / 2 }
         val summons: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+        /** Per ability, which `at-health` waves have fired; tries counts failed attempts at the next one. */
+        val wavesDone = Array(spec.abilities.size) { BooleanArray(spec.abilities[it].atHealth.size) }
+        val waveTries = IntArray(spec.abilities.size)
+        /** Ticks until the next wave may come (`wave-gap-seconds`). */
+        var waveWait = 0
         val viewers: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
         val bar: BossBar? = spec.healthBarColor?.let { BossBar.bossBar(Component.text(profile.name), 1f, it, BossBar.Overlay.NOTCHED_10) }
         @Volatile var task: ScheduledTask? = null
@@ -151,6 +171,11 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         val spec = profile.boss ?: return
         if (bosses.containsKey(entity.uniqueId)) return
         val state = BossState(entity, profile, spec)
+        // A boss re-attached after its chunk reloaded doesn't repeat the waves for health it already lost.
+        val fraction = healthFraction(entity)
+        spec.abilities.forEachIndexed { i, ability ->
+            ability.atHealth.forEachIndexed { w, threshold -> if (fraction <= threshold) state.wavesDone[i][w] = true }
+        }
         bosses[entity.uniqueId] = state
         state.task = entity.scheduler.runAtFixedRate(plugin, { tick(state) }, { cleanup(state, removeSummons = false) }, 1L, TICK_INTERVAL)
     }
@@ -193,7 +218,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         val boss = state.entity
         if (!boss.isValid || boss.isDead) return
         val max = boss.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
-        val fraction = (boss.health / max).coerceIn(0.0, 1.0)
+        val fraction = healthFraction(boss)
         state.spec.particle?.let { particle ->
             if (state.spec.particleCount > 0) {
                 boss.world.spawnParticle(particle, boss.location.add(0.0, boss.height / 2, 0.0), state.spec.particleCount,
@@ -203,10 +228,12 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         state.bar?.let { bar -> updateBar(state, bar, fraction, max) }
         state.summons.removeIf { id -> Bukkit.getEntity(id)?.isValid != true }
 
+        summonWaves(state, fraction)
+
         // Count down every cooldown, then use at most one ready ability this tick.
         for (i in state.cooldowns.indices) if (state.cooldowns[i] > 0) state.cooldowns[i] -= TICK_INTERVAL.toInt()
         for ((i, ability) in state.spec.abilities.withIndex()) {
-            if (state.cooldowns[i] > 0 || fraction > ability.belowHealth) continue
+            if (ability.atHealth.isNotEmpty() || state.cooldowns[i] > 0 || fraction > ability.belowHealth) continue
             val target = target(boss, ability.range) ?: continue
             inAbility.set(true)
             val used = try {
@@ -222,6 +249,41 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 break
             }
         }
+    }
+
+    /**
+     * `at-health` summons: one wave each time the boss first drops to a threshold, whatever its cooldowns, other
+     * abilities or summon limit, and even when no player is in range. Waves are at least `wave-gap-seconds` apart
+     * (default 10), so a big hit past two thresholds, or a fast kill, doesn't bring them all at once. A wave that can't place a single mob (no room, blocked
+     * by a protection plugin) is retried for a few ticks, then skipped.
+     */
+    private fun summonWaves(state: BossState, fraction: Double) {
+        if (state.waveWait > 0) { state.waveWait -= TICK_INTERVAL.toInt(); return }
+        for ((i, ability) in state.spec.abilities.withIndex()) {
+            val done = state.wavesDone[i]
+            val wave = ability.atHealth.indices.firstOrNull { !done[it] && fraction <= ability.atHealth[it] } ?: continue
+            val spawned = runCatching { summon(state, ability, target(state.entity, ability.range), ignoreLimit = true) }.getOrElse { error ->
+                plugin.logger.log(Level.WARNING, "Summon wave of '${state.profile.key}' failed", error)
+                0
+            }
+            if (spawned > 0 || ++state.waveTries[i] >= WAVE_TRIES) {
+                done[wave] = true
+                state.waveTries[i] = 0
+            }
+            if (spawned > 0) {
+                state.waveWait = state.spec.waveGapTicks
+                plugin.simulation.onAbility(state.entity, ability.type)
+                ability.message?.let { text -> nearbyPlayers(state.entity, 24.0).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
+            } else if (done[wave]) {
+                plugin.logger.warning("${state.profile.key} couldn't summon its ${(ability.atHealth[wave] * 100).roundToInt()}% wave of ${ability.summon} (no room or another plugin blocked it).")
+            }
+            return
+        }
+    }
+
+    private fun healthFraction(entity: LivingEntity): Double {
+        val max = entity.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
+        return (entity.health / max).coerceIn(0.0, 1.0)
     }
 
     private fun updateBar(state: BossState, bar: BossBar, fraction: Double, max: Double) {
@@ -281,23 +343,8 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 }
                 true
             }
-            AbilityType.SUMMON -> {
-                val profile = plugin.profileFor(ability.summon!!) ?: return false
-                if (state.summons.size >= ability.maxSummons) return false
-                val toSpawn = minOf(ability.count, ability.maxSummons - state.summons.size)
-                world.playSound(boss.location, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 1f, 0.8f)
-                repeat(toSpawn) {
-                    val spot = summonSpot(boss.location, ability.radius) ?: return@repeat
-                    world.spawnParticle(Particle.LARGE_SMOKE, spot, 15, 0.3, 0.5, 0.3, 0.01)
-                    val minion = plugin.spawnProfile(profile, spot) { it.addScoreboardTag(MINION_TAG) }
-                    // Blocked by a protection plugin: it isn't there, so it mustn't fill the summon limit or the event.
-                    if (!minion.isValid) return@repeat
-                    state.summons.add(minion.uniqueId)
-                    (minion as? Mob)?.target = target
-                    plugin.adoptMinion(boss, minion)
-                }
-                true
-            }
+            // Nothing placed (no room, or a protection plugin blocked them): not used, so no message and no cooldown.
+            AbilityType.SUMMON -> summon(state, ability, target, ignoreLimit = false) > 0
             AbilityType.TELEPORT -> {
                 val behind = target.location.clone().subtract(target.location.direction.setY(0).normalize().multiply(2.0))
                 if (!Bukkit.isOwnedByCurrentRegion(behind) || !roomFor(boss, behind)) return false
@@ -327,6 +374,32 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 true
             }
         }
+    }
+
+    /** Spawns up to [AbilitySpec.count] of the summon's profile around the boss and returns how many it placed. */
+    private fun summon(state: BossState, ability: AbilitySpec, target: LivingEntity?, ignoreLimit: Boolean): Int {
+        val boss = state.entity
+        val world = boss.world
+        val profile = plugin.profileFor(ability.summon!!) ?: run {
+            plugin.logger.warning("${state.profile.key} tries to summon '${ability.summon}', but there's no mob profile with that name.")
+            return 0
+        }
+        val toSpawn = if (ignoreLimit) ability.count else minOf(ability.count, ability.maxSummons - state.summons.size)
+        if (toSpawn <= 0) return 0
+        var spawned = 0
+        repeat(toSpawn) {
+            val spot = summonSpot(boss.location, ability.radius) ?: return@repeat
+            val minion = plugin.spawnProfile(profile, spot) { it.addScoreboardTag(MINION_TAG) }
+            // Blocked by a protection plugin: it isn't there, so it mustn't fill the summon limit or the event.
+            if (!minion.isValid) return@repeat
+            world.spawnParticle(Particle.LARGE_SMOKE, spot, 15, 0.3, 0.5, 0.3, 0.01)
+            state.summons.add(minion.uniqueId)
+            target?.let { (minion as? Mob)?.target = it }
+            plugin.adoptMinion(boss, minion)
+            spawned++
+        }
+        if (spawned > 0) world.playSound(boss.location, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 1f, 0.8f)
+        return spawned
     }
 
     /**
@@ -419,6 +492,8 @@ class BossFeature(private val plugin: FemMobsPlugin) {
 
     companion object {
         const val TICK_INTERVAL = 10L
+        /** Ticks (half seconds) an `at-health` wave keeps trying to place a mob before it's skipped. */
+        const val WAVE_TRIES = 6
         const val MINION_TAG = "femmobs.minion"
         /** Every profile mob carries this plus its profile key, so bosses can be restored after a chunk reload. */
         const val PROFILE_TAG_PREFIX = "femmobs.profile."
