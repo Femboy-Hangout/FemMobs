@@ -71,6 +71,11 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private class View {
         val shown = HashMap<String, PacketNpc>()
         val facing = HashMap<String, Int>()
+        /** NPCs glowing for this player because a quest of theirs is ready to turn in. */
+        val glowing = HashSet<String>()
+        /** Questlines (lowercase) with a quest ready to turn in, asked from FemQuests about once a second. */
+        var ready: Set<String> = emptySet()
+        var ticks = 0
         /** Set when the client dropped every entity (world change, respawn); the next tick starts over. */
         @Volatile var reset = false
         @Volatile var waitUntil = System.currentTimeMillis() + 1000
@@ -79,9 +84,18 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     val count get() = npcs.size
 
+    /** `npcs.glow-when-quest-ready` and its color, from config.yml. */
+    @Volatile private var readyGlow = true
+    @Volatile private var readyColor: NamedTextColor? = NamedTextColor.GOLD
+
     // ---------------------------------------------------------------- loading
 
     fun load() {
+        val glowBefore = readyGlow to readyColor
+        readyGlow = plugin.config.getBoolean("npcs.glow-when-quest-ready", true)
+        readyColor = plugin.config.getString("npcs.quest-ready-glow-color", "gold")?.lowercase()?.let { NamedTextColor.NAMES.value(it) }
+        // A new glow color means new teams for the quest NPCs.
+        val glowChanged = glowBefore != (readyGlow to readyColor)
         // First start: the server's quest givers (names, skins, items), not placed yet.
         if (!npcFile.exists()) plugin.saveResource("npcs.yml", false)
         val loaded = npcStore.load()
@@ -93,7 +107,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         npcs = loaded
         // Rebuild what changed (or everything on the first load); drop NPCs that are gone.
         old.keys.filter { it !in loaded }.forEach(::despawn)
-        loaded.values.filter { old[it.id] != it || built[it.id] == null }.forEach(::rebuild)
+        loaded.values.filter { old[it.id] != it || built[it.id] == null || (glowChanged && it.quest != null) }.forEach(::rebuild)
         loaded.values.forEach { npc ->
             npc.dialog?.takeIf { !dialogs.has(it) }?.let { plugin.logger.warning("NPC '${npc.id}' uses unknown dialog '$it'") }
         }
@@ -204,7 +218,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
      */
     private fun team(npc: NpcSpec, entry: String) {
         val board = Bukkit.getScoreboardManager().mainScoreboard
-        val color = npc.glowColor?.takeIf { npc.glowing }
+        // Quest NPCs glow (for one player at a time) when that player can turn a quest in: in this color.
+        val color = npc.glowColor?.takeIf { npc.glowing } ?: readyColor?.takeIf { readyGlow && npc.quest != null && !npc.glowing }
         val wanted = if (color == null && npc.collidable) null
             else TEAM + (color?.let { "_$it" } ?: "") + if (npc.collidable) "_solid" else ""
         npcTeamOf(entry)?.takeIf { it.name != wanted }?.removeEntry(entry)
@@ -230,7 +245,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val now = System.currentTimeMillis()
         if (view.reset) {
             // The client already forgot them: no remove packets, just show them again after a moment.
-            view.shown.clear(); view.facing.clear(); view.reset = false
+            view.shown.clear(); view.facing.clear(); view.glowing.clear(); view.reset = false
             view.waitUntil = now + 1000
         }
         if (now < view.waitUntil) return
@@ -246,11 +261,23 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             shown.hide(player)
             gone.remove()
             view.facing.remove(id)
+            view.glowing.remove(id)
         }
         for ((id, npc) in built) {
             if (id in view.shown || !near(npc)) continue
             npc.show(player)
             view.shown[id] = npc
+            view.glowing.remove(id)
+        }
+
+        // Quest NPCs with a quest ready to turn in glow for this player, so they're easy to find.
+        if (view.ticks++ % 5 == 0) view.ready = if (readyGlow) quests.ready(player) else emptySet()
+        for ((id, npc) in view.shown) {
+            val quest = npc.spec.quest
+            val want = quest != null && !npc.spec.glowing && quest.lowercase() in view.ready
+            if (want == (id in view.glowing)) continue
+            npc.glow(player, want)
+            if (want) view.glowing += id else view.glowing -= id
         }
 
         // Each player sees the NPC look at them (it's their own copy), back to its own facing when they walk off.
@@ -741,6 +768,11 @@ class QuestBridge(private val plugin: FemMobsPlugin) {
     /** Every questline's NPC as FemQuests describes it (see FemQuestsPlugin.femMobsQuestNpcs). */
     @Suppress("UNCHECKED_CAST")
     fun questNpcs(): List<Map<String, Any?>> = (call("femMobsQuestNpcs") as? List<Map<String, Any?>>) ?: emptyList()
+
+    /** Questlines (lowercase) where [player] has a quest ready to turn in; empty if FemQuests is older or missing. */
+    @Suppress("UNCHECKED_CAST")
+    fun ready(player: Player): Set<String> =
+        (call("femMobsReadyQuestlines", player) as? Collection<String>)?.mapTo(HashSet()) { it.lowercase() } ?: emptySet()
 
     @Suppress("UNCHECKED_CAST")
     fun questlines(): List<String> = (call("femMobsQuestlines") as? Collection<String>)?.toList() ?: emptyList()

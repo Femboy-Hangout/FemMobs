@@ -182,10 +182,10 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         val weapons = kitsFor(sender, kitArg) ?: return
         val players = playersIn(kitArg)
         val tactics = tacticsIn(kitArg)
-        val scale = if (players > 1) plugin.eventScaling.mobMultiplier(players) else 1.0
         var index = 0
         val batch = Batch(sender, specs.size * weapons.size, "simulate event $eventArg $kitArg")
         for (spec in specs) for (weapon in weapons) {
+            val scale = if (players > 1) plugin.eventScaling.mobMultiplier(players, spec.mobsPerPlayer) else 1.0
             launch(row(at, index++), "${spec.name} (${spec.difficulty.label}) vs ${group(players)}${weapon.label}${style(tactics)}", weapon, isEvent = true, batch, players, tactics) {
                 val roster = if (spec.exact) spec.roster.flatMap { entry -> List(entry.amount!!) { entry.profile } } else List(spec.mobs) { spec.pickProfile() }
                 // More players: extra mobs like a real event adds (event-scaling), drawn from the same roster.

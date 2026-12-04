@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 30
+config-version: 32
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -242,7 +242,8 @@ mobs:
         - { type: slam, cooldown: 10, radius: 4, damage: 6, power: 1.2, particle: CRIT, message: "<gold><mob> bashes with its shield!" }
         - { type: empower, cooldown: 18, effect: strength, level: 1, duration: 5, particle: WAX_ON, message: "<gold><mob> lets out a war cry!" }
         - { type: teleport, cooldown: 12, range: 14, message: "<gold><mob> charges!" }
-        - { type: summon, cooldown: 25, below-health: 60, summon: forsaken_guard, count: 2, max-alive: 4, radius: 3, message: "<gold><mob> rallies its guard!" }
+        - { type: summon, at-health: [75, 50], summon: forsaken_guard, count: 2, radius: 4, message: "<gold><mob> rallies its guard!" }
+        - { type: summon, at-health: [25], summon: forsaken_guard, count: 3, radius: 4, message: "<gold><mob> calls its last guard!" }
         - { type: aura, cooldown: 15, below-health: 30, radius: 6, effect: weakness, level: 1, duration: 4, particle: WAX_ON, message: "<gold><mob> stands its ground..." }
 
   forsaken_guard:
@@ -257,7 +258,8 @@ mobs:
     scoreboard-tags: [forsaken.forsaken_guard]
     attributes:
       max-health: 24.0
-      attack-damage: 4.0
+      attack-damage: 2.0
+      spawn-reinforcements: 0.0
       movement-speed: 0.25
     health: 24.0
     equipment:
@@ -271,7 +273,9 @@ mobs:
         material: GOLDEN_HELMET
         drop-chance: 0.0
       chestplate:
-        material: IRON_CHESTPLATE
+        material: LEATHER_CHESTPLATE
+        color: '#3c3a3e'
+        trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
     effects: []
 
@@ -281,6 +285,9 @@ mobs:
   #   cooldown (seconds), below-health (only below this % health; default 100 = always),
   #   range (how far its target may be), radius (area size), damage, power, fire-seconds,
   #   effect + level + duration (seconds), summon (mob profile) + count + max-alive,
+  #   at-health (summon only, e.g. [75, 50, 25]: one wave each time the boss drops to that % of its health,
+  #   instead of on a cooldown; waves ignore cooldown, below-health and max-alive). Waves come at least
+  #   `wave-gap-seconds` apart (in the boss section, default 10), so a fast kill doesn't bring them all at once.
   #   min-range (fireball: only at targets at least this far), message (action bar for nearby players),
   #   particle (slam/aura/empower look), freeze-seconds (powder-snow freezing on hit players).
   # Looks: scale (attribute) makes it bigger; armor can have `trim: { material, pattern }` and leather a
@@ -337,7 +344,9 @@ mobs:
         - { type: slam, cooldown: 9, radius: 5, damage: 8, power: 1.0, fire-seconds: 4, message: "<gold><mob> slams the ground!" }
         - { type: fireball, cooldown: 6, range: 20, min-range: 6, count: 3 }
         - { type: aura, cooldown: 4, below-health: 50, radius: 4, fire-seconds: 3, damage: 2 }
-        - { type: summon, cooldown: 25, below-health: 50, summon: molten_spawn, count: 2, max-alive: 4, radius: 4, message: "<gold><mob> calls magma from the ground!" }
+        - { type: summon, at-health: [75], summon: molten_spawn, count: 3, radius: 4, message: "<gold><mob> calls magma from the ground!" }
+        - { type: summon, at-health: [50], summon: ember_blaze, count: 2, radius: 4, message: "<gold>Blazes rise from <mob>'s flames!" }
+        - { type: summon, at-health: [25], summon: molten_spawn, count: 3, radius: 4, message: "<gold><mob> calls magma from the ground!" }
 
   molten_spawn:
     entity-type: MAGMA_CUBE
@@ -348,12 +357,59 @@ mobs:
     glowing: true
     glow-color: red
     xp: 5
-    slime-size: 2
+    slime-size: 3
     scoreboard-tags: [forsaken.molten_spawn]
     attributes:
-      max-health: 16.0
+      max-health: 22.0
       attack-damage: 4.0
-    health: 16.0
+    health: 22.0
+    effects: []
+
+  # Molten Warden's escort: fire-proof husks with burning axes, and blazes.
+  cinder_thrall:
+    entity-type: HUSK
+    name: "Cinder Thrall"
+    name-color: red
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: red
+    xp: 10
+    scoreboard-tags: [forsaken.cinder_thrall]
+    attributes:
+      max-health: 34.0
+      attack-damage: 2.0
+      spawn-reinforcements: 0.0
+      movement-speed: 0.25
+    health: 34.0
+    equipment:
+      main-hand:
+        material: GOLDEN_SWORD
+        drop-chance: 0.0
+      helmet:
+        material: MAGMA_BLOCK
+        drop-chance: 0.0
+      chestplate:
+        material: LEATHER_CHESTPLATE
+        color: '#5a1e0e'
+        trim: { material: gold, pattern: rib }
+        drop-chance: 0.0
+    effects:
+      - { type: FIRE_RESISTANCE, amplifier: 0, duration-seconds: -1 }
+
+  ember_blaze:
+    entity-type: BLAZE
+    name: "Ember Blaze"
+    name-color: gold
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: gold
+    xp: 10
+    scoreboard-tags: [forsaken.ember_blaze]
+    attributes:
+      max-health: 24.0
+    health: 24.0
     effects: []
 
   cosmic_wraith:
@@ -408,7 +464,9 @@ mobs:
         - { type: aura, cooldown: 12, radius: 6, effect: blindness, duration: 2 }
         - { type: lightning, cooldown: 10, range: 18, damage: 6 }
         - { type: aura, cooldown: 15, below-health: 60, radius: 6, effect: levitation, level: 1, duration: 1.5, message: "<light_purple>Gravity bends around <mob>!" }
-        - { type: summon, cooldown: 30, below-health: 30, summon: cosmic_shade, count: 2, max-alive: 2, radius: 3, message: "<light_purple><mob> splits into shadows!" }
+        - { type: summon, at-health: [75], summon: cosmic_shade, count: 2, radius: 4, message: "<light_purple><mob> splits into shadows!" }
+        - { type: summon, at-health: [50], summon: astral_archer, count: 2, radius: 4, message: "<light_purple>Astral archers step out of the void!" }
+        - { type: summon, at-health: [25], summon: cosmic_shade, count: 3, radius: 4, message: "<light_purple><mob> splits into shadows!" }
 
   cosmic_shade:
     entity-type: WITHER_SKELETON
@@ -422,7 +480,7 @@ mobs:
     scoreboard-tags: [forsaken.cosmic_shade]
     attributes:
       max-health: 30.0
-      attack-damage: 5.0
+      attack-damage: 3.0
       movement-speed: 0.32
       scale: 0.9
     health: 30.0
@@ -433,8 +491,38 @@ mobs:
       helmet:
         material: BLACK_STAINED_GLASS
         drop-chance: 0.0
-    effects:
-      - { type: INVISIBILITY, amplifier: 0, duration-seconds: -1 }
+    # No invisibility since config version 32: with the Wraith's blindness they were too hard to see.
+    effects: []
+
+  # Cosmic Wraith's escort: archers from the void (the shades are its summons and escort too).
+  astral_archer:
+    entity-type: SKELETON
+    name: "Astral Archer"
+    name-color: light_purple
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: light_purple
+    xp: 10
+    scoreboard-tags: [forsaken.astral_archer]
+    attributes:
+      max-health: 26.0
+      movement-speed: 0.25
+    health: 26.0
+    equipment:
+      main-hand:
+        material: BOW
+        enchantments: { power: 1 }
+        drop-chance: 0.0
+      helmet:
+        material: PURPLE_STAINED_GLASS
+        drop-chance: 0.0
+      chestplate:
+        material: LEATHER_CHESTPLATE
+        color: '#2a0a4a'
+        trim: { material: amethyst, pattern: spire }
+        drop-chance: 0.0
+    effects: []
 
   # Reaper: a scythe-wielding skeleton that withers and drains the fight out of players.
   hollow_reaper:
@@ -488,7 +576,9 @@ mobs:
         - { type: aura, cooldown: 10, radius: 5, effect: wither, level: 1, duration: 4, particle: SOUL, message: "<gray><mob> drains the life around it..." }
         - { type: aura, cooldown: 20, radius: 8, effect: darkness, duration: 4, particle: SCULK_SOUL }
         - { type: slam, cooldown: 12, radius: 4, damage: 7, power: 0.4, effect: slowness, level: 2, duration: 3, particle: SOUL_FIRE_FLAME }
-        - { type: summon, cooldown: 25, below-health: 70, summon: lost_soul, count: 3, max-alive: 3, radius: 3, message: "<gray>Lost souls answer <mob>'s call!" }
+        - { type: summon, at-health: [75], summon: lost_soul, count: 2, radius: 3, message: "<gray>Lost souls answer <mob>'s call!" }
+        - { type: summon, at-health: [50], summon: restless_dead, count: 2, radius: 4, message: "<gray>The dead claw their way up around <mob>!" }
+        - { type: summon, at-health: [25], summon: lost_soul, count: 3, radius: 3, message: "<gray>Lost souls answer <mob>'s call!" }
 
   lost_soul:
     entity-type: VEX
@@ -504,6 +594,67 @@ mobs:
       max-health: 14.0
       attack-damage: 4.0
     health: 14.0
+    effects: []
+
+  # Hollow Reaper's escort: the restless dead and grave archers.
+  restless_dead:
+    entity-type: ZOMBIE
+    name: "Restless Dead"
+    name-color: gray
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: gray
+    xp: 10
+    scoreboard-tags: [forsaken.restless_dead]
+    attributes:
+      max-health: 34.0
+      attack-damage: 2.0
+      spawn-reinforcements: 0.0
+      movement-speed: 0.24
+    health: 34.0
+    equipment:
+      main-hand:
+        material: STONE_SWORD
+        drop-chance: 0.0
+      helmet:
+        material: LEATHER_HELMET
+        color: '#141414'
+        drop-chance: 0.0
+      chestplate:
+        material: LEATHER_CHESTPLATE
+        color: '#141414'
+        drop-chance: 0.0
+    effects: []
+
+  grave_archer:
+    entity-type: SKELETON
+    name: "Grave Archer"
+    name-color: dark_gray
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: dark_gray
+    xp: 10
+    scoreboard-tags: [forsaken.grave_archer]
+    attributes:
+      max-health: 26.0
+      movement-speed: 0.24
+    health: 26.0
+    equipment:
+      main-hand:
+        material: BOW
+        enchantments: { power: 1 }
+        drop-chance: 0.0
+      helmet:
+        material: LEATHER_HELMET
+        color: '#141414'
+        trim: { material: netherite, pattern: silence }
+        drop-chance: 0.0
+      chestplate:
+        material: LEATHER_CHESTPLATE
+        color: '#141414'
+        drop-chance: 0.0
     effects: []
 
   # Frost: a huge, slow stray with an axe that freezes and slows everyone near it.
@@ -555,7 +706,9 @@ mobs:
         - { type: slam, cooldown: 9, radius: 5, damage: 7, power: 0.8, freeze-seconds: 3, particle: SNOWFLAKE, message: "<aqua><mob> shatters the ground with ice!" }
         - { type: aura, cooldown: 12, radius: 6, effect: slowness, level: 2, duration: 3, particle: SNOWFLAKE }
         - { type: aura, cooldown: 18, below-health: 60, radius: 6, effect: mining_fatigue, level: 1, duration: 6, freeze-seconds: 2, particle: ITEM_SNOWBALL, message: "<aqua>A blizzard surrounds <mob>!" }
-        - { type: summon, cooldown: 30, below-health: 50, summon: frost_wisp, count: 2, max-alive: 4, radius: 4 }
+        - { type: summon, at-health: [75], summon: frost_wisp, count: 2, radius: 4, message: "<aqua>Frost wisps gather around <mob>!" }
+        - { type: summon, at-health: [50], summon: frozen_thrall, count: 2, radius: 4, message: "<aqua><mob> raises its frozen thralls!" }
+        - { type: summon, at-health: [25], summon: frozen_thrall, count: 3, radius: 4, message: "<aqua><mob> raises its frozen thralls!" }
 
   frost_wisp:
     entity-type: STRAY
@@ -578,6 +731,37 @@ mobs:
       helmet:
         material: LEATHER_HELMET
         color: '#bfe8ff'
+        drop-chance: 0.0
+    effects: []
+
+  # Frost Jarl's escort: frozen thralls with axes (the wisps are its archers).
+  frozen_thrall:
+    entity-type: ZOMBIE
+    name: "Frozen Thrall"
+    name-color: aqua
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: aqua
+    xp: 10
+    scoreboard-tags: [forsaken.frozen_thrall]
+    attributes:
+      max-health: 34.0
+      attack-damage: 2.0
+      spawn-reinforcements: 0.0
+      movement-speed: 0.23
+    health: 34.0
+    equipment:
+      main-hand:
+        material: IRON_SWORD
+        drop-chance: 0.0
+      helmet:
+        material: PACKED_ICE
+        drop-chance: 0.0
+      chestplate:
+        material: LEATHER_CHESTPLATE
+        color: '#bfe8ff'
+        trim: { material: diamond, pattern: ward }
         drop-chance: 0.0
     effects: []
 
@@ -631,6 +815,56 @@ mobs:
         - { type: teleport, cooldown: 9, range: 14, message: "<yellow><mob> flashes behind you!" }
         - { type: slam, cooldown: 11, radius: 4, damage: 6, power: 1.4, particle: ELECTRIC_SPARK }
         - { type: empower, cooldown: 25, below-health: 50, effect: speed, level: 2, duration: 8, particle: ELECTRIC_SPARK, message: "<yellow><mob> crackles with energy!" }
+        - { type: summon, at-health: [75], summon: storm_breeze, count: 2, radius: 4, message: "<yellow>The wind answers <mob>!" }
+        - { type: summon, at-health: [50], summon: storm_disciple, count: 2, radius: 4, message: "<yellow><mob>'s disciples join the duel!" }
+        - { type: summon, at-health: [25], summon: storm_disciple, count: 3, radius: 4, message: "<yellow><mob>'s disciples join the duel!" }
+
+  # Storm Ronin's escort and summons: fast disciples and breezes that blast players with wind.
+  storm_disciple:
+    entity-type: ZOMBIE
+    name: "Storm Disciple"
+    name-color: yellow
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: yellow
+    xp: 10
+    scoreboard-tags: [forsaken.storm_disciple]
+    attributes:
+      max-health: 34.0
+      attack-damage: 2.0
+      spawn-reinforcements: 0.0
+      movement-speed: 0.29
+    health: 34.0
+    equipment:
+      main-hand:
+        material: IRON_SWORD
+        drop-chance: 0.0
+      helmet:
+        material: CHAINMAIL_HELMET
+        trim: { material: copper, pattern: bolt }
+        drop-chance: 0.0
+      chestplate:
+        material: LEATHER_CHESTPLATE
+        color: '#c9a227'
+        trim: { material: copper, pattern: bolt }
+        drop-chance: 0.0
+    effects: []
+
+  storm_breeze:
+    entity-type: BREEZE
+    name: "Storm Breeze"
+    name-color: yellow
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: yellow
+    xp: 10
+    scoreboard-tags: [forsaken.storm_breeze]
+    attributes:
+      max-health: 30.0
+    health: 30.0
+    effects: []
 
   # Venom: a fast assassin that poisons, pounces behind its target and vanishes when hurt.
   venom_stalker:
@@ -686,7 +920,9 @@ mobs:
         - { type: teleport, cooldown: 8, range: 14, message: "<dark_green><mob> pounces from the shadows!" }
         - { type: empower, cooldown: 20, below-health: 50, effect: invisibility, duration: 4, particle: SMOKE, message: "<dark_green><mob> vanishes..." }
         - { type: empower, cooldown: 20, below-health: 50, effect: speed, level: 2, duration: 6, particle: ITEM_SLIME }
-        - { type: summon, cooldown: 25, below-health: 40, summon: venom_spider, count: 2, max-alive: 4, radius: 3, message: "<dark_green>Spiders swarm to <mob>!" }
+        - { type: summon, at-health: [75], summon: venom_spider, count: 3, radius: 3, message: "<dark_green>Spiders swarm to <mob>!" }
+        - { type: summon, at-health: [50], summon: blighted_husk, count: 2, radius: 4, message: "<dark_green>Blighted husks crawl out of the muck!" }
+        - { type: summon, at-health: [25], summon: venom_spider, count: 3, radius: 3, message: "<dark_green>Spiders swarm to <mob>!" }
 
   venom_spider:
     entity-type: CAVE_SPIDER
@@ -699,9 +935,65 @@ mobs:
     xp: 5
     scoreboard-tags: [forsaken.venom_spider]
     attributes:
-      max-health: 12.0
+      max-health: 16.0
       attack-damage: 2.0
-    health: 12.0
+    health: 16.0
+    effects: []
+
+  # Venom Stalker's escort: bogged archers (poison arrows) and blighted husks (hunger).
+  venom_bogged:
+    entity-type: BOGGED
+    name: "Venom Bogged"
+    name-color: dark_green
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: dark_green
+    xp: 10
+    scoreboard-tags: [forsaken.venom_bogged]
+    attributes:
+      max-health: 26.0
+      movement-speed: 0.25
+    health: 26.0
+    equipment:
+      main-hand:
+        material: BOW
+        drop-chance: 0.0
+      helmet:
+        material: LEATHER_HELMET
+        color: '#1f4d1f'
+        drop-chance: 0.0
+    effects: []
+
+  blighted_husk:
+    entity-type: HUSK
+    name: "Blighted Husk"
+    name-color: green
+    name-visible: true
+    persistent: true
+    glowing: true
+    glow-color: green
+    xp: 10
+    scoreboard-tags: [forsaken.blighted_husk]
+    attributes:
+      max-health: 34.0
+      attack-damage: 2.0
+      spawn-reinforcements: 0.0
+      movement-speed: 0.25
+    health: 34.0
+    equipment:
+      main-hand:
+        material: IRON_SWORD
+        drop-chance: 0.0
+      helmet:
+        material: LEATHER_HELMET
+        color: '#1f4d1f'
+        trim: { material: emerald, pattern: eye }
+        drop-chance: 0.0
+      chestplate:
+        material: LEATHER_CHESTPLATE
+        color: '#1f4d1f'
+        drop-chance: 0.0
     effects: []
 
 # Event mobs never spawn inside these areas, nor within `buffer` blocks of them (e.g. the spawn region).
@@ -868,7 +1160,10 @@ events:
       top: ["give <player> minecraft:diamond 1"]
     glowing: true
 
-  # Miniboss battles: the boss spawns once alongside its escort.
+  # Miniboss battles: the boss spawns once alongside its escort. Each boss battle's escort is themed after its
+  # boss (config version 31), and the boss summons waves of its own minions at 75%, 50% and 25% health.
+  # `mobs-per-player` (any event) overrides event-scaling.mobs-per-player: boss battles add 20% escort per extra
+  # player instead of 35%, since the boss's waves don't shrink for groups either.
   # A harder invasion led by one Dreadbound (an elite mob, not a boss).
   dreadbound_battle:
     name: "Dreadbound Assault"
@@ -897,10 +1192,10 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: ravager, amount: 2 }
-      - { profile: grunt, amount: 2 }
-      - { profile: archer, amount: 4 }
+      - { profile: forsaken_guard, amount: 5 }
+      - { profile: archer, amount: 3 }
     boss: champion
+    mobs-per-player: 0.2
     warnings-seconds: [60]
     boss-bar-color: YELLOW
     leaderboard-size: 3
@@ -917,9 +1212,11 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: grunt, amount: 9 }
-      - { profile: ravager, amount: 1 }
+      - { profile: cinder_thrall, amount: 6 }
+      - { profile: ember_blaze, amount: 1 }
+      - { profile: molten_spawn, amount: 1 }
     boss: molten_warden
+    mobs-per-player: 0.2
     warnings-seconds: [60]
     boss-bar-color: RED
     leaderboard-size: 3
@@ -936,9 +1233,10 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: archer, amount: 6 }
-      - { profile: grunt, amount: 4 }
+      - { profile: cosmic_shade, amount: 4 }
+      - { profile: astral_archer, amount: 4 }
     boss: cosmic_wraith
+    mobs-per-player: 0.2
     warnings-seconds: [60]
     boss-bar-color: PURPLE
     leaderboard-size: 3
@@ -955,9 +1253,11 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: grunt, amount: 8 }
-      - { profile: archer, amount: 3 }
+      - { profile: restless_dead, amount: 5 }
+      - { profile: grave_archer, amount: 2 }
+      - { profile: lost_soul, amount: 1 }
     boss: hollow_reaper
+    mobs-per-player: 0.2
     warnings-seconds: [60]
     boss-bar-color: WHITE
     leaderboard-size: 3
@@ -974,9 +1274,10 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: archer, amount: 6 }
-      - { profile: grunt, amount: 4 }
+      - { profile: frozen_thrall, amount: 4 }
+      - { profile: frost_wisp, amount: 4 }
     boss: frost_jarl
+    mobs-per-player: 0.2
     warnings-seconds: [60]
     boss-bar-color: BLUE
     leaderboard-size: 3
@@ -993,9 +1294,9 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: ravager, amount: 2 }
-      - { profile: grunt, amount: 6 }
+      - { profile: storm_disciple, amount: 8 }
     boss: storm_ronin
+    mobs-per-player: 0.2
     warnings-seconds: [60]
     boss-bar-color: YELLOW
     leaderboard-size: 3
@@ -1012,9 +1313,10 @@ events:
     mode: fixed
     duration-seconds: 900
     roster:
-      - { profile: archer, amount: 6 }
-      - { profile: grunt, amount: 4 }
+      - { profile: blighted_husk, amount: 6 }
+      - { profile: venom_bogged, amount: 2 }
     boss: venom_stalker
+    mobs-per-player: 0.2
     warnings-seconds: [60]
     boss-bar-color: GREEN
     leaderboard-size: 3
@@ -1289,6 +1591,10 @@ dialogs:
     button-hover: "<#a1a1aa>Click to answer"
     expired: "<#ff7eb6>✦</#ff7eb6> <#a1a1aa>That conversation is over. Talk to the NPC again.</#a1a1aa>"
 npcs:
+  # Quest NPCs glow for a player who has one of their quests ready to turn in (needs FemQuests 1.6.2+), so it's
+  # easy to find them again. Only that player sees the glow. Any Minecraft color name.
+  glow-when-quest-ready: true
+  quest-ready-glow-color: gold
   # Optional. Image skins (miner.png) are uploaded to MineSkin once; that works without a key. A free key
   # from https://account.mineskin.org raises the rate limit if you add many skins at once.
   mineskin-api-key: ""

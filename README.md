@@ -147,7 +147,8 @@ The Dreadbound and the Champion have a `boss:` section too, for their health bar
       death-message: "<gold>🔥 <yellow><killer></yellow> struck the final blow on <bold><mob></bold>!"
       abilities:
         - { type: slam, cooldown: 9, radius: 5, damage: 7, power: 1.0, fire-seconds: 4, message: "<gold><mob> slams the ground!" }
-        - { type: summon, cooldown: 25, below-health: 50, summon: molten_spawn, count: 2, max-alive: 4 }
+        - { type: summon, at-health: [75, 25], summon: molten_spawn, count: 3 }
+        - { type: summon, at-health: [50], summon: ember_blaze, count: 2 }
 ```
 
 | Ability | What it does | Main options |
@@ -155,12 +156,28 @@ The Dreadbound and the Champion have a `boss:` section too, for their health bar
 | `slam` | Damages and knocks back every player within `radius`, optionally setting them on fire. | `radius`, `damage`, `power`, `fire-seconds` |
 | `fireball` | Shoots small fireballs at its target. | `count` (1 to 5, fanned out), `min-range` (only at targets at least this far) |
 | `aura` | Gives every player within `radius` a potion effect and/or fire and damage. | `effect`, `level`, `duration`, `fire-seconds`, `damage` |
-| `summon` | Spawns minions (any mob profile) around itself. Minions die with the boss and belong to the same event. | `summon`, `count`, `max-alive`, `radius` |
+| `summon` | Spawns minions (any mob profile) around itself. Minions die with the boss and belong to the same event. With `at-health`, it fires once each time the boss drops to one of those health percentages (a wave), instead of on a cooldown. | `summon`, `count`, `max-alive`, `radius`, `at-health` |
 | `teleport` | Teleports behind its target. | `range` |
 | `lightning` | Strikes its target with lightning. | `damage`, `fire-seconds` |
 | `empower` | Gives the boss itself a potion effect (e.g. Speed) while it lasts. | `effect`, `level`, `duration` |
 
 Every ability has `cooldown` (seconds), `range` (how far its target may be, default 16), `below-health` (only used at or below this % of health, default 100) and an optional `message` shown in the action bar to nearby players. `slam`, `aura` and `lightning` can also apply an `effect`, `fire-seconds` and `freeze-seconds` (powder-snow freezing) to the players they hit, and `particle` changes an ability's look. A boss uses at most one ability per half second, targeting the player it is fighting or the nearest survival/adventure player. Bosses work anywhere: in events (`boss:` in an event) and from the spawn menu. They keep their behavior when their chunk unloads and reloads.
+
+**Summon waves**: every bundled boss summons a wave of its own minions at 75%, 50% and 25% health (2, 2 and 3 mobs; 3 each for weak ones like Molten Spawn and Venom Spiders), so even a fast kill sees them. A wave ignores cooldowns, `below-health` and `max-alive`, and spawns even when no player is in range. Waves are at least `wave-gap-seconds` apart (boss section, default 10), so a big hit past two thresholds doesn't bring both at once. If no mob can be placed (no room, or a protection plugin blocks it), it retries for 3 seconds, then logs a warning and skips that wave.
+
+**Themed escorts**: each boss battle brings 8 of its boss's own troops, at most half of them ranged. Minions are kept at about a Forsaken Grunt's strength (6-7 damage a hit, 20-34 health, little armor, plain or Power I bows, no zombie reinforcements), so the boss stays the real fight. Boss battles set `mobs-per-player: 0.2` (any event can): the escort grows 20% per extra player instead of the global 35%.
+
+| Boss | Escort | 75% wave | 50% wave | 25% wave |
+| --- | --- | --- | --- | --- |
+| Forsaken Champion | 5 Forsaken Guards, 3 Forsaken Archers | 2 Guards | 2 Guards | 3 Guards |
+| Molten Warden | 6 Cinder Thralls (fire-proof husks), 1 Ember Blaze, 1 Molten Spawn | 3 Molten Spawn | 2 Ember Blazes | 3 Molten Spawn |
+| Cosmic Wraith | 4 Cosmic Shades, 4 Astral Archers | 2 Shades | 2 Astral Archers | 3 Shades |
+| Hollow Reaper | 5 Restless Dead, 2 Grave Archers, 1 Lost Soul | 2 Lost Souls | 2 Restless Dead | 3 Lost Souls |
+| Frost Jarl | 4 Frozen Thralls, 4 Frost Wisps | 2 Frost Wisps | 2 Frozen Thralls | 3 Frozen Thralls |
+| Storm Ronin | 8 Storm Disciples | 2 Storm Breezes | 2 Storm Disciples | 3 Storm Disciples |
+| Venom Stalker | 6 Blighted Husks, 2 Venom Bogged (poison arrows) | 3 Venom Spiders | 2 Blighted Husks | 3 Venom Spiders |
+
+**Players only**: FemMobs mobs (event mobs, bosses, minions, spawn-menu mobs) only target players. They ignore villagers, iron golems, animals and pets, even ones that attack them, and their weapons, arrows and fireballs don't hurt them.
 
 Loot comes from FemItems: each boss and minion has its own scoreboard tag (`forsaken.<profile>`, e.g. `forsaken.frost_jarl`, `forsaken.lost_soul`) for FemItems drop rules.
 
@@ -415,6 +432,8 @@ jack:                           jack:
 To add a quest NPC: `/npc create <id> <name>`, `/npc set <id> quest <questline>`, copy one of the intros in `dialogs/quests.yml` under the new id, `/npc set <id> dialog <id>`, then `/femmobs reload`.
 
 FemQuests then uses this NPC's real position in its "return to Jack (x, y, z)" messages, boss bar and `/femquests npc list`. If the quest file still names a FancyNpcs NPC that exists, that one wins. Both plugins find each other at runtime; either works without the other.
+
+**Finding them again**: when a player has a quest ready to turn in, that quest's NPC glows for them (only them), in gold by default, so it's easy to spot from a distance. It stops once the quest is handed in. `npcs.glow-when-quest-ready` and `npcs.quest-ready-glow-color` in config.yml; needs FemQuests 1.6.2 or newer.
 
 ## Scheduling and cleanup
 
