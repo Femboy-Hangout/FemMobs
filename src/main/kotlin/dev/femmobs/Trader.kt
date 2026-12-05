@@ -136,7 +136,7 @@ class TraderStore(private val file: File) {
     fun save(traders: Collection<TraderSpec>) {
         val yaml = YamlConfiguration()
         yaml.options().setHeader(listOf(
-            "FemMobs traders. Build and edit them in-game with /femmobs trader create|edit <name>.",
+            "FemMobs traders. Build and edit them in-game with /villager create|edit <name>.",
             "Items are stored in Paper's binary item format so custom items survive exactly; edit trades in-game.",
         ))
         val root = yaml.createSection("traders")

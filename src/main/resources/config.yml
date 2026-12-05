@@ -1,14 +1,14 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
-# /femmobs gui -> Spawn mobs or /femmobs spawn <mob>.
+# /femmobs gui -> Spawn mobs or /mob <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 33
+config-version: 34
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
 max-mobs-per-wave: 100
 
 spawn-menu:
-  # How many blocks in front of you mobs appear when spawned from the menu or /femmobs spawn (1 to 16).
+  # How many blocks in front of you mobs appear when spawned from the menu or /mob (1 to 16).
   distance: 3.0
 
 mobs:
@@ -1004,7 +1004,7 @@ no-spawn-zones:
   zones:
     spawn: { world: world, min-x: -100, min-z: -100, max-x: 100, max-z: 100 }
 
-# Server events: start one where you stand with /femmobs event start <event> <radius>, or from
+# Server events: start one where you stand with /event start <event> <radius>, or from
 # /femmobs gui -> Events. Mobs spawn on the ground within <radius> blocks of you, the whole server
 # is told roughly where, nearby players see a boss bar, and leftover mobs are removed when time runs out.
 # Largest radius allowed when starting an event (blocks).
@@ -1037,6 +1037,11 @@ event-scaling:
 boss-loot:
   mode: top-damage
   free-after-seconds: 60
+  # FemItems items every helper gets, not only the winner: each player who did at least shared-min-damage % of the
+  # boss's damage gets the same amount the boss dropped, straight into their inventory. Bosses are the only
+  # source of platinum, so a group fight pays everyone who pulled their weight. [] = the winner gets everything.
+  shared-items: [platinum_nugget]
+  shared-min-damage: 10
 
 # Every real event is recorded and saved to plugins/FemMobs/fights/ when it ends: each player's gear, the hearts
 # they took (and from what), damage dealt, deaths, golden apples and potions, and who got the loot. Players are
@@ -1055,7 +1060,7 @@ events:
   invasion:
     name: "Forsaken Invasion"
     icon: IRON_SWORD
-    # Shown in the menu and /femmobs event list: easy (green), medium (orange), hard (red) or boss.
+    # Shown in the menu and /event list: easy (green), medium (orange), hard (red) or boss.
     difficulty: medium
     # fixed: spawn `mobs` once; the event ends early when they are all killed.
     # keep-population: keep about `mobs` alive, replacing killed ones every `respawn-seconds`.
@@ -1329,7 +1334,7 @@ events:
 # Automatic events. When enabled, every `every-minutes` (give or take `random-minutes`) a random event
 # from `events` starts at a random spot min-distance to max-distance blocks from center-x/center-z,
 # and the announcement gives its exact coordinates. Skipped (retried 5 minutes later) when fewer than
-# min-players are online or another event is running. Test it with /femmobs event schedule now.
+# min-players are online or another event is running. Test it with /event schedule now.
 event-schedule:
   enabled: false
   every-minutes: 60
@@ -1343,25 +1348,25 @@ event-schedule:
   radius: 30
   # Relative chances (they don't have to add up to 100). 0 or leaving an event out = never scheduled.
   events:
-    grunt_invasion: 35
-    archer_invasion: 30
-    invasion: 10
+    grunt_invasion: 25
+    archer_invasion: 20
+    invasion: 12
     ravager_invasion: 10
-    dreadbound_battle: 7
-    champion_battle: 3
-    molten_warden_battle: 3
-    cosmic_wraith_battle: 3
-    reaper_battle: 3
-    frost_battle: 3
-    storm_battle: 3
-    venom_battle: 3
+    dreadbound_battle: 8
+    champion_battle: 5
+    molten_warden_battle: 5
+    cosmic_wraith_battle: 5
+    reaper_battle: 5
+    frost_battle: 5
+    storm_battle: 5
+    venom_battle: 5
 
 # ---------------------------------------------------------------- structure respawns
 # Mobs come back to structures (woodland mansions, strongholds, ...) when a player walks in, so every
 # visitor gets a fight. Nothing runs for structures nobody is in, and the mobs are never saved with the
 # world. A structure counts as cleared once clear-percent of its mobs-per-clear are killed; it then rests
 # for cooldown-minutes, and players who walk in meanwhile get one message saying when its mobs return.
-# Turn it on or off in-game: /femmobs structures toggle [type], or /femmobs gui -> World mobs.
+# Turn it on or off in-game: /structure toggle [type], or /femmobs gui -> World mobs.
 # Structure mobs carry the tags femmobs.structure and femmobs.structure.<type> (for FemItems drops).
 structures:
   enabled: true
@@ -1549,7 +1554,7 @@ structures:
 # server has fewer entities to run. Killing a stack kills one mob; the rest stay (x4). Only mobs from
 # natural spawning, mob spawners and structure respawns stack. Event mobs, bosses, FemMobs mobs spawned
 # by hand, and named, tamed, leashed or ridden mobs never do.
-# Turn it on or off in-game: /femmobs stacking toggle, or /femmobs gui -> World mobs.
+# Turn it on or off in-game: /stacking toggle, or /femmobs gui -> World mobs.
 mob-stacking:
   enabled: true
   # Mobs this close (blocks) merge.
@@ -1575,7 +1580,7 @@ mob-stacking:
     SQUID, GLOW_SQUID, BAT, DOLPHIN, AXOLOTL, COD, SALMON, TROPICAL_FISH, PUFFERFISH, TADPOLE, SILVERFISH, ENDERMITE]
 
 # ---------------------------------------------------------------- NPCs and dialogs
-# NPCs live in npcs.yml (/npc), conversations in the dialogs/ folder (/femmobs dialog). See README.md.
+# NPCs live in npcs.yml (/npc), conversations in the dialogs/ folder (/dialog). See README.md.
 # Configs without these lines use the values shown.
 dialogs:
   # chat = the NPC's lines in chat with clickable [ answers ], exactly like FemQuests' conversations;

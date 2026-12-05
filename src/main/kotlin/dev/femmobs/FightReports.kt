@@ -96,7 +96,7 @@ class FightRecorder(private val plugin: FemMobsPlugin) {
         yaml.set("mob-multiplier", round(mobScale))
         yaml.set("mobs-spawned", spawned)
         yaml.set("mobs-left", left)
-        yaml.set("loot-to", fight.lootTo ?: "nobody")
+        yaml.set("loot-to", fight.lootTo ?: "nobody: no boss died")
         yaml.set("players", fight.players.entries.sortedBy { it.value.label.removePrefix("Player ").toIntOrNull() ?: 0 }.map { (id, p) ->
             synchronized(p) {
                 linkedMapOf<String, Any>(
@@ -185,6 +185,12 @@ class FightRecorder(private val plugin: FemMobsPlugin) {
     fun onLoot(boss: Entity, winner: Player) {
         val fight = fightOf(boss) ?: return
         fight.lootTo = fight.players[winner.uniqueId]?.label ?: "a player who didn't fight"
+    }
+
+    /** A boss of this fight died without the loot rule handing anything out; [reason] says why. */
+    fun onLootSkipped(boss: Entity, reason: String) {
+        val fight = fightOf(boss) ?: return
+        if (fight.lootTo == null) fight.lootTo = "nobody: $reason"
     }
 
     private fun fightOf(entity: Entity): Fight? {

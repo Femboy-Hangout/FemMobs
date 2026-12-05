@@ -163,7 +163,7 @@ class DialogMemory(private val plugin: FemMobsPlugin, private val file: File) {
     fun save() {
         dirty.set(false)
         val yaml = YamlConfiguration()
-        yaml.options().setHeader(listOf("What FemMobs conversations remember per player (UUID: flags). Edit with /femmobs dialog memory."))
+        yaml.options().setHeader(listOf("What FemMobs conversations remember per player (UUID: flags). Edit with /dialog memory."))
         flags.entries.sortedBy { it.key }.filter { it.value.isNotEmpty() }.forEach { (uuid, set) -> yaml.set(uuid.toString(), set.sorted()) }
         synchronized(this) {
             runCatching { file.writeText(yaml.saveToString()) }.onFailure { plugin.logger.log(Level.WARNING, "Could not save dialog-memory.yml", it) }
@@ -617,10 +617,10 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     private fun help(sender: CommandSender) {
         sender.sendMessage(Msg.line("Dialogs (${dialogs.size}) in plugins/FemMobs/dialogs/", Msg.Tone.INFO))
         listOf(
-            "/femmobs dialog list" to "every dialog; click one to try it",
-            "/femmobs dialog open <dialog> [player]" to "open a dialog for you or someone else",
-            "/femmobs dialog memory <player> [set|unset|clear]" to "what conversations remember about a player",
-            "/femmobs dialog import" to "turn FancyDialogs .json dialogs into dialogs/fancydialogs.yml",
+            "/dialog list" to "every dialog; click one to try it",
+            "/dialog open <dialog> [player]" to "open a dialog for you or someone else",
+            "/dialog memory <player> [set|unset|clear]" to "what conversations remember about a player",
+            "/dialog import" to "turn FancyDialogs .json dialogs into dialogs/fancydialogs.yml",
             "/femmobs reload" to "after editing the files",
         ).forEach { (c, d) -> sender.sendMessage(Msg.command(c, d)) }
     }
@@ -631,13 +631,13 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         dialogs.values.sortedWith(compareBy({ it.file }, { it.id })).forEach { d ->
             sender.sendMessage(Msg.entry(d.id, "${d.file} · ${(d.style ?: settings.style).name.lowercase()} · ${d.buttons.size} button(s)" +
                 (if (d.inputs.isNotEmpty()) " · ${d.inputs.size} field(s)" else ""),
-                "/femmobs dialog open ${d.id}", run = true, hover = "Click to try it"))
+                "/dialog open ${d.id}", run = true, hover = "Click to try it"))
         }
         return 1
     }
 
     private fun openCommand(sender: CommandSender, id: String, playerName: String?): Int {
-        if (id !in dialogs) { sender.say("Unknown dialog '$id'. See /femmobs dialog list."); return 0 }
+        if (id !in dialogs) { sender.say("Unknown dialog '$id'. See /dialog list."); return 0 }
         val target = playerName?.let { Bukkit.getPlayerExact(it) } ?: sender as? Player
             ?: run { sender.say(if (playerName != null) "Player '$playerName' isn't online." else "Name an online player."); return 0 }
         target.scheduler.run(plugin, { open(target, id, Context(null)) }, null)
@@ -691,7 +691,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                 }.onFailure { plugin.logger.warning("Import of ${file.name} failed: ${it.message}"); skipped += file.name }
             }
             if (added.isNotEmpty()) {
-                yaml.options().setHeader(listOf("Converted from FancyDialogs by /femmobs dialog import. Edit freely; see README.md (Dialogs)."))
+                yaml.options().setHeader(listOf("Converted from FancyDialogs by /dialog import. Edit freely; see README.md (Dialogs)."))
                 target.writeText(yaml.saveToString())
             }
             plugin.tell(sender, "Imported ${added.size} dialog(s) into dialogs/fancydialogs.yml${if (added.isEmpty()) "" else ": " + added.joinToString(", ")}." +

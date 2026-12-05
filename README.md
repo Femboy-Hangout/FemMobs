@@ -28,23 +28,23 @@ To revoke access, set the node to `false` for that group or user. Players withou
 | --- | --- |
 | `/femmobs help` | Shows the in-game command guide. Running `/femmobs` also shows it. |
 | `/femmobs gui` | Opens the menu. **Events** lists server events; click one, pick a radius, and it starts around you. **Spawn mobs** lists every mob profile; left-click spawns one a few blocks in front of you, shift-click spawns five. |
-| `/femmobs spawn <mob> [amount]` | Spawns a mob profile (1 to 64 copies) a few blocks in front of you, facing you. |
-| `/femmobs event start <event> <radius>` | Starts a server event centered on you. Mobs spawn on the ground up to `<radius>` blocks away in every direction. See [Server events](#server-events). |
-| `/femmobs event stop [event]` | Ends one event, or every event without an argument, and removes its mobs. |
-| `/femmobs event schedule [now]` | Shows the automatic event schedule (enabled or not, next start, chances), or with `now` starts a scheduled event immediately for testing. |
-| `/femmobs event list` | Lists configured events and whether they're running. |
-| `/femmobs structures [list]` | Structure respawns: on or off, each type, how many structures are active or resting, and the state of the structure you're standing in. See [Structure respawns](#structure-respawns). |
-| `/femmobs structures toggle [type]` | Turns structure respawns as a whole, or one type (`mansion`, `stronghold`, ...), on or off. Saved to `config.yml`; running events keep going. |
-| `/femmobs structures reset` | Makes the structure you're standing in ready again (drops its cooldown and current mobs), for testing. Outside a structure it resets the nearest one within 128 blocks, so you can walk in and see its message. |
-| `/femmobs stacking [toggle]` | Shows mob stacking settings, or turns it on or off. See [Mob stacking](#mob-stacking). |
-| `/femmobs trader ...` | Builds, saves, and spawns custom villager and wandering traders. See [Custom traders](#custom-traders). |
+| `/mob <mob> [amount]` | Spawns a mob profile (1 to 64 copies) a few blocks in front of you, facing you. |
+| `/event start <event> <radius>` | Starts a server event centered on you. Mobs spawn on the ground up to `<radius>` blocks away in every direction. See [Server events](#server-events). |
+| `/event stop [event]` | Ends one event, or every event without an argument, and removes its mobs. |
+| `/event schedule [now]` | Shows the automatic event schedule (enabled or not, next start, chances), or with `now` starts a scheduled event immediately for testing. |
+| `/event list` | Lists configured events and whether they're running. |
+| `/structure [list]` | Structure respawns: on or off, each type, how many structures are active or resting, and the state of the structure you're standing in. See [Structure respawns](#structure-respawns). |
+| `/structure toggle [type]` | Turns structure respawns as a whole, or one type (`mansion`, `stronghold`, ...), on or off. Saved to `config.yml`; running events keep going. |
+| `/structure reset` | Makes the structure you're standing in ready again (drops its cooldown and current mobs), for testing. Outside a structure it resets the nearest one within 128 blocks, so you can walk in and see its message. |
+| `/stacking [toggle]` | Shows mob stacking settings, or turns it on or off. See [Mob stacking](#mob-stacking). |
+| `/villager ...` | Builds, saves, and spawns custom villager and wandering traders. See [Custom traders](#custom-traders). |
 | `/npc ...` | Creates NPCs with skins, dialogs and FemQuests questlines. See [NPCs and dialogs](#npcs-and-dialogs). |
-| `/femmobs dialog ...` | Lists, opens and imports dialogs, and shows what conversations remember about a player. See [Dialogs and conversations](#dialogs-and-conversations). |
+| `/dialog ...` | Lists, opens and imports dialogs, and shows what conversations remember about a player. See [Dialogs and conversations](#dialogs-and-conversations). |
 | `/femmobs status` | Lists running events and how many of their mobs remain. |
 | `/femmobs cleanup` | Removes leftover event mobs from earlier runs (after a restart or plugin reload) within 64 blocks of any online player. |
 | `/femmobs reload` | Stops all running events, then reloads `config.yml`, `traders.yml`, `npcs.yml` and the `dialogs/` folder. |
 
-Mobs spawned from **Spawn mobs** or `/femmobs spawn` are ordinary mobs with the profile applied and the extra tag `femmobs.spawned`. They are not part of any event, so `event stop` and `cleanup` leave them alone.
+Mobs spawned from **Spawn mobs** or `/mob` are ordinary mobs with the profile applied and the extra tag `femmobs.spawned`. They are not part of any event, so `event stop` and `cleanup` leave them alone.
 
 ## Configure mob profiles
 
@@ -189,7 +189,7 @@ Loot comes from FemItems: each boss and minion has its own scoreboard tag (`fors
 
 An event spawns mobs around wherever you're standing, tells the whole server roughly where, and removes whatever is left when time runs out. Events are templates in `config.yml` under `events`; the place is chosen when you start one.
 
-Start one with `/femmobs event start invasion 15` (mobs spawn up to 15 blocks from you in every direction, a circle 30 blocks across) or from **/femmobs gui → Events**, which offers 10 to 150 block radii. The radius must be between 5 and `max-event-radius` (default 200). Each event can run once at a time; different events can run together.
+Start one with `/event start invasion 15` (mobs spawn up to 15 blocks from you in every direction, a circle 30 blocks across) or from **/femmobs gui → Events**, which offers 10 to 150 block radii. The radius must be between 5 and `max-event-radius` (default 200). Each event can run once at a time; different events can run together.
 
 While an event runs:
 
@@ -241,11 +241,11 @@ no-spawn-zones:
 | `radius` | Event radius for scheduled events (default 30). |
 | `events` | Relative chances per event key, e.g. `grunt_invasion: 35`, `cosmic_wraith_battle: 2`. |
 
-Scheduled events announce their **exact** coordinates and biome so players can head straight there. `/femmobs event schedule` shows the state, the next start, and each event's chance; `/femmobs event schedule now` starts one immediately (ignoring `enabled` and `min-players`) for testing.
+Scheduled events announce their **exact** coordinates and biome so players can head straight there. `/event schedule` shows the state, the next start, and each event's chance; `/event schedule now` starts one immediately (ignoring `enabled` and `min-players`) for testing.
 
 ## Structure respawns
 
-The `structures:` section brings back the mobs a structure was built with that vanilla never respawns, so every player who explores one still finds them. The defaults are vanilla mobs only: woodland mansions (vindicators and evokers), ocean monuments (elder guardians), end cities (shulkers), bastion remnants (piglin brutes and piglins), and strongholds, temples, ancient cities, igloos, mineshafts, trail ruins, beached shipwrecks and ruined portals with the vanilla mobs that fit them. Turn it on or off with `structures.enabled`, `/femmobs structures toggle`, or `/femmobs gui` → **World mobs**. Each type under `structures.types` has its own `enabled` switch too.
+The `structures:` section brings back the mobs a structure was built with that vanilla never respawns, so every player who explores one still finds them. The defaults are vanilla mobs only: woodland mansions (vindicators and evokers), ocean monuments (elder guardians), end cities (shulkers), bastion remnants (piglin brutes and piglins), and strongholds, temples, ancient cities, igloos, mineshafts, trail ruins, beached shipwrecks and ruined portals with the vanilla mobs that fit them. Turn it on or off with `structures.enabled`, `/structure toggle`, or `/femmobs gui` → **World mobs**. Each type under `structures.types` has its own `enabled` switch too.
 
 - **Triggered by players, not timers.** Every `check-interval-seconds`, FemMobs looks up which configured structure each online player is standing in (once per chunk, then cached). Structures nobody is in cost nothing.
 - **Waves, not a crowd.** Up to `spawn-per-check` mobs at a time appear on a floor inside the structure's rooms, `min-spawn-distance` to `max-spawn-distance` blocks from a player, until `max-alive` are alive (plus `extra-per-player` for each other player inside). One visit has `mobs-per-clear` mobs in total.
@@ -255,9 +255,9 @@ The `structures:` section brings back the mobs a structure was built with that v
 
 ## Mob stacking
 
-The `mob-stacking:` section merges mobs of the same kind standing within `merge-radius` blocks into one mob with a count, shown as its name (`x5 Zombie`, text in `messages.yml` under `stacking.name`). Killing it kills one; the rest stand up in its place with the same tags. Turn it on or off with `mob-stacking.enabled`, `/femmobs stacking toggle`, or the **World mobs** menu.
+The `mob-stacking:` section merges mobs of the same kind standing within `merge-radius` blocks into one mob with a count, shown as its name (`x5 Zombie`, text in `messages.yml` under `stacking.name`). Killing it kills one; the rest stand up in its place with the same tags. Turn it on or off with `mob-stacking.enabled`, `/stacking toggle`, or the **World mobs** menu.
 
-- Only mobs from **natural spawning**, **mob spawners** and **structure respawns** stack, each up to its own `max-stack` size. Event mobs, bosses, mobs from `/femmobs spawn`, and named, tamed, leashed or ridden mobs never stack, nor do the types in `ignore-types`.
+- Only mobs from **natural spawning**, **mob spawners** and **structure respawns** stack, each up to its own `max-stack` size. Event mobs, bosses, mobs from `/mob`, and named, tamed, leashed or ridden mobs never stack, nor do the types in `ignore-types`.
 - **Farm animals never stack** (`stack-animals: false`, the default): anything that breeds (cows, sheep, pigs, chickens, horses, ...) stays a single animal so players can breed it. Animal stacks made before 2.1.9 split back into single animals when a player comes near or right-clicks one.
 - New mobs merge as they spawn. Every `check-interval-seconds`, mobs near players that walked together merge too (0 = only at spawn).
 - `max-stack.natural` is kept low on purpose: vanilla's mob cap counts a stack as one mob, so big natural stacks would mean many more mobs at night.
@@ -269,13 +269,13 @@ Build villagers and wandering traders with your own trades, save them, and spawn
 
 | Command | What it does |
 | --- | --- |
-| `/femmobs trader create <name>` | Starts building a new trader. Names use `a-z`, `0-9`, `_` and `-`. |
-| `/femmobs trader edit <name>` | Reopens a saved trader in the builder. |
-| `/femmobs trader spawn <name>` | Spawns a saved trader a few blocks in front of you, facing you. |
-| `/femmobs trader apply <name>` | Replaces the trades of the villager or wandering trader you're looking at (within 8 blocks). Its look and level are kept. |
-| `/femmobs trader list` | Lists saved traders with Spawn and Edit buttons. |
-| `/femmobs trader delete <name>` | Deletes a saved trader. Already spawned traders keep their trades. |
-| `/femmobs trader` | Shows your current draft again, or this command list. |
+| `/villager create <name>` | Starts building a new trader. Names use `a-z`, `0-9`, `_` and `-`. |
+| `/villager edit <name>` | Reopens a saved trader in the builder. |
+| `/villager spawn <name>` | Spawns a saved trader a few blocks in front of you, facing you. |
+| `/villager apply <name>` | Replaces the trades of the villager or wandering trader you're looking at (within 8 blocks). Its look and level are kept. |
+| `/villager list` | Lists saved traders with Spawn and Edit buttons. |
+| `/villager delete <name>` | Deletes a saved trader. Already spawned traders keep their trades. |
+| `/villager` | Shows your current draft again, or this command list. |
 
 The builder shows one part at a time. Click a part in the step bar to jump to it, or use **Back** / **Next**:
 
@@ -343,10 +343,10 @@ A dialog is shown either as a **conversation in chat** (`style: chat`, the defau
 
 | Command | What it does |
 | --- | --- |
-| `/femmobs dialog list` | Every dialog and its file; click one to try it. |
-| `/femmobs dialog open <dialog> [player]` | Opens a dialog for you or another player (also from the console, command blocks or other plugins). |
-| `/femmobs dialog memory <player> [set <flag> \| unset <flag> \| clear]` | What conversations remember about a player (a name or UUID). |
-| `/femmobs dialog import` | Converts FancyDialogs `.json` dialogs (from `plugins/FancyDialogs/data/dialogs/` and `plugins/FemMobs/dialogs/import/`) into `dialogs/fancydialogs.yml`. |
+| `/dialog list` | Every dialog and its file; click one to try it. |
+| `/dialog open <dialog> [player]` | Opens a dialog for you or another player (also from the console, command blocks or other plugins). |
+| `/dialog memory <player> [set <flag> \| unset <flag> \| clear]` | What conversations remember about a player (a name or UUID). |
+| `/dialog import` | Converts FancyDialogs `.json` dialogs (from `plugins/FancyDialogs/data/dialogs/` and `plugins/FemMobs/dialogs/import/`) into `dialogs/fancydialogs.yml`. |
 
 ```yaml
 jack_hello:
