@@ -117,25 +117,25 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         if (draft != null) { render(sender, draft); return }
         sender.sendMessage(Msg.line("Traders (${traders.size} saved)", Msg.Tone.INFO))
         listOf(
-            "/femmobs trader create <name>" to "build a new trader step by step",
-            "/femmobs trader edit <name>" to "change a saved trader",
-            "/femmobs trader spawn <name>" to "spawn a saved trader in front of you",
-            "/femmobs trader apply <name>" to "give the villager you look at its trades",
-            "/femmobs trader list" to "list saved traders",
-            "/femmobs trader delete <name>" to "delete a saved trader",
+            "/villager create <name>" to "build a new trader step by step",
+            "/villager edit <name>" to "change a saved trader",
+            "/villager spawn <name>" to "spawn a saved trader in front of you",
+            "/villager apply <name>" to "give the villager you look at its trades",
+            "/villager list" to "list saved traders",
+            "/villager delete <name>" to "delete a saved trader",
         ).forEach { (command, description) -> sender.sendMessage(Msg.command(command, description)) }
     }
 
     private fun list(sender: CommandSender) {
-        if (traders.isEmpty()) { sender.say("No traders saved yet. Make one with /femmobs trader create <name>."); return }
+        if (traders.isEmpty()) { sender.say("No traders saved yet. Make one with /villager create <name>."); return }
         sender.sendMessage(Msg.line("Saved traders (${traders.size})", Msg.Tone.INFO))
         traders.values.forEach { trader ->
             sender.sendMessage(join(
                 Component.text("  ▸", Msg.PINK_COLOR),
                 Component.text(trader.key, NamedTextColor.WHITE),
                 Component.text("— ${describeKind(trader)} · ${trader.trades.size} trade(s)", Msg.MUTED_COLOR),
-                button("Spawn", "/femmobs trader spawn ${trader.key}", "Spawn in front of you"),
-                button("Edit", "/femmobs trader edit ${trader.key}", "Open in the builder"),
+                button("Spawn", "/villager spawn ${trader.key}", "Spawn in front of you"),
+                button("Edit", "/villager edit ${trader.key}", "Open in the builder"),
             ))
         }
     }
@@ -144,14 +144,14 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         plugin.logger.info("[trader] ${player.name} is creating trader '$rawName'.")
         val key = rawName.lowercase()
         if (!KEY_PATTERN.matches(key)) { player.say("Trader names may only use a-z, 0-9, _ and - (max 32 characters)."); return }
-        if (key in traders) { player.say("A trader named '$key' already exists. Use /femmobs trader edit $key."); return }
+        if (key in traders) { player.say("A trader named '$key' already exists. Use /villager edit $key."); return }
         val draft = Draft(TraderSpec(key), isNew = true)
         drafts[player.uniqueId] = draft
         render(player, draft)
     }
 
     internal fun edit(player: Player, rawName: String) {
-        val saved = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /femmobs trader list.")
+        val saved = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /villager list.")
         val draft = Draft(saved.deepCopy(), isNew = false)
         drafts[player.uniqueId] = draft
         render(player, draft)
@@ -168,7 +168,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     }
 
     internal fun spawnSaved(player: Player, rawName: String) {
-        val spec = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /femmobs trader list.")
+        val spec = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /villager list.")
         spawn(player, spec)
     }
 
@@ -182,11 +182,11 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     }
 
     private fun applyToTarget(player: Player, rawName: String) {
-        val spec = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /femmobs trader list.")
+        val spec = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /villager list.")
         val target = player.getTargetEntity(8) as? AbstractVillager
             ?: return player.say("Look at a villager or wandering trader within 8 blocks first.")
         if (target is Villager && (target.profession.key.key == "none" || target.profession.key.key == "nitwit")) {
-            return player.say("Unemployed villagers and nitwits can't trade. Spawn one with /femmobs trader spawn ${spec.key} instead.")
+            return player.say("Unemployed villagers and nitwits can't trade. Spawn one with /villager spawn ${spec.key} instead.")
         }
         target.scheduler.run(plugin, {
             if (target is Villager && target.villagerExperience == 0) target.villagerExperience = 1 // keeps its job
@@ -199,7 +199,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     private fun builderAction(player: Player, input: String) {
         val draft = drafts[player.uniqueId]
-            ?: return player.say("You aren't building a trader. Start with /femmobs trader create <name>.")
+            ?: return player.say("You aren't building a trader. Start with /villager create <name>.")
         val spec = draft.spec
         val args = input.trim().split(" ")
         val error: String? = when (args[0]) {
@@ -219,7 +219,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             "level" -> args.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..5 }?.let { spec.level = it; null } ?: "Level must be 1 to 5."
             "name" -> {
                 val text = input.trim().removePrefix("name").trim()
-                if (text.isEmpty()) "Type the name after the command, e.g. /femmobs trader b name <gold>Bob"
+                if (text.isEmpty()) "Type the name after the command, e.g. /villager b name <gold>Bob"
                 else { spec.name = text; null }
             }
             "name-clear" -> { spec.name = null; null }
@@ -291,8 +291,8 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         drafts.remove(player.uniqueId)
         player.sendMessage(join(
             Component.text("Saved trader '${spec.key}'.", Msg.SUCCESS_COLOR),
-            button("Spawn now", "/femmobs trader spawn ${spec.key}", "Spawn it in front of you"),
-            button("Edit again", "/femmobs trader edit ${spec.key}", "Reopen the builder"),
+            button("Spawn now", "/villager spawn ${spec.key}", "Spawn it in front of you"),
+            button("Edit again", "/villager edit ${spec.key}", "Reopen the builder"),
         ))
         return null
     }
@@ -489,7 +489,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     fun clearDrafts() = drafts.clear()
 
     private companion object {
-        const val B = "/femmobs trader b"
+        const val B = "/villager b"
         const val HOLD_ITEM = "Hold the item in your main hand first."
         val KEY_PATTERN = Regex("[a-z0-9_-]{1,32}")
     }

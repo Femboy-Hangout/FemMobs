@@ -14,6 +14,7 @@ class ChatMessages(
     val bossLoot: String,
     /** To the winner, when the loot is in their inventory: <mob>. */
     val bossLootReceived: String,
+    val bossLootShared: String,
     /** To the winner, when some of it didn't fit and lies at their feet: <mob>, <count>, <seconds>. */
     val bossLootFull: String,
     val structures: StructureMessages,
@@ -49,6 +50,7 @@ class ChatMessages(
                 // A new key: the old boss-loot text said the loot lies on the ground for <seconds>s.
                 bossLoot = text("boss-loot-given"),
                 bossLootReceived = text("boss-loot-received"),
+                bossLootShared = text("boss-loot-shared"),
                 bossLootFull = text("boss-loot-full"),
                 structures = StructureMessages(
                     activated = text("structures.activated"),

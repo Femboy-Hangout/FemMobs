@@ -15,19 +15,32 @@ import org.bukkit.entity.Projectile
 import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityDeathEvent
 import org.bukkit.inventory.ItemStack
+import org.bukkit.persistence.PersistentDataType
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 enum class LootMode { TOP_DAMAGE, LAST_HIT, EVERYONE }
 
-class BossLootSettings(val mode: LootMode, val freeAfterSeconds: Int)
+class BossLootSettings(
+    val mode: LootMode,
+    val freeAfterSeconds: Int,
+    /** FemItems item ids (e.g. platinum_nugget) that every helper gets a copy of, not only the winner. */
+    val sharedItems: Set<String> = emptySet(),
+    /** Share of the boss's damage (0 to 1) a player needs to get the shared items. */
+    val sharedMinDamage: Double = 0.1,
+)
 
 fun loadBossLoot(section: ConfigurationSection?): BossLootSettings {
     val raw = section?.getString("mode", "top-damage") ?: "top-damage"
     val mode = LootMode.entries.firstOrNull { it.name.equals(raw.replace('-', '_'), true) }
         ?: throw IllegalArgumentException("boss-loot.mode must be top-damage, last-hit or everyone (got '$raw')")
-    return BossLootSettings(mode, (section?.getInt("free-after-seconds", 60) ?: 60).coerceIn(0, 600))
+    return BossLootSettings(
+        mode,
+        (section?.getInt("free-after-seconds", 60) ?: 60).coerceIn(0, 600),
+        sharedItems = (section?.getStringList("shared-items") ?: emptyList()).map { it.trim().lowercase().removePrefix("custom:") }.filter { it.isNotEmpty() }.toSet(),
+        sharedMinDamage = ((section?.getDouble("shared-min-damage", 10.0) ?: 10.0) / 100.0).coerceIn(0.0, 1.0),
+    )
 }
 
 /**
@@ -49,6 +62,13 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
 
     private fun isCustom(stack: ItemStack) = stack.hasItemMeta() && stack.persistentDataContainer.has(customKey)
 
+    /** A FemItems item listed in `shared-items` (ids are compared without a `custom:` prefix). */
+    private fun isShared(stack: ItemStack, s: BossLootSettings): Boolean {
+        if (s.sharedItems.isEmpty() || !stack.hasItemMeta()) return false
+        val id = stack.persistentDataContainer.get(customKey, PersistentDataType.STRING)?.lowercase() ?: return false
+        return id.substringAfterLast(':') in s.sharedItems || id in s.sharedItems
+    }
+
     /** MONITOR: the damage that actually landed, after armor and group scaling, and no more than the health left. */
     fun onDamage(event: EntityDamageByEntityEvent) {
         val boss = event.entity as? LivingEntity ?: return
@@ -64,34 +84,57 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
     /** HIGHEST, after every plugin added its drops. Returns true when it took the boss's custom drops. */
     fun onDeathDrops(death: EntityDeathEvent): Boolean {
         val boss = death.entity
-        val dealt = damage.remove(boss.uniqueId) ?: return false
+        val tracked = damage.remove(boss.uniqueId)
+        if (!plugin.isLootBoss(boss) && tracked == null) return false
+        val bossName = plugin.profileOf(boss)?.name ?: boss.name
+        val custom = death.drops.filter(::isCustom).joinToString(", ") { "${it.amount}x ${plainName(it)}" }
         val s = settings
-        if (s.mode == LootMode.EVERYONE || death.drops.none(::isCustom)) return false
+        // Every boss death says what happened to its loot, in the log and in the fight report.
+        fun skip(reason: String): Boolean {
+            plugin.logger.info("Boss loot: $bossName -> $reason")
+            plugin.fights.onLootSkipped(boss, reason)
+            return false
+        }
+        if (custom.isEmpty()) return skip("no custom drops")
+        if (tracked == null) return skip("no player damage recorded, dropped on the ground ($custom)")
+        if (s.mode == LootMode.EVERYONE) return skip("mode everyone, dropped on the ground ($custom)")
+        val dealt = tracked
         val total = dealt.values.sum().coerceAtLeast(0.001)
         // Best first; a player who left or is dead or far away passes the loot to the next one.
         val ranked = when (s.mode) {
             LootMode.LAST_HIT -> listOfNotNull(boss.killer?.uniqueId) + dealt.entries.sortedByDescending { it.value }.map { it.key }
             else -> dealt.entries.sortedByDescending { it.value }.map { it.key }
         }.distinct()
-        val winner = ranked.mapNotNull(Bukkit::getPlayer).firstOrNull { player ->
-            player.isValid && !player.isDead && player.world == boss.world && player.gameMode != GameMode.SPECTATOR &&
-                player.location.distanceSquared(boss.location) < LOOT_RANGE * LOOT_RANGE
-        } ?: return false
+        fun around(player: Player) = player.isValid && !player.isDead && player.world == boss.world && player.gameMode != GameMode.SPECTATOR &&
+            player.location.distanceSquared(boss.location) < LOOT_RANGE * LOOT_RANGE
+        val winner = ranked.mapNotNull(Bukkit::getPlayer).firstOrNull(::around)
+            ?: return skip("no damager online and within ${LOOT_RANGE.toInt()} blocks, dropped on the ground ($custom)")
         // Only the custom items; the normal drops stay in the event and fall on the ground as usual.
         val drops = death.drops.filter(::isCustom).map { it.clone() }
         death.drops.removeIf(::isCustom)
         val name = plugin.profileOf(boss)?.name ?: boss.name
         val spot = boss.location
+        // Shared items (platinum): everyone who did at least shared-min-damage of the damage gets the same amount.
+        // The winner always counts, even when the others did most of the damage between them.
+        val shared = drops.filter { isShared(it, s) }
+        val helpers = if (shared.isEmpty()) emptyList() else dealt.filter { (id, amount) -> id != winner.uniqueId && amount / total >= s.sharedMinDamage }
+            .keys.mapNotNull(Bukkit::getPlayer).filter(::around)
         // The winner may be on another region thread (Folia): hand the items over on theirs.
         val handed = winner.scheduler.run(plugin, { give(winner, drops, name, s) }, { dropFree(spot, drops) })
         if (handed == null) dropFree(spot, drops)
+        helpers.forEach { helper ->
+            val copy = shared.map { it.clone() }
+            if (helper.scheduler.run(plugin, { give(helper, copy, name, s, share = true) }, null) == null) dropFree(spot, copy)
+        }
         plugin.fights.onLoot(boss, winner)
+        plugin.logger.info("Boss loot: $bossName -> ${winner.name} ($custom)" +
+            if (helpers.isEmpty()) "" else ", shared ${shared.joinToString(", ") { "${it.amount}x ${plainName(it)}" }} with ${helpers.joinToString(", ") { it.name }}")
         announce(name, winner, (dealt[winner.uniqueId] ?: 0.0) / total, dealt.keys, s)
         return true
     }
 
     /** Into the winner's inventory; what doesn't fit drops at their feet, theirs alone for a while. Winner's thread. */
-    private fun give(winner: Player, drops: List<ItemStack>, mob: String, s: BossLootSettings) {
+    private fun give(winner: Player, drops: List<ItemStack>, mob: String, s: BossLootSettings, share: Boolean = false) {
         val left = winner.inventory.addItem(*drops.map { it.clone() }.toTypedArray()).values
         left.forEach { stack ->
             winner.world.dropItem(winner.location, stack) { item ->
@@ -102,14 +145,19 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
                     null, s.freeAfterSeconds * 20L)
             }
         }
-        val template = if (left.isEmpty()) plugin.chat.bossLootReceived else plugin.chat.bossLootFull
+        val template = if (left.isNotEmpty()) plugin.chat.bossLootFull else if (share) plugin.chat.bossLootShared else plugin.chat.bossLootReceived
         if (template.isBlank()) return
         winner.sendMessage(mini.deserialize(Msg.prefix + template, TagResolver.resolver(
             Placeholder.unparsed("mob", mob),
             Placeholder.unparsed("count", left.sumOf { it.amount }.toString()),
             Placeholder.unparsed("seconds", s.freeAfterSeconds.toString()),
+            Placeholder.unparsed("items", drops.joinToString(", ") { "${it.amount}x ${plainName(it)}" }),
         )))
     }
+
+    private fun plainName(stack: ItemStack): String =
+        stack.itemMeta?.displayName()?.let { net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it) }
+            ?: stack.type.name.lowercase().replace('_', ' ')
 
     /** The winner logged off before the hand-over: the loot drops where the boss died, like vanilla. */
     private fun dropFree(spot: Location, drops: List<ItemStack>) {

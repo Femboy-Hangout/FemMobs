@@ -153,8 +153,23 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(buildCommand(), "FemMobs admin commands")
-            // NPCs get their own /npc (also still /femmobs npc). Takes over FancyNpcs' /npc; theirs stays /fancynpcs:npc.
+            // NPCs get their own /npc (also still /npc). Takes over FancyNpcs' /npc; theirs stays /fancynpcs:npc.
             event.registrar().register(npcs.command().requires { source -> isAdmin(source.sender) }.build(), "FemMobs NPCs")
+            // Themed top-level commands; every one still works under /femmobs too.
+            fun alias(name: String, builder: com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack>, description: String) {
+                val node = builder.build()
+                val top = Commands.literal(name).requires { source -> isAdmin(source.sender) }
+                node.command?.let { top.executes(it) }
+                node.children.forEach { top.then(it) }
+                event.registrar().register(top.build(), description)
+            }
+            alias("event", events.command(), "FemMobs server events: start, stop, list, schedule")
+            alias("villager", traders.command(), "FemMobs custom villagers and traders")
+            alias("structure", structures.command(), "FemMobs structure respawns")
+            alias("stacking", stacker.command(), "FemMobs mob stacking")
+            alias("dialog", dialogs.command(), "FemMobs dialogs")
+            event.registrar().register(Commands.literal("mob").requires { source -> isAdmin(source.sender) }
+                .then(spawnArguments()).executes { ctx -> sendHelp(ctx.sender) }.build(), "Spawn a FemMobs mob or boss in front of you")
         }
         // After a PlugManX reload, event mobs from the previous instance may still be loaded.
         Bukkit.getGlobalRegionScheduler().runDelayed(this, { sweepOrphansNearPlayers(null) }, 20L)
@@ -179,13 +194,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     private fun buildCommand() = Commands.literal("femmobs")
         .requires { source -> isAdmin(source.sender) }
-        .then(Commands.literal("spawn")
-            .then(Commands.argument("mob", StringArgumentType.word()).suggests(mobSuggestions)
-                .executes { ctx -> spawnCommand(ctx.sender, StringArgumentType.getString(ctx, "mob"), 1) }
-                .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
-                    .executes { ctx ->
-                        spawnCommand(ctx.sender, StringArgumentType.getString(ctx, "mob"), IntegerArgumentType.getInteger(ctx, "amount"))
-                    })))
+        .then(Commands.literal("spawn").then(spawnArguments()))
         .then(Commands.literal("status").executes { ctx -> status(ctx.sender) })
         .then(Commands.literal("fights")
             .executes { ctx -> fights.summary(ctx.source.sender, 0); 1 }
@@ -204,6 +213,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         .then(Commands.literal("help").executes { ctx -> sendHelp(ctx.sender) })
         .executes { ctx -> sendHelp(ctx.sender) }
         .build()
+
+    /** `<mob> [amount]`, shared by /mob and /mob. */
+    private fun spawnArguments() = Commands.argument("mob", StringArgumentType.word()).suggests(mobSuggestions)
+        .executes { ctx -> spawnCommand(ctx.sender, StringArgumentType.getString(ctx, "mob"), 1) }
+        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+            .executes { ctx -> spawnCommand(ctx.sender, StringArgumentType.getString(ctx, "mob"), IntegerArgumentType.getInteger(ctx, "amount")) })
 
     private val CommandContext<CommandSourceStack>.sender: CommandSender get() = source.sender
 
@@ -278,17 +293,17 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "${settings.events.size} events · ${traders.count} traders · schedule ${if (settings.schedule.enabled) "on" else "off"}"))
         listOf(
             "/femmobs gui" to "menu: events, mobs and traders",
-            "/femmobs event start <event> <radius>" to "start an event around you",
-            "/femmobs event stop [event]" to "end one or all events",
-            "/femmobs event list" to "all events and what's running",
-            "/femmobs event schedule [now]" to "automatic events (now = test one)",
-            "/femmobs spawn <mob> [amount]" to "spawn a mob in front of you",
-            "/femmobs structures [toggle|reset]" to "mobs that come back to structures",
-            "/femmobs stacking [toggle]" to "merge nearby mobs into stacks",
+            "/event start <event> <radius>" to "start an event around you",
+            "/event stop [event]" to "end one or all events",
+            "/event list" to "all events and what's running",
+            "/event schedule [now]" to "automatic events (now = test one)",
+            "/mob <mob> [amount]" to "spawn a mob in front of you",
+            "/structure [toggle|reset]" to "mobs that come back to structures",
+            "/stacking [toggle]" to "merge nearby mobs into stacks",
             "/femmobs simulate [event] <name|all> <kit>" to "balance test: a test knight fights a boss or a whole event",
-            "/femmobs trader" to "build and spawn custom traders",
+            "/villager" to "build and spawn custom traders",
             "/npc" to "NPCs with skins, dialogs and FemQuests questlines",
-            "/femmobs dialog" to "conversations and dialog windows (plugins/FemMobs/dialogs/)",
+            "/dialog" to "conversations and dialog windows (plugins/FemMobs/dialogs/)",
             "/femmobs status" to "events, structures and stacking",
             "/femmobs fights [days]" to "how real players did in events (from the saved fight reports)",
             "/femmobs cleanup" to "remove leftover mobs near players",
@@ -840,6 +855,25 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             changed = true
             logger.info("Config version 33: farm animals no longer stack (mob-stacking.stack-animals: false); existing animal stacks split up.")
         }
+        // Version 34: about a third of scheduled events are boss battles (was a fifth), taken mostly from the easy
+        // invasions, and platinum (the boss-only currency) goes to every helper, not only the winner. Each chance
+        // changes only while it's still the old default.
+        if (oldVersion in 1 until 34) {
+            val notes = mutableListOf<String>()
+            for ((event, change) in SCHEDULE_V34) {
+                val path = "event-schedule.events.$event"
+                if (config.contains(path, true) && config.getInt(path) == change.first) { config.set(path, change.second); notes += "$event ${change.first} -> ${change.second}" }
+            }
+            if (config.contains("boss-loot", true) && !config.contains("boss-loot.shared-items", true)) {
+                config.set("boss-loot.shared-items", listOf("platinum_nugget"))
+                config.set("boss-loot.shared-min-damage", 10)
+                config.setComments("boss-loot.shared-items", listOf(
+                    "FemItems items every helper gets, not only the winner: each player who did at least shared-min-damage % of the",
+                    "boss's damage gets the same amount the boss dropped, straight into their inventory. [] = the winner gets everything."))
+                notes += "boss-loot.shared-items [platinum_nugget]"
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 34: ${notes.joinToString(", ")}.") }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1074,7 +1108,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     /** After every other plugin (FemItems loot) has added its drops. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onDeathDrops(event: EntityDeathEvent) {
-        if (loot.onDeathDrops(event)) return
+        val handled = runCatching { loot.onDeathDrops(event) }
+            .onFailure { logger.log(java.util.logging.Level.WARNING, "Boss loot failed for ${event.entity.name}", it) }
+            .getOrDefault(false)
+        if (handled) return
         events.onDeathDrops(event)
     }
 
@@ -1368,7 +1405,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             ))) { p, _ -> p.closeInventory(); events.stop(p, spec.key) }
         }
         menu.set(26, Menu.icon(Material.PAPER, "Other radius", NamedTextColor.YELLOW, listOf(
-            Menu.line("/femmobs event start ${spec.key} <radius>"),
+            Menu.line("/event start ${spec.key} <radius>"),
             Menu.line("Any radius from 5 to ${settings.maxEventRadius} blocks."),
         )))
         menu.open(player)
@@ -1489,12 +1526,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         menu.set(49, Menu.icon(Material.WRITABLE_BOOK, "New trader", NamedTextColor.GREEN, listOf(
             Menu.line("Build one step by step in chat:"),
-            Menu.line("/femmobs trader create <name>"),
+            Menu.line("/villager create <name>"),
             Component.empty(),
             Menu.hint("Click: show the command in chat"),
         ))) { p, _ ->
             p.closeInventory()
-            p.sendMessage(Msg.command("/femmobs trader create <name>", "click, then type a name", fill = "/femmobs trader create"))
+            p.sendMessage(Msg.command("/villager create <name>", "click, then type a name", fill = "/villager create"))
         }
     }
 
@@ -1556,7 +1593,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 33
+        const val CONFIG_VERSION = 34
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
@@ -1579,6 +1616,13 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "champion" to ("forsaken_guard" to 60.0), "molten_warden" to ("molten_spawn" to 50.0),
             "cosmic_wraith" to ("cosmic_shade" to 30.0), "hollow_reaper" to ("lost_soul" to 70.0),
             "frost_jarl" to ("frost_wisp" to 50.0), "storm_ronin" to null, "venom_stalker" to ("venom_spider" to 40.0),
+        )
+
+        /** Scheduled event chances: old default to version 34 (bosses about 19% -> 32% of scheduled events). */
+        val SCHEDULE_V34 = mapOf(
+            "grunt_invasion" to (35 to 25), "archer_invasion" to (30 to 20), "invasion" to (10 to 12), "dreadbound_battle" to (7 to 8),
+            "champion_battle" to (3 to 5), "molten_warden_battle" to (3 to 5), "cosmic_wraith_battle" to (3 to 5), "reaper_battle" to (3 to 5),
+            "frost_battle" to (3 to 5), "storm_battle" to (3 to 5), "venom_battle" to (3 to 5),
         )
 
         /** Minion profiles added in version 31 (never released; replaced whole on a config at 31). */
@@ -1635,7 +1679,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         )
         /** Prefix of the per-event scoreboard tag on event mobs (same as older versions, so old leftovers are found). */
         const val RUN_TAG_PREFIX = "femmobs_"
-        /** Marks mobs spawned from the mob menu or /femmobs spawn. They are not tracked or cleaned up. */
+        /** Marks mobs spawned from the mob menu or /mob. They are not tracked or cleaned up. */
         const val FREE_SPAWN_TAG = "femmobs.spawned"
         const val SWEEP_RADIUS = 64.0
     }

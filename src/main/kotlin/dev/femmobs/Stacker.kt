@@ -265,35 +265,54 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
         if (!settings.stackAnimals && sizeOf(animal) > 1) unstack(animal)
     }
 
+    /** Animal stacks that couldn't split (another plugin blocked the copies), so the warning shows once. */
+    private val splitBlocked = ConcurrentHashMap.newKeySet<UUID>()
+
     /**
      * Splits a stacked animal back into single animals where it stands (stacks made before animals stopped
-     * stacking, or with `stack-animals` turned off later). Runs on the animal's thread.
+     * stacking, or with `stack-animals` turned off later). The copies are made first and the count only drops by
+     * the ones that really exist, so an animal is never lost: whatever couldn't be made stays in the stack. Every
+     * animal from a split is kept from despawning, like a bred animal. Runs on the animal's thread.
      */
     private fun unstack(animal: LivingEntity) {
         val size = sizeOf(animal)
         if (size <= 1) return
         val source = sourceOf(animal) ?: StackSource.NATURAL
-        setSize(animal, 1, source)
-        animal.persistentDataContainer.remove(sizeKey)
-        repeat(size - 1) {
-            try {
+        var made = 0
+        for (n in 1 until size) {
+            val copy = try {
                 @Suppress("UNCHECKED_CAST")
-                val copy = animal.world.spawn(animal.location, animal.type.entityClass as Class<LivingEntity>, false) { next ->
+                animal.world.spawn(animal.location, animal.type.entityClass as Class<LivingEntity>, false) { next ->
                     // They were already standing here, so protection plugins may not block them (see onRestSpawn).
                     standingUp += next.uniqueId
-                    next.isPersistent = animal.isPersistent
-                    next.removeWhenFarAway = animal.removeWhenFarAway
+                    next.isPersistent = true
+                    next.removeWhenFarAway = false
                     (animal as? Ageable)?.let { old -> (next as? Ageable)?.let { if (old.isAdult) it.setAdult() else it.setBaby() } }
                     (animal as? Sheep)?.let { old -> (next as? Sheep)?.color = old.color }
                 }
-                standingUp.remove(copy.uniqueId)
-                if (!copy.isValid) plugin.logger.warning("Couldn't split a ${animal.type} stack: another plugin blocked it.")
             } catch (failure: Throwable) {
-                plugin.logger.warning("Couldn't split a ${animal.type} stack: ${failure.message}")
-                return
+                plugin.logger.warning("Couldn't split a ${animal.type} stack at ${where(animal)}: ${failure.message}")
+                null
             }
+            copy?.let { standingUp.remove(it.uniqueId) }
+            if (copy == null || !copy.isValid) break
+            made++
+        }
+        animal.isPersistent = true
+        animal.removeWhenFarAway = false
+        val left = size - made
+        if (left <= 1) {
+            setSize(animal, 1, source)
+            animal.persistentDataContainer.remove(sizeKey)
+            splitBlocked.remove(animal.uniqueId)
+        } else {
+            setSize(animal, left, source)
+            if (splitBlocked.add(animal.uniqueId)) plugin.logger.warning("Couldn't split a ${animal.type} stack at ${where(animal)} " +
+                "(another plugin blocked the new animals): $made split off, $left stay stacked so none are lost. It tries again later.")
         }
     }
+
+    private fun where(entity: LivingEntity) = "${entity.world.name} ${entity.location.blockX} ${entity.location.blockY} ${entity.location.blockZ}"
 
     // ---------------------------------------------------------------- merging mobs that walked together
 
@@ -346,7 +365,7 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
             "spawners ${s.max(StackSource.SPAWNER)}, structures ${s.max(StackSource.STRUCTURE)}"))
         sender.sendMessage(Msg.detail(if (s.checkIntervalSeconds > 0) "Merges nearby mobs every ${s.checkIntervalSeconds}s, and new mobs as they spawn"
             else "Only merges new mobs as they spawn"))
-        sender.sendMessage(Msg.command("/femmobs stacking toggle", "turn mob stacking on or off"))
+        sender.sendMessage(Msg.command("/stacking toggle", "turn mob stacking on or off"))
     }
 
     private companion object {

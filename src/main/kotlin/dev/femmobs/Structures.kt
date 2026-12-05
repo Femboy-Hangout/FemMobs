@@ -578,12 +578,12 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         sender.sendMessage(Msg.detail("Types (click one to turn it on or off):"))
         s.types.values.forEach { type ->
             sender.sendMessage(Msg.entry(type.name, "${type.mobsPerClear} mobs per clear, up to ${type.maxAlive} at once, rests ${type.cooldownMinutes} min",
-                "/femmobs structures toggle ${type.key}", run = true,
+                "/structure toggle ${type.key}", run = true,
                 hover = "Click to turn ${type.name} ${if (type.enabled) "off" else "on"}",
                 tag = if (type.enabled) "ON" else "OFF", tagColor = if (type.enabled) Msg.SUCCESS_COLOR else Msg.MUTED_COLOR))
         }
-        sender.sendMessage(Msg.command("/femmobs structures toggle", "turn all structure respawns on or off"))
-        sender.sendMessage(Msg.command("/femmobs structures reset", "bring back the mobs in the structure you're in, or the nearest one"))
+        sender.sendMessage(Msg.command("/structure toggle", "turn all structure respawns on or off"))
+        sender.sendMessage(Msg.command("/structure reset", "bring back the mobs in the structure you're in, or the nearest one"))
     }
 
     /**
@@ -615,7 +615,7 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
     private fun reset(sender: CommandSender) {
         if (sender !is Player) { sender.say("Only a player can reset a structure (the one they're in or the nearest one)."); return }
         sender.scheduler.run(plugin, {
-            if (!settings.enabled) { sender.say("Structure respawns are off. Turn them on with /femmobs structures toggle."); return@run }
+            if (!settings.enabled) { sender.say("Structure respawns are off. Turn them on with /structure toggle."); return@run }
             val nearest = nearestSite(sender.location)
             if (nearest == null) { sender.say("There's no structure with respawns within ${RESET_RADIUS.toInt()} blocks of you."); return@run }
             val (site, distance) = nearest
@@ -674,7 +674,7 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         private const val FORGET_AFTER_MS = 30 * 60_000L
         /** How far (blocks) outside its structure a structure mob may go before it's removed. */
         private const val LEASH = 32.0
-        /** How far `/femmobs structures reset` looks for a structure when you're not inside one. */
+        /** How far `/structure reset` looks for a structure when you're not inside one. */
         private const val RESET_RADIUS = 128.0
     }
 }

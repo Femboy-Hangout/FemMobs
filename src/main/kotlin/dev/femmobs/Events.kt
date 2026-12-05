@@ -431,7 +431,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             val run = active[spec.key]
             val state = if (run == null) "idle" else "RUNNING · ${humanTime(run.secondsLeft)} left · ${run.remainingMobs} mobs"
             sender.sendMessage(Msg.entry(spec.key, "${spec.name} · ${describe(spec)} · $state",
-                "/femmobs event start ${spec.key} 25", hover = "Click to fill in /femmobs event start ${spec.key} 25",
+                "/event start ${spec.key} 25", hover = "Click to fill in /event start ${spec.key} 25",
                 tag = spec.difficulty.label, tagColor = spec.difficulty.color))
         }
     }
@@ -468,7 +468,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 if (launch(spec, center, radius, locationText, player.uniqueId)) {
                     plugin.tell(player, "Started ${spec.name} with a radius of $radius blocks around you.")
                 } else {
-                    plugin.tell(player, "${spec.name} is already running. Stop it first with /femmobs event stop ${spec.key}.")
+                    plugin.tell(player, "${spec.name} is already running. Stop it first with /event stop ${spec.key}.")
                 }
             }
         }, null)
@@ -534,7 +534,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         sender.sendMessage(Msg.detail("Every ${schedule.everyMinutes} min (±${schedule.randomMinutes}) · next in about $minutes min · needs ${schedule.minPlayers}+ players"))
         sender.sendMessage(Msg.detail("${schedule.minDistance}-${schedule.maxDistance} blocks from X ${schedule.centerX.roundToInt()}, Z ${schedule.centerZ.roundToInt()} in '${schedule.world}' · radius ${schedule.radius}"))
         sender.sendMessage(Msg.detail("Chances: " + schedule.weights.entries.joinToString(", ") { (key, weight) -> "${plugin.eventSpecs[key]?.name ?: key} ${percent(weight, total)}" }))
-        sender.sendMessage(Msg.command("/femmobs event schedule now", "start a scheduled event right away", fill = "/femmobs event schedule now"))
+        sender.sendMessage(Msg.command("/event schedule now", "start a scheduled event right away", fill = "/event schedule now"))
     }
 
     /** Picks a weighted random event and open ground at a random spot, then starts it with exact coordinates. */
@@ -851,10 +851,19 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             return if (event.participants.isEmpty()) null else mini.deserialize(event.spec.messages.rewardsSolo,
                 event.resolver(Placeholder.unparsed("min", rewards.minPlayers.toString())))
         }
-        val console = Bukkit.getConsoleSender()
-        fun run(commands: List<String>, player: Player) = commands.forEach { command ->
-            runCatching { Bukkit.dispatchCommand(console, command.replace("<player>", player.name)) }
-                .onFailure { plugin.logger.log(Level.WARNING, "Reward command failed: $command", it) }
+        val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+        fun run(commands: List<String>, player: Player) = commands.forEach { template ->
+            val command = rewardCommand(template.replace("<player>", player.name))
+            // A console-like sender that captures what the command printed, so a failing give shows up in the log.
+            val feedback = mutableListOf<String>()
+            val sender = Bukkit.createCommandSender { feedback += plain.serialize(it) }
+            runCatching { Bukkit.dispatchCommand(sender, command) }
+                .onSuccess { found ->
+                    val output = feedback.joinToString(" | ").ifEmpty { "no output" }
+                    if (found) plugin.logger.info("Reward for ${player.name}: /$command -> $output")
+                    else plugin.logger.warning("Reward command not found: /$command")
+                }
+                .onFailure { plugin.logger.log(Level.WARNING, "Reward command failed: /$command", it) }
         }
         online.forEach { run(rewards.everyone, it) }
         val topId = event.kills.entries.filter { event.participants.containsKey(it.key) }.maxByOrNull { it.value.get() }?.key
@@ -864,6 +873,15 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             Placeholder.unparsed("count", online.size.toString()),
             Placeholder.unparsed("player", top?.name ?: event.killerNames[topId] ?: "nobody"),
         ))
+    }
+
+    /**
+     * Bare `give`/`xp` run the vanilla commands: the reward lines use vanilla syntax (`xp add ... levels`), and
+     * plugins like EssentialsX or CMI replace those commands with their own syntax, so the rewards silently failed.
+     */
+    private fun rewardCommand(command: String): String {
+        val verb = command.substringBefore(' ').lowercase()
+        return if (verb in VANILLA_REWARD_VERBS) "minecraft:$command" else command
     }
 
     /** Schedules removal of the regular mobs' leftover drops; returns the part for the end line. */
@@ -985,6 +1003,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         const val EVENT_TAG_PREFIX = "femmobs_"
         /** Marks items dropped by regular event mobs (removed after the event). */
         const val DROP_TAG = "femmobs.event_drop"
+        private val VANILLA_REWARD_VERBS = setOf("give", "xp", "experience", "effect")
         const val MIN_RADIUS = 5
         private const val MIN_DISTANCE_FROM_CENTER = 3.0
         private const val MIN_DISTANCE_FROM_PLAYERS = 3.0
