@@ -18,7 +18,8 @@ difficulty:
 # <mobs> (mobs remaining), <radius>.
 events:
   start: "<difficulty> <gold>⚔ <bold><event></bold></gold> <yellow>at <white><location></white> · <time></yellow>"
-  warning: "<difficulty> <gold>⚔ <event></gold> <gray>· <yellow><time> left</yellow> · <white><mobs></white> mobs</gray>"
+  # The reminders while it runs (warnings-seconds in config.yml), with the place so latecomers can find it.
+  warning: "<difficulty> <gold>⚔ <event></gold> <gray>at <white><location></white> · <yellow><time> left</yellow> · <white><mobs></white> mobs</gray>"
   # When the time runs out.
   end-time: "<difficulty> <gray>⚔ <event> is over</gray>"
   # When every mob was killed (fixed mode).
