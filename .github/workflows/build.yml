@@ -76,7 +76,7 @@ jobs:
           # Release notes: the commit messages since the previous release, without attribution lines.
           PREVIOUS_TAG="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
           RANGE="${PREVIOUS_TAG:+${PREVIOUS_TAG}..}HEAD"
-          git log "$RANGE" --format='### %s%n%n%b' | grep -v '^Co-Authored-By:' > release-notes.md
+          git log "$RANGE" --format='### %s%n%n%b' | grep -v -E '^(Co-Authored-By|Claude-Session):' > release-notes.md
           gh release create "$TAG" "$JAR_PATH" \
             --target "$GITHUB_SHA" \
             --title "FemMobs ${VERSION}" \
