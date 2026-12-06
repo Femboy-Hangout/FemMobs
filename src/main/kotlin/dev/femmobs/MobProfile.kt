@@ -36,7 +36,19 @@ data class EquipmentSpec(
     val trim: ArmorTrim? = null,
     /** Dye color for leather armor. */
     val color: Color? = null,
+    /** Resource pack look (`item_model`), e.g. femmobs:grunt_helm. Only used while [MobLooks.enabled]. */
+    val model: NamespacedKey? = null,
+    /** Worn armour texture (equipment asset), e.g. femmobs:forsaken; [NO_WORN] hides the armour layer (3D masks). */
+    val worn: NamespacedKey? = null,
 )
+
+/** The custom looks need the resource pack; until it is uploaded, `mob-looks.enabled: false` keeps mobs vanilla. */
+object MobLooks {
+    @Volatile var enabled = false
+}
+
+/** `worn: none`: no flat armour layer, so the head draws the item's own (3D) model instead. */
+val NO_WORN = NamespacedKey("femmobs", "none")
 
 data class EffectSpec(
     val type: PotionEffectType,
@@ -111,10 +123,21 @@ data class MobProfile(
         equipment.forEach { itemSpec ->
             val item = ItemStack(itemSpec.material, itemSpec.amount)
             itemSpec.enchantments.forEach { (enchantment, level) -> item.addUnsafeEnchantment(enchantment, level) }
-            if (itemSpec.trim != null || itemSpec.color != null) {
+            val looks = MobLooks.enabled && (itemSpec.model != null || itemSpec.worn != null)
+            if (itemSpec.trim != null || itemSpec.color != null || looks) {
                 item.editMeta { meta ->
-                    if (itemSpec.trim != null) (meta as? ArmorMeta)?.trim = itemSpec.trim
+                    // A custom worn texture has its trim painted in; a real trim would be drawn over it.
+                    if (itemSpec.trim != null && !(looks && itemSpec.worn != null)) (meta as? ArmorMeta)?.trim = itemSpec.trim
                     if (itemSpec.color != null) (meta as? LeatherArmorMeta)?.setColor(itemSpec.color)
+                    if (looks) {
+                        itemSpec.model?.let { meta.itemModel = it }
+                        itemSpec.worn?.let { worn ->
+                            val equippable = meta.equippable
+                            equippable.slot = itemSpec.slot
+                            equippable.model = if (worn == NO_WORN) null else worn
+                            meta.setEquippable(equippable)
+                        }
+                    }
                 }
             }
             entity.equipment?.setItem(itemSpec.slot, item, true)
@@ -176,8 +199,12 @@ fun loadMobProfile(key: String, section: ConfigurationSection): MobProfile {
                 ?: throw IllegalArgumentException("Invalid color '$hex' in mobs.$key.$path.color (use #RRGGBB)")
             Color.fromRGB(rgb)
         }
+        fun key(option: String): NamespacedKey? = section.getString("$path.$option")?.trim()?.lowercase()?.let { raw ->
+            if (option == "worn" && raw == "none") NO_WORN
+            else NamespacedKey.fromString(raw) ?: throw IllegalArgumentException("Invalid $option '$raw' in mobs.$key.$path (use namespace:id)")
+        }
         EquipmentSpec(slot, material, section.getInt("$path.amount", 1).coerceAtLeast(1), enchants,
-            section.getDouble("$path.drop-chance", 0.0).toFloat().coerceIn(0f, 1f), trim, dye)
+            section.getDouble("$path.drop-chance", 0.0).toFloat().coerceIn(0f, 1f), trim, dye, key("model"), key("worn"))
     }
 
     val effects = section.getMapList("effects").mapIndexed { index, effectRow ->

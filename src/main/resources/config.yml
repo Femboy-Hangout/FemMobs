@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /mob <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 34
+config-version: 35
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -46,9 +46,15 @@ mobs:
     # Equipment slots can be omitted, set material to AIR, and customized independently.
     # Enchantment keys are Bukkit enchantment names; levels may exceed normal limits.
     # drop-chance is 0.0 to 1.0 and controls vanilla equipment drops only.
+    # Custom looks (resource pack): model: <namespace:id> gives an item its own model (item_model), and
+    # worn: <namespace:id> gives armour its own worn texture; worn: none hides the armour layer so a helmet shows
+    # its 3D model (the masks). femmobs: models come from the FemItems content pack made by tools/looks, custom: ones
+    # from the server's FemItems items. A worn texture has its trim painted in, so trim: is skipped while looks are on.
+    # They only show while mob-looks.enabled is true.
     equipment:
       main-hand:
         material: IRON_SWORD
+        model: femmobs:grunt_sword
         amount: 1
         drop-chance: 0.0
       off-hand:
@@ -56,15 +62,20 @@ mobs:
         drop-chance: 0.0
       helmet:
         material: CHAINMAIL_HELMET
+        model: femmobs:grunt_helm
+        worn: none
         drop-chance: 0.0
       chestplate:
         material: CHAINMAIL_CHESTPLATE
+        worn: femmobs:forsaken
         drop-chance: 0.0
       leggings:
         material: CHAINMAIL_LEGGINGS
+        worn: femmobs:forsaken
         drop-chance: 0.0
       boots:
         material: CHAINMAIL_BOOTS
+        worn: femmobs:forsaken
         drop-chance: 0.0
     effects: []
 
@@ -85,22 +96,28 @@ mobs:
     equipment:
       main-hand:
         material: BOW
+        model: femmobs:forsaken_bow
         enchantments: { power: 2, punch: 1 }
         drop-chance: 0.0
       helmet:
         material: CHAINMAIL_HELMET
+        model: femmobs:archer_hood
+        worn: none
         enchantments: { protection: 2 }
         drop-chance: 0.0
       chestplate:
         material: CHAINMAIL_CHESTPLATE
+        worn: femmobs:forsaken_ranger
         enchantments: { protection: 2 }
         drop-chance: 0.0
       leggings:
         material: CHAINMAIL_LEGGINGS
+        worn: femmobs:forsaken_ranger
         enchantments: { protection: 2 }
         drop-chance: 0.0
       boots:
         material: CHAINMAIL_BOOTS
+        worn: femmobs:forsaken_ranger
         enchantments: { protection: 2 }
         drop-chance: 0.0
     effects: []
@@ -123,9 +140,12 @@ mobs:
     equipment:
       main-hand:
         material: DIAMOND_AXE
+        model: femmobs:ravager_axe
         drop-chance: 0.0
       helmet:
         material: IRON_HELMET
+        model: femmobs:ravager_mask
+        worn: none
         enchantments: { protection: 2 }
         drop-chance: 0.0
       chestplate:
@@ -164,22 +184,28 @@ mobs:
     equipment:
       main-hand:
         material: DIAMOND_SWORD
+        model: femmobs:dreadbound_sword
         enchantments: { sharpness: 3 }
         drop-chance: 0.0
       helmet:
         material: DIAMOND_HELMET
+        model: femmobs:dreadbound_helm
+        worn: none
         enchantments: { protection: 2 }
         drop-chance: 0.0
       chestplate:
         material: DIAMOND_CHESTPLATE
+        worn: femmobs:dreadbound
         enchantments: { protection: 2 }
         drop-chance: 0.0
       leggings:
         material: DIAMOND_LEGGINGS
+        worn: femmobs:dreadbound
         enchantments: { protection: 2 }
         drop-chance: 0.0
       boots:
         material: DIAMOND_BOOTS
+        worn: femmobs:dreadbound
         enchantments: { protection: 2 }
         drop-chance: 0.0
     # No Strength since config version 23: with it the Dreadbound out-damaged most bosses.
@@ -208,27 +234,33 @@ mobs:
     equipment:
       main-hand:
         material: DIAMOND_SWORD
+        model: femmobs:champion_blade
         drop-chance: 0.0
       off-hand:
         material: SHIELD
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:champion_helm
+        worn: none
         color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:championplate
         color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
       leggings:
         material: LEATHER_LEGGINGS
+        worn: femmobs:championplate
         color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
       boots:
         material: LEATHER_BOOTS
+        worn: femmobs:championplate
         color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
@@ -265,15 +297,19 @@ mobs:
     equipment:
       main-hand:
         material: IRON_SWORD
+        model: femmobs:guard_sword
         drop-chance: 0.0
       off-hand:
         material: SHIELD
         drop-chance: 0.0
       helmet:
         material: GOLDEN_HELMET
+        model: femmobs:guard_helm
+        worn: none
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:forsaken_guard
         color: '#3c3a3e'
         trim: { material: gold, pattern: sentry }
         drop-chance: 0.0
@@ -314,22 +350,27 @@ mobs:
     equipment:
       main-hand:
         material: MACE
+        model: custom:molten_mace
         drop-chance: 0.0
       helmet:
         material: MAGMA_BLOCK
+        model: femmobs:molten_helm
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: custom:magmaforged
         color: '#3b2622'
         trim: { material: gold, pattern: rib }
         drop-chance: 0.0
       leggings:
         material: LEATHER_LEGGINGS
+        worn: custom:magmaforged
         color: '#3b2622'
         trim: { material: gold, pattern: rib }
         drop-chance: 0.0
       boots:
         material: LEATHER_BOOTS
+        worn: custom:magmaforged
         color: '#3b2622'
         trim: { material: gold, pattern: rib }
         drop-chance: 0.0
@@ -385,12 +426,15 @@ mobs:
     equipment:
       main-hand:
         material: GOLDEN_SWORD
+        model: femmobs:cinder_sword
         drop-chance: 0.0
       helmet:
         material: MAGMA_BLOCK
+        model: femmobs:cinder_mask
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:cinder
         color: '#5a1e0e'
         trim: { material: gold, pattern: rib }
         drop-chance: 0.0
@@ -434,22 +478,27 @@ mobs:
     equipment:
       main-hand:
         material: NETHERITE_SWORD
+        model: custom:cosmic_sword
         drop-chance: 0.0
       helmet:
         material: PURPLE_STAINED_GLASS
+        model: femmobs:cosmic_hood
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: custom:voidwoven
         color: '#2a0a4a'
         trim: { material: amethyst, pattern: spire }
         drop-chance: 0.0
       leggings:
         material: LEATHER_LEGGINGS
+        worn: custom:voidwoven
         color: '#2a0a4a'
         trim: { material: amethyst, pattern: spire }
         drop-chance: 0.0
       boots:
         material: LEATHER_BOOTS
+        worn: custom:voidwoven
         color: '#2a0a4a'
         trim: { material: amethyst, pattern: spire }
         drop-chance: 0.0
@@ -487,9 +536,11 @@ mobs:
     equipment:
       main-hand:
         material: STONE_SWORD
+        model: femmobs:shade_sword
         drop-chance: 0.0
       helmet:
         material: BLACK_STAINED_GLASS
+        model: femmobs:shade_hood
         drop-chance: 0.0
     # No invisibility since config version 32: with the Wraith's blindness they were too hard to see.
     effects: []
@@ -512,13 +563,16 @@ mobs:
     equipment:
       main-hand:
         material: BOW
+        model: femmobs:astral_bow
         enchantments: { power: 1 }
         drop-chance: 0.0
       helmet:
         material: PURPLE_STAINED_GLASS
+        model: femmobs:shade_hood
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:astral
         color: '#2a0a4a'
         trim: { material: amethyst, pattern: spire }
         drop-chance: 0.0
@@ -547,23 +601,29 @@ mobs:
     equipment:
       main-hand:
         material: NETHERITE_HOE
+        model: custom:reapers_scythe
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:reaper_hood
+        worn: none
         color: '#141414'
         trim: { material: netherite, pattern: silence }
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: custom:gravebound
         color: '#141414'
         trim: { material: netherite, pattern: silence }
         drop-chance: 0.0
       leggings:
         material: LEATHER_LEGGINGS
+        worn: custom:gravebound
         color: '#141414'
         drop-chance: 0.0
       boots:
         material: LEATHER_BOOTS
+        worn: custom:gravebound
         color: '#141414'
         drop-chance: 0.0
     effects: []
@@ -616,13 +676,17 @@ mobs:
     equipment:
       main-hand:
         material: STONE_SWORD
+        model: femmobs:grave_sword
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:grave_hood
+        worn: none
         color: '#141414'
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:grave
         color: '#141414'
         drop-chance: 0.0
     effects: []
@@ -644,15 +708,19 @@ mobs:
     equipment:
       main-hand:
         material: BOW
+        model: femmobs:grave_bow
         enchantments: { power: 1 }
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:grave_hood
+        worn: none
         color: '#141414'
         trim: { material: netherite, pattern: silence }
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:grave
         color: '#141414'
         drop-chance: 0.0
     effects: []
@@ -680,20 +748,25 @@ mobs:
     equipment:
       main-hand:
         material: DIAMOND_AXE
+        model: custom:frost_axe
         drop-chance: 0.0
       helmet:
         material: BLUE_ICE
+        model: femmobs:frost_helm
         drop-chance: 0.0
       chestplate:
         material: IRON_CHESTPLATE
+        worn: custom:jarlsplate
         trim: { material: diamond, pattern: ward }
         drop-chance: 0.0
       leggings:
         material: IRON_LEGGINGS
+        worn: custom:jarlsplate
         trim: { material: diamond, pattern: ward }
         drop-chance: 0.0
       boots:
         material: IRON_BOOTS
+        worn: custom:jarlsplate
         trim: { material: diamond, pattern: ward }
         drop-chance: 0.0
     effects: []
@@ -727,9 +800,12 @@ mobs:
     equipment:
       main-hand:
         material: BOW
+        model: femmobs:rime_bow
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:rime_crown
+        worn: none
         color: '#bfe8ff'
         drop-chance: 0.0
     effects: []
@@ -754,12 +830,15 @@ mobs:
     equipment:
       main-hand:
         material: IRON_SWORD
+        model: femmobs:rime_sword
         drop-chance: 0.0
       helmet:
         material: PACKED_ICE
+        model: femmobs:rime_crown
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:rime
         color: '#bfe8ff'
         trim: { material: diamond, pattern: ward }
         drop-chance: 0.0
@@ -788,20 +867,25 @@ mobs:
     equipment:
       main-hand:
         material: NETHERITE_SWORD
+        model: custom:storm_katana
         drop-chance: 0.0
       helmet:
         material: LIGHTNING_ROD
+        model: femmobs:storm_kabuto
         drop-chance: 0.0
       chestplate:
         material: CHAINMAIL_CHESTPLATE
+        worn: custom:stormcaller
         trim: { material: copper, pattern: bolt }
         drop-chance: 0.0
       leggings:
         material: CHAINMAIL_LEGGINGS
+        worn: custom:stormcaller
         trim: { material: copper, pattern: bolt }
         drop-chance: 0.0
       boots:
         material: CHAINMAIL_BOOTS
+        worn: custom:stormcaller
         trim: { material: copper, pattern: bolt }
         drop-chance: 0.0
     effects: []
@@ -839,13 +923,17 @@ mobs:
     equipment:
       main-hand:
         material: IRON_SWORD
+        model: femmobs:squall_sword
         drop-chance: 0.0
       helmet:
         material: CHAINMAIL_HELMET
+        model: femmobs:squall_hat
+        worn: none
         trim: { material: copper, pattern: bolt }
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:squall
         color: '#c9a227'
         trim: { material: copper, pattern: bolt }
         drop-chance: 0.0
@@ -889,24 +977,30 @@ mobs:
     equipment:
       main-hand:
         material: IRON_SWORD
+        model: custom:poison_dagger
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:venom_hood
+        worn: none
         color: '#1f4d1f'
         trim: { material: emerald, pattern: eye }
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: custom:venomweave
         color: '#1f4d1f'
         trim: { material: emerald, pattern: eye }
         drop-chance: 0.0
       leggings:
         material: LEATHER_LEGGINGS
+        worn: custom:venomweave
         color: '#1f4d1f'
         trim: { material: emerald, pattern: eye }
         drop-chance: 0.0
       boots:
         material: LEATHER_BOOTS
+        worn: custom:venomweave
         color: '#1f4d1f'
         drop-chance: 0.0
     effects: []
@@ -958,9 +1052,12 @@ mobs:
     equipment:
       main-hand:
         material: BOW
+        model: femmobs:blight_bow
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:blight_hood
+        worn: none
         color: '#1f4d1f'
         drop-chance: 0.0
     effects: []
@@ -984,14 +1081,18 @@ mobs:
     equipment:
       main-hand:
         material: IRON_SWORD
+        model: femmobs:blight_sword
         drop-chance: 0.0
       helmet:
         material: LEATHER_HELMET
+        model: femmobs:blight_hood
+        worn: none
         color: '#1f4d1f'
         trim: { material: emerald, pattern: eye }
         drop-chance: 0.0
       chestplate:
         material: LEATHER_CHESTPLATE
+        worn: femmobs:blight
         color: '#1f4d1f'
         drop-chance: 0.0
     effects: []
@@ -1025,6 +1126,12 @@ event-scaling:
   # Each player after the first adds this share of the event's mobs (0.35 = +35%), up to max-mobs times as many.
   mobs-per-player: 0.35
   max-mobs: 2.5
+
+# Custom looks for the event mobs, bosses and minions (masks, armour, weapons; see model:/worn: under mobs).
+# They need the server resource pack built by FemItems with the femmobs: content pack (FemMobs tools/looks);
+# without it players see missing-texture cubes, so keep this false until that pack is live.
+mob-looks:
+  enabled: false
 
 # Who gets a boss's custom drops (FemItems items: its weapon, gear, platinum), for bosses and the boss of an event
 # such as the Dreadbound. They go straight into that player's inventory; what doesn't fit drops at their feet,

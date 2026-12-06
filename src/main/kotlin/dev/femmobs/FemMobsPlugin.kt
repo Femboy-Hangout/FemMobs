@@ -874,6 +874,37 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (notes.isNotEmpty()) { changed = true; logger.info("Config version 34: ${notes.joinToString(", ")}.") }
         }
+        // Version 35: custom looks (resource pack models and worn textures) for the event mobs, bosses and minions.
+        // A slot gets them only while it still holds the bundled material. Looks stay off on an existing server until
+        // the resource pack with the femmobs: content pack is uploaded (mob-looks.enabled), or players would see
+        // missing-texture cubes.
+        if (oldVersion in 1 until 35) {
+            val bundled = YamlConfiguration()
+            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            val added = mutableListOf<String>()
+            bundled.getConfigurationSection("mobs")?.getKeys(false)?.forEach { mob ->
+                bundled.getConfigurationSection("mobs.$mob.equipment")?.getKeys(false)?.forEach { slot ->
+                    val path = "mobs.$mob.equipment.$slot"
+                    val material = config.getString("$path.material") ?: return@forEach
+                    if (!material.equals(bundled.getString("$path.material"), true)) return@forEach
+                    var any = false
+                    for (option in listOf("model", "worn")) {
+                        val value = bundled.getString("$path.$option") ?: continue
+                        if (config.contains("$path.$option", true)) continue
+                        config.set("$path.$option", value); any = true
+                    }
+                    if (any) added += "$mob.$slot"
+                }
+            }
+            if (!config.contains("mob-looks", true)) {
+                config.set("mob-looks.enabled", false)
+                config.setComments("mob-looks", bundled.getComments("mob-looks"))
+                config.setComments("mob-looks.enabled", listOf("Turned off by the upgrade: set true once the resource pack with the femmobs: looks is live."))
+            }
+            changed = true
+            logger.info("Config version 35: custom looks for ${added.size} mob slots; mob-looks.enabled is ${config.getBoolean("mob-looks.enabled")}" +
+                " (needs the FemItems resource pack with the femmobs: content pack).")
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1086,6 +1117,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
         val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius)
         Msg.prefix = chat.prefix
+        MobLooks.enabled = config.getBoolean("mob-looks.enabled", false)
         return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), config.getBoolean("boss-abilities-ignore-armor", true), loadScaling(config.getConfigurationSection("event-scaling")),
             loadBossLoot(config.getConfigurationSection("boss-loot")), loadFightReports(config.getConfigurationSection("fight-reports")), chat,
             loadStructureSettings(config.getConfigurationSection("structures"), profiles), loadStackSettings(config.getConfigurationSection("mob-stacking")))
@@ -1593,7 +1625,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 34
+        const val CONFIG_VERSION = 35
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",
