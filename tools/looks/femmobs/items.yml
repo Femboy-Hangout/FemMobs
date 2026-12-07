@@ -194,12 +194,6 @@ items:
     texture: item/dreadbound_sword
     category: Mob Looks
     player-menu: false
-  champion_blade:
-    name: "Champion Blade"
-    material: IRON_SWORD
-    texture: item/champion_blade
-    category: Mob Looks
-    player-menu: false
   cinder_sword:
     name: "Cinder Sword"
     material: IRON_SWORD

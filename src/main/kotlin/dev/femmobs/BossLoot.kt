@@ -81,6 +81,33 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
 
     fun onGone(entity: Entity) { damage.remove(entity.uniqueId) }
 
+    private fun isAround(player: Player, boss: Entity) = player.isValid && !player.isDead && player.world == boss.world &&
+        player.gameMode != GameMode.SPECTATOR && player.location.distanceSquared(boss.location) < LOOT_RANGE * LOOT_RANGE
+
+    /** Who gets the loot: best first; a player who left or is dead or far away passes it to the next one. */
+    private fun winnerOf(boss: LivingEntity, dealt: Map<UUID, Double>, s: BossLootSettings): Player? {
+        val ranked = when (s.mode) {
+            LootMode.LAST_HIT -> listOfNotNull(boss.killer?.uniqueId) + dealt.entries.sortedByDescending { it.value }.map { it.key }
+            else -> dealt.entries.sortedByDescending { it.value }.map { it.key }
+        }.distinct()
+        return ranked.mapNotNull(Bukkit::getPlayer).firstOrNull { isAround(it, boss) }
+    }
+
+    /**
+     * LOWEST, before other plugins roll drops: puts the winner's UUID on the boss (`femmobs:loot_winner`), so
+     * FemItems knows who gets the loot (first-kill trophies). Nothing for `mode: everyone` or a boss no player hurt.
+     */
+    fun markWinner(boss: LivingEntity) {
+        if (!plugin.isLootBoss(boss)) return
+        val s = settings
+        if (s.mode == LootMode.EVERYONE) return
+        val dealt = damage[boss.uniqueId] ?: return
+        val winner = winnerOf(boss, dealt, s) ?: return
+        boss.persistentDataContainer.set(winnerKey, PersistentDataType.STRING, winner.uniqueId.toString())
+    }
+
+    private val winnerKey = NamespacedKey("femmobs", "loot_winner")
+
     /** HIGHEST, after every plugin added its drops. Returns true when it took the boss's custom drops. */
     fun onDeathDrops(death: EntityDeathEvent): Boolean {
         val boss = death.entity
@@ -100,14 +127,8 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
         if (s.mode == LootMode.EVERYONE) return skip("mode everyone, dropped on the ground ($custom)")
         val dealt = tracked
         val total = dealt.values.sum().coerceAtLeast(0.001)
-        // Best first; a player who left or is dead or far away passes the loot to the next one.
-        val ranked = when (s.mode) {
-            LootMode.LAST_HIT -> listOfNotNull(boss.killer?.uniqueId) + dealt.entries.sortedByDescending { it.value }.map { it.key }
-            else -> dealt.entries.sortedByDescending { it.value }.map { it.key }
-        }.distinct()
-        fun around(player: Player) = player.isValid && !player.isDead && player.world == boss.world && player.gameMode != GameMode.SPECTATOR &&
-            player.location.distanceSquared(boss.location) < LOOT_RANGE * LOOT_RANGE
-        val winner = ranked.mapNotNull(Bukkit::getPlayer).firstOrNull(::around)
+        fun around(player: Player) = isAround(player, boss)
+        val winner = winnerOf(boss, dealt, s)
             ?: return skip("no damager online and within ${LOOT_RANGE.toInt()} blocks, dropped on the ground ($custom)")
         // Only the custom items; the normal drops stay in the event and fall on the ground as usual.
         val drops = death.drops.filter(::isCustom).map { it.clone() }

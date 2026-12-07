@@ -905,6 +905,16 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             logger.info("Config version 35: custom looks for ${added.size} mob slots; mob-looks.enabled is ${config.getBoolean("mob-looks.enabled")}" +
                 " (needs the FemItems resource pack with the femmobs: content pack).")
         }
+        // Version 36: the Champion holds the Champion's Greatsword (a FemItems item it also drops) instead of the old
+        // Champion Blade look, which is gone from the femmobs: content pack.
+        if (oldVersion in 1 until 36) {
+            val path = "mobs.champion.equipment.main-hand.model"
+            if (config.getString(path) == "femmobs:champion_blade") {
+                config.set(path, "custom:champion_greatsword")
+                changed = true
+                logger.info("Config version 36: the Champion now holds custom:champion_greatsword.")
+            }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1135,6 +1145,16 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         events.onDeath(event.entity, event.entity.killer)
         bosses.onDeath(event.entity, event.entity.killer)
         bosses.releaseGlow(event.entity)
+    }
+
+    /**
+     * Before other plugins roll their drops: marks the player who will get a boss's loot on the boss, so FemItems
+     * gives first-kill drops (trophies) to that player rather than to whoever landed the last hit.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    fun onDeathMarkWinner(event: EntityDeathEvent) {
+        runCatching { loot.markWinner(event.entity) }
+            .onFailure { logger.log(java.util.logging.Level.WARNING, "Boss loot winner failed for ${event.entity.name}", it) }
     }
 
     /** After every other plugin (FemItems loot) has added its drops. */
@@ -1625,7 +1645,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 35
+        const val CONFIG_VERSION = 36
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",

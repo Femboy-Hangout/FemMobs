@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /mob <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 35
+config-version: 36
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -234,7 +234,7 @@ mobs:
     equipment:
       main-hand:
         material: DIAMOND_SWORD
-        model: femmobs:champion_blade
+        model: custom:champion_greatsword
         drop-chance: 0.0
       off-hand:
         material: SHIELD
