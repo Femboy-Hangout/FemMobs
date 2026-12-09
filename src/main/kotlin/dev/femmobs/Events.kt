@@ -70,6 +70,8 @@ class EventMessages(
     val dropCleanup: String,
     val rewards: String,
     val rewardsSolo: String,
+    /** Sent only to each rewarded player: what they got. <items>, plus the usual event placeholders. */
+    val rewardsReceived: String,
     /** Sent to the players fighting an event when it grows for more players. */
     val scaled: String,
 )
@@ -208,6 +210,7 @@ fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, 
             dropCleanup = message("drop-cleanup", defaults.dropCleanup),
             rewards = message("rewards", defaults.rewards),
             rewardsSolo = message("rewards-solo", defaults.rewardsSolo),
+            rewardsReceived = message("rewards-received", defaults.rewardsReceived),
             scaled = message("scaled", defaults.scaled),
         ),
     )
@@ -852,27 +855,58 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 event.resolver(Placeholder.unparsed("min", rewards.minPlayers.toString())))
         }
         val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-        fun run(commands: List<String>, player: Player) = commands.forEach { template ->
+        /** Runs the commands for [player]; returns what they got, for their private reward message. */
+        fun run(commands: List<String>, player: Player): List<String> = commands.mapNotNull { template ->
             val command = rewardCommand(template.replace("<player>", player.name))
             // A console-like sender that captures what the command printed, so a failing give shows up in the log.
             val feedback = mutableListOf<String>()
             val sender = Bukkit.createCommandSender { feedback += plain.serialize(it) }
-            runCatching { Bukkit.dispatchCommand(sender, command) }
+            val found = runCatching { Bukkit.dispatchCommand(sender, command) }
                 .onSuccess { found ->
                     val output = feedback.joinToString(" | ").ifEmpty { "no output" }
                     if (found) plugin.logger.info("Reward for ${player.name}: /$command -> $output")
                     else plugin.logger.warning("Reward command not found: /$command")
                 }
                 .onFailure { plugin.logger.log(Level.WARNING, "Reward command failed: /$command", it) }
+                .getOrDefault(false)
+            if (found) describeReward(command) else null
         }
-        online.forEach { run(rewards.everyone, it) }
         val topId = event.kills.entries.filter { event.participants.containsKey(it.key) }.maxByOrNull { it.value.get() }?.key
         val top = topId?.let(Bukkit::getPlayer)
-        if (top != null) run(rewards.top, top)
+        for (player in online) {
+            val got = run(rewards.everyone, player).toMutableList()
+            if (player == top) got += run(rewards.top, player).map { "$it (top killer)" }
+            // Only the player sees what they got; the server-wide end line just says how many were rewarded.
+            if (got.isNotEmpty() && event.spec.messages.rewardsReceived.isNotEmpty()) {
+                player.sendMessage(mini.deserialize(event.spec.messages.rewardsReceived,
+                    event.resolver(Placeholder.unparsed("items", got.joinToString(", ")))))
+            }
+        }
         return mini.deserialize(event.spec.messages.rewards, event.resolver(
             Placeholder.unparsed("count", online.size.toString()),
             Placeholder.unparsed("player", top?.name ?: event.killerNames[topId] ?: "nobody"),
         ))
+    }
+
+    /**
+     * A short text for a reward command (`give <p> minecraft:emerald 4` -> "4x Emerald", `xp add <p> 3 levels`
+     * -> "3 XP levels"), or null for commands it can't describe, which are left out of the player's message.
+     */
+    private fun describeReward(command: String): String? {
+        val args = command.removePrefix("minecraft:").split(' ').filter { it.isNotEmpty() }
+        return when (args.firstOrNull()?.lowercase()) {
+            "give" -> {
+                val id = args.getOrNull(2)?.substringBefore('[')?.substringBefore('{')?.substringAfter(':') ?: return null
+                val name = id.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+                "${args.getOrNull(3)?.toIntOrNull() ?: 1}x $name"
+            }
+            "xp", "experience" -> {
+                if (args.getOrNull(1)?.lowercase() != "add") return null
+                val amount = args.getOrNull(3)?.toIntOrNull() ?: return null
+                if (args.getOrNull(4)?.lowercase() == "levels") "$amount XP level${if (amount == 1) "" else "s"}" else "$amount XP"
+            }
+            else -> null
+        }
     }
 
     /**

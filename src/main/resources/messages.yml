@@ -33,6 +33,9 @@ events:
   leaderboard-entry: "<yellow><player></yellow> <white><kills></white>"
   # Participation rewards were given. <count> = players rewarded, <player> = top killer.
   rewards: "<dark_gray> · </dark_gray><gold>🎁</gold> <gray><count> rewarded</gray>"
+  # Sent only to each rewarded player (not server-wide): what they got. <items> (e.g. "4x Emerald, 3 XP levels"),
+  # plus the usual event placeholders. Reward commands other than give/xp aren't listed. "" turns it off.
+  rewards-received: "<gold>🎁</gold> <gray>Your reward for <white><event></white>: <white><items></white></gray>"
   # Too few players took part for rewards. <min> = players needed.
   rewards-solo: "<dark_gray> · </dark_gray><gray>rewards need <min>+ players</gray>"
   # Leftover drops will be removed. <seconds>.

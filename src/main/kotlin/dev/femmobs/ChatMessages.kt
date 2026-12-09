@@ -50,6 +50,7 @@ class ChatMessages(
                     dropCleanup = text("events.drop-cleanup"),
                     rewards = text("events.rewards"),
                     rewardsSolo = text("events.rewards-solo"),
+                    rewardsReceived = text("events.rewards-received"),
                     scaled = text("events.scaled"),
                 ),
                 bossDeath = text("boss-death"),
