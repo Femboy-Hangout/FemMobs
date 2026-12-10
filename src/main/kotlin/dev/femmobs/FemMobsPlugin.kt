@@ -915,6 +915,38 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 logger.info("Config version 36: the Champion now holds custom:champion_greatsword.")
             }
         }
+        // Version 37 (from the first two weeks of fight reports: 30 of 32 boss fights won, the Frost Jarl and Molten
+        // Warden never killed anyone, the Dreadbound was always soloed): stronger bosses, more health per extra
+        // player, platinum split by damage share, and no building near a boss. Each value changes only while it's
+        // still the old default.
+        if (oldVersion in 1 until 37) {
+            val notes = mutableListOf<String>()
+            for ((mob, change) in BOSS_STATS_V37) {
+                val (oldHealth, newHealth, oldAttack, newAttack) = change
+                val base = "mobs.$mob.attributes"
+                if (config.contains("$base.max-health", true) && config.getDouble("$base.max-health") == oldHealth && oldHealth != newHealth) {
+                    config.set("$base.max-health", newHealth); notes += "$mob health $oldHealth -> $newHealth"
+                }
+                if (config.contains("$base.attack-damage", true) && config.getDouble("$base.attack-damage") == oldAttack && oldAttack != newAttack) {
+                    config.set("$base.attack-damage", newAttack); notes += "$mob attack $oldAttack -> $newAttack"
+                }
+            }
+            if (config.getDouble("event-scaling.boss-health-per-player") == 0.4) { config.set("event-scaling.boss-health-per-player", 0.55); notes += "boss-health-per-player 0.4 -> 0.55" }
+            if (config.getDouble("event-scaling.max-boss-health") == 3.0) { config.set("event-scaling.max-boss-health", 3.5); notes += "max-boss-health 3.0 -> 3.5" }
+            if (config.contains("boss-loot", true)) {
+                val bundled = YamlConfiguration()
+                getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+                for (key in listOf("shared-helper-bonus", "no-building-radius")) {
+                    if (config.contains("boss-loot.$key", true)) continue
+                    config.set("boss-loot.$key", bundled.get("boss-loot.$key"))
+                    config.setComments("boss-loot.$key", bundled.getComments("boss-loot.$key"))
+                    notes += "boss-loot.$key"
+                }
+                // The shared items are split by damage share now: the old comment said everyone gets the same amount.
+                config.setComments("boss-loot.shared-items", bundled.getComments("boss-loot.shared-items"))
+            }
+            if (notes.isNotEmpty()) { changed = true; logger.info("Config version 37: ${notes.joinToString(", ")}.") }
+        }
         // Arenas (fixed-spot wave campaigns) were removed in 2.0.0; server events replace them.
         if (config.contains("arenas", true) || config.contains("arena", true)) {
             config.set("arenas", null)
@@ -1157,14 +1189,48 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             .onFailure { logger.log(java.util.logging.Level.WARNING, "Boss loot winner failed for ${event.entity.name}", it) }
     }
 
-    /** After every other plugin (FemItems loot) has added its drops. */
+    /**
+     * Right after FemItems (LOWEST, 2.46.0+) rolled a boss's drops, and before enchants that pull drops into the
+     * killer's inventory (FemEnchants Telekinesis) could hand them all to the last hit.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    fun onDeathBossLoot(event: EntityDeathEvent) {
+        runCatching { loot.onDeathDrops(event, final = false) }
+            .onFailure { logger.log(java.util.logging.Level.WARNING, "Boss loot failed for ${event.entity.name}", it) }
+    }
+
+    /** After every other plugin has added its drops: any boss loot added late, then event drop tracking. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onDeathDrops(event: EntityDeathEvent) {
-        val handled = runCatching { loot.onDeathDrops(event) }
+        val handled = runCatching { loot.onDeathDrops(event, final = true) }
             .onFailure { logger.log(java.util.logging.Level.WARNING, "Boss loot failed for ${event.entity.name}", it) }
             .getOrDefault(false)
         if (handled) return
         events.onDeathDrops(event)
+    }
+
+    /** The killing blow of any kind marks a boss's loot winner before its death event (see BossLootFeature.onLethal). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onLethalDamage(event: EntityDamageEvent) {
+        runCatching { loot.onLethal(event) }
+    }
+
+    /** No pillaring up or walling a boss in: no blocks or buckets near a living boss (boss-loot.no-building-radius). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onBuildNearBoss(event: org.bukkit.event.block.BlockPlaceEvent) {
+        if (buildBlocked(event.player, event.block.location)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onBucketNearBoss(event: org.bukkit.event.player.PlayerBucketEmptyEvent) {
+        if (buildBlocked(event.player, event.block.location)) event.isCancelled = true
+    }
+
+    private fun buildBlocked(player: Player, spot: org.bukkit.Location): Boolean {
+        val radius = bossLoot.noBuildingRadius
+        if (radius <= 0 || player.hasPermission("femmobs.admin") || !bosses.anyNear(spot, radius.toDouble())) return false
+        if (chat.bossNoBuilding.isNotBlank()) player.sendActionBar(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(chat.bossNoBuilding))
+        return true
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -1645,7 +1711,19 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 36
+        const val CONFIG_VERSION = 37
+
+        /** Version 37 boss stats: old health, new health, old attack, new attack (max health caps at 1024). */
+        val BOSS_STATS_V37 = mapOf(
+            "frost_jarl" to listOf(720.0, 960.0, 12.5, 15.0),
+            "molten_warden" to listOf(760.0, 1000.0, 12.0, 14.5),
+            "dreadbound" to listOf(94.0, 150.0, 7.0, 9.0),
+            "champion" to listOf(780.0, 920.0, 15.0, 16.5),
+            "hollow_reaper" to listOf(860.0, 980.0, 18.0, 19.0),
+            "cosmic_wraith" to listOf(940.0, 1000.0, 11.5, 12.5),
+            "storm_ronin" to listOf(720.0, 800.0, 11.5, 12.0),
+            "venom_stalker" to listOf(930.0, 930.0, 15.0, 16.0),
+        )
 
         val BOSS_ABILITY_ARMOR_COMMENT = listOf(
             "true: boss ability damage (slams, auras, lightning) skips armor; Protection, Resistance and difficulty",

@@ -17,6 +17,8 @@ class ChatMessages(
     val bossLootShared: String,
     /** To the winner, when some of it didn't fit and lies at their feet: <mob>, <count>, <seconds>. */
     val bossLootFull: String,
+    /** Action bar when a block or bucket is refused near a living boss ("" = no message). */
+    val bossNoBuilding: String,
     val structures: StructureMessages,
     /** Name of a stacked mob: <count> and <mob>. */
     val stackName: String,
@@ -59,6 +61,7 @@ class ChatMessages(
                 bossLootReceived = text("boss-loot-received"),
                 bossLootShared = text("boss-loot-shared"),
                 bossLootFull = text("boss-loot-full"),
+                bossNoBuilding = text("boss-no-building"),
                 structures = StructureMessages(
                     activated = text("structures.activated"),
                     cleared = text("structures.cleared"),

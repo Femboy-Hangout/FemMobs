@@ -57,11 +57,14 @@ boss-death: "<gold>⚔ <yellow><killer></yellow> defeated <bold><mob></bold>!"
 boss-loot-given: "<gold><player></gold> <gray><reason> to <white><mob></white> (<percent>%) and gets its loot.</gray>"
 # To the player who gets the loot: it went straight into their inventory. <mob>. "" turns it off.
 boss-loot-received: "<gray>The loot of <white><mob></white> is in your inventory.</gray>"
-# To each other player who helped (boss-loot.shared-items, e.g. platinum): their copy is in their inventory.
-# <mob>, <items> (e.g. "5x Platinum Nugget"). "" turns it off.
+# To each other player who helped (boss-loot.shared-items, e.g. platinum): their cut, by damage share, is in their
+# inventory. <mob>, <items> (e.g. "3x Platinum Nugget"). "" turns it off.
 boss-loot-shared: "<gray>Your share of <white><mob></white>'s loot is in your inventory: <white><items></white>.</gray>"
 # Their inventory was full: <count> item(s) dropped at their feet, theirs alone for <seconds>s. <mob>, <count>, <seconds>.
 boss-loot-full: "<gray>Your inventory is full: <white><count></white> item(s) from <white><mob></white> dropped at your feet. Only you can pick them up for <white><seconds></white>s.</gray>"
+# Action bar when a player tries to place a block or empty a bucket near a living boss (boss-loot.no-building-radius).
+# "" turns it off (they're still stopped).
+boss-no-building: "<red>You can't build during a boss fight.</red>"
 
 # Structure respawns (structures: in config.yml). Sent only to the players inside. Placeholders:
 # <structure> (the type's name), <time> (until its mobs return). Set a message to "" to turn it off.

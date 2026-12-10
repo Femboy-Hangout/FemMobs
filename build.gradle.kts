@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "dev.femmobs"
-version = "2.3.1"
+version = "2.4.0"
 
 repositories {
     mavenCentral()
@@ -16,9 +16,12 @@ dependencies {
     implementation(kotlin("stdlib"))
     // The dev bundle brings paper-api too; same pinned build as the live server.
     paperweight.paperDevBundle("26.3.build.230-stable")
+    testImplementation(kotlin("test"))
 }
 
 kotlin { jvmToolchain(25) }
+
+tasks.test { useJUnitPlatform() }
 
 tasks.processResources {
     // Without this, a version bump alone keeps the old paper-plugin.yml (the task looks up to date).

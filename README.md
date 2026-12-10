@@ -212,6 +212,12 @@ Loot comes from FemItems: each boss and minion has its own scoreboard tag (`fors
 
 **Who gets the loot** (`boss-loot` in config.yml): a boss's custom drops (FemItems items: its weapon, gear, platinum) go to one player; normal drops (rotten flesh, bones, ...) and XP fall on the ground as usual for anyone. By default (`mode: top-damage`) the loot goes to whoever dealt the most damage, so nobody can steal the loot with the final blow. `last-hit` gives it to the killer, `everyone` turns this off. The custom drops go straight into that player's inventory, so nothing lies on the ground for hoppers or other players to take. Whatever doesn't fit drops at their feet, glowing, and only they can pick it up for `free-after-seconds` (default 60), then anyone can. The winner is told the loot is in their inventory (`boss-loot-received` and `boss-loot-full` in messages.yml). If that player has left, died or is more than 96 blocks away, the next one in line gets it. This also covers the boss of an event, such as the Dreadbound in its Assault. Event rewards are shared as before. When 2 or more players fought it, they're told who got the loot and with what share of the damage (`boss-loot-given` in messages.yml).
 
+**Shared items** (`shared-items`, default platinum nuggets) are split by damage instead: everyone who did at least `shared-min-damage` % (default 10) gets a cut by their share of the damage, at least 1, with what rounding leaves over going to the winner. The pot is what the boss dropped plus `shared-helper-bonus` % (default 25) of it for each helper, so a group isn't paid less than a solo kill. Example: 6 nuggets, three players with 60/30/10% of the damage: pot 9, cuts 6, 2 and 1.
+
+The loot is taken right after FemItems (2.46.0 or newer) rolls it, before enchants that pull drops into the killer's inventory (such as FemEnchants' Telekinesis), which would otherwise give everything to the final blow. The killing blow marks the winner on the boss (`femmobs:loot_winner`) for FemItems' first-kill trophies.
+
+**No building near a boss** (`boss-loot.no-building-radius`, default 32 blocks): players can't place blocks or empty buckets near a living boss, so nobody pillars up out of reach or walls it in (`boss-no-building` in messages.yml; `femmobs.admin` can). `0` turns it off.
+
 ## Server events
 
 An event spawns mobs around wherever you're standing, tells the whole server roughly where, and removes whatever is left when time runs out. Events are templates in `config.yml` under `events`; the place is chosen when you start one.

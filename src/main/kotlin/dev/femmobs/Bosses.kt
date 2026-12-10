@@ -160,6 +160,15 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         val viewers: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
         val bar: BossBar? = spec.healthBarColor?.let { BossBar.bossBar(Component.text(profile.name), 1f, it, BossBar.Overlay.NOTCHED_10) }
         @Volatile var task: ScheduledTask? = null
+        /** Where it was at its last tick (world, x, y, z), for checks from other threads ([anyNear]). */
+        @Volatile var spot: Pair<UUID, org.bukkit.util.Vector> = entity.world.uid to entity.location.toVector()
+    }
+
+    /** A living boss within [radius] blocks of [location] (positions as of each boss's last tick; any thread). */
+    fun anyNear(location: org.bukkit.Location, radius: Double): Boolean {
+        val world = location.world?.uid ?: return false
+        val here = location.toVector()
+        return bosses.values.any { state -> state.spot.first == world && state.spot.second.distanceSquared(here) <= radius * radius }
     }
 
     private val bosses = ConcurrentHashMap<UUID, BossState>()
@@ -217,6 +226,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
     private fun tick(state: BossState) {
         val boss = state.entity
         if (!boss.isValid || boss.isDead) return
+        state.spot = boss.world.uid to boss.location.toVector()
         val max = boss.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
         val fraction = healthFraction(boss)
         state.spec.particle?.let { particle ->
