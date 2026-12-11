@@ -48,7 +48,7 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
 
 After editing a file, run `/femmobs reload`. It stops running events first. If the new config has an error, the old one stays active and the error is shown.
 
-**Updating.** Replace the jar and restart. FemMobs is a Paper plugin, and PlugManX can't always reload it cleanly. Old configs are upgraded on load: new mobs, bosses and events are added, and values still at an old default are updated. Values you changed are kept. The console lists what changed.
+**Updating.** Replace the jar, then `plm reload FemMobs` (or restart). Old configs are upgraded on load: new mobs, bosses and events are added, and values still at an old default are updated. Values you changed are kept. The console lists what changed.
 
 ## Quick start
 
@@ -61,39 +61,43 @@ After editing a file, run `/femmobs reload`. It stops running events first. If t
 
 ## For players
 
-- **Events**: the whole server is told where an event is. Inside it, a boss bar shows the time left and the mobs remaining. The top killers are listed at the end. Rewards are given when at least two players took part.
-- **Bosses** show a health bar within 40 blocks. They summon minion waves at 75%, 50% and 25% health, and they get tougher with more players fighting.
-- **Boss loot** goes into the inventory of the player who did the most damage, not whoever lands the final hit. Platinum is split among everyone who did at least 10% of the damage, by their share. Groups get a slightly bigger pot.
-- **No building near a living boss** (32 blocks): blocks and buckets can't be placed, so nobody can pillar up or wall it in.
-- **Event mobs and bosses only attack players**, never villagers, golems or pets.
-- **Structures** (mansions, monuments, end cities, bastions and more) get their mobs back after a while, so they're still worth exploring. A message tells you when a cleared one will refill.
-- **NPCs**: right-click to talk. Click the `[ answers ]` in chat to reply. NPCs with a quest ready to hand in glow for you.
+| What | How |
+| --- | --- |
+| Events | The whole server is told where an event is. Inside it, a boss bar shows the time left and the mobs remaining. The top killers are listed at the end, and rewards are given when at least two players took part. |
+| Bosses | A health bar shows within 40 blocks. Bosses summon minion waves at 75%, 50% and 25% health, and get tougher with more players fighting. |
+| Boss loot | Goes into the inventory of the player who did the most damage, not whoever lands the final hit. Platinum is split among everyone who did at least 10% of the damage, by their share; groups get a slightly bigger pot. |
+| Building near bosses | Blocks and buckets can't be placed within 32 blocks of a living boss, so nobody can pillar up or wall it in. |
+| Who mobs attack | Event mobs and bosses only attack players, never villagers, golems or pets. |
+| Structures | Mansions, monuments, end cities, bastions and more get their mobs back after a while. A message tells you when a cleared one will refill. |
+| NPCs | Right-click to talk and click the `[ answers ]` in chat to reply. An NPC with a quest ready to hand in glows for you. |
 
 ## Commands
 
-Every command needs `femmobs.admin` (or the console). Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`.
+Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`.
 
-| Command | What it does |
-| --- | --- |
-| `/femmobs` or `/femmobs help` | In-game command guide. |
-| `/femmobs gui` | Menu: **Events** (start one around you), **Spawn mobs**, **World mobs** (structures and stacking switches). |
-| `/mob <mob> [amount]` | Spawns 1 to 64 of a mob profile in front of you. |
-| `/event start <event> <radius>` | Starts an event around you. Mobs spawn up to `<radius>` blocks away. |
-| `/event stop [event]` | Ends one event, or all of them, and removes their mobs. |
-| `/event list` | Configured events and which are running. |
-| `/event schedule [now]` | The automatic schedule. Add `now` to start a scheduled event straight away for testing. |
-| `/femmobs status` | Running events and their mobs left. |
-| `/femmobs cleanup` | Removes leftover event mobs near online players (after a crash or reload). |
-| `/femmobs fights [days]` | Averages the saved fight reports (by event, armour tier and group size). |
-| `/femmobs simulate <boss\|all> <kit>` | Balance test: a "test knight" fights the boss in a small arena, and the report shows how many hearts a player would lose. `simulate event <event\|all> <kit>` fights a whole event roster. Kits: `iron`, `diamond`, `sharpness`, `smite`, `gear`, `both`, `all`. Add `-3` for a group of 3, or `-tactics` to play carefully (e.g. `gear-2-tactics`). |
-| `/structure [list]`, `/structure toggle [type]`, `/structure reset` | Structure respawns: status, on/off, reset the one you're in. |
-| `/stacking [toggle]` | Mob stacking status, or on/off. |
-| `/villager ...` | Custom traders: `create`, `edit`, `spawn`, `apply`, `list`, `delete`. |
-| `/npc ...` | NPCs: `create`, `set`, `equip`, `action`, `movehere`, `tp`, `copy`, `info`, `list`, `remove`, `import quests`, `skins`. |
-| `/dialog ...` | Dialogs: `list`, `open <dialog> [player]`, `memory <player>`, `import`. |
-| `/femmobs reload` | Stops events, then reloads `config.yml`, `messages.yml`, `traders.yml`, `npcs.yml` and `dialogs/`. |
+| Command | Permission | What it does |
+| --- | --- | --- |
+| `/femmobs` or `/femmobs help` | `femmobs.admin` | In-game command guide. |
+| `/femmobs gui` | `femmobs.admin` | Menu: **Events** (start one around you), **Spawn mobs**, **World mobs** (structures and stacking switches). |
+| `/mob <mob> [amount]` | `femmobs.admin` | Spawns 1 to 64 of a mob profile in front of you. |
+| `/event start <event> <radius>` | `femmobs.admin` | Starts an event around you. Mobs spawn up to `<radius>` blocks away. |
+| `/event stop [event]` | `femmobs.admin` | Ends one event, or all of them, and removes their mobs. |
+| `/event list` | `femmobs.admin` | Configured events and which are running. |
+| `/event schedule [now]` | `femmobs.admin` | The automatic schedule. Add `now` to start a scheduled event straight away for testing. |
+| `/femmobs status` | `femmobs.admin` | Running events and their mobs left. |
+| `/femmobs cleanup` | `femmobs.admin` | Removes leftover event mobs near online players (after a crash or reload). |
+| `/femmobs fights [days]` | `femmobs.admin` | Averages the saved fight reports (by event, armour tier and group size). |
+| `/femmobs simulate <boss\|all> <kit>` | `femmobs.admin` | Balance test: a "test knight" fights the boss in a small arena, and the report shows how many hearts a player would lose. `simulate event <event\|all> <kit>` fights a whole event roster. Kits: `iron`, `diamond`, `sharpness`, `smite`, `gear`, `both`, `all`. Add `-3` for a group of 3, or `-tactics` to play carefully (e.g. `gear-2-tactics`). |
+| `/structure [list]`, `/structure toggle [type]`, `/structure reset` | `femmobs.admin` | Structure respawns: status, on/off, reset the one you're in. |
+| `/stacking [toggle]` | `femmobs.admin` | Mob stacking status, or on/off. |
+| `/villager ...` | `femmobs.admin` | Custom traders: `create`, `edit`, `spawn`, `apply`, `list`, `delete`. |
+| `/npc ...` | `femmobs.admin` | NPCs: `create`, `set`, `equip`, `action`, `movehere`, `tp`, `copy`, `info`, `list`, `remove`, `import quests`, `skins`. |
+| `/dialog ...` | `femmobs.admin` | Dialogs: `list`, `open <dialog> [player]`, `memory <player>`, `import`. |
+| `/femmobs reload` | `femmobs.admin` | Stops events, then reloads `config.yml`, `messages.yml`, `traders.yml`, `npcs.yml` and `dialogs/`. |
 
 FemMobs' `/npc` replaces FancyNpcs' `/npc`. FancyNpcs' command stays available as `/fancynpcs:npc`.
+
+The console can run every command.
 
 ## Permissions
 
