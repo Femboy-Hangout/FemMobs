@@ -1,0 +1,170 @@
+# NPCs and dialogs
+
+[Back to the README](../README.md)
+
+NPCs that stand in place, look at nearby players, and do something when right-clicked: open a dialog, open a FemQuests questline, send a message, run commands or play a sound. By default an NPC is a **mannequin**, a player-shaped entity with any player's skin, so no extra plugin (FancyNpcs, Citizens) is needed. Any other living entity type works too (villager, zombie, ...).
+
+## How NPCs work
+
+NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-only**: no entity exists in the world, so they cost the server almost nothing (nothing ticks, is saved or keeps chunks loaded). Each player within 48 blocks is sent the NPC and sees it turn to look at them. On first start that file holds the server's quest givers from the old FancyNpcs setup (Jade, Hilda, Farmer Joe, Jack, Experius, Old Finn, The Arcane Brewer, Kyle) with their names, held items and `quest`, but **no location**: an NPC without a location isn't spawned anywhere until you stand at its spot and run `/npc movehere <id>` (`/npc list` shows them as `[not placed]`). In the file, plain held items are just a material name (`hand: IRON_AXE`); items with a name or enchantments are saved as base64 by `/npc equip`. Nothing is saved into the world, so deleting or editing an NPC never leaves an old copy behind. They can't be hurt, pushed, traded with or renamed. `/npc list` shows `[seen by N]` while players are near one, else `[placed]`.
+
+## NPC commands
+
+| Command | What it does |
+| --- | --- |
+| `/npc create <id> [name]` | Spawns an NPC where you stand, facing your direction, with your skin. Ids use `a-z`, `0-9`, `_` and `-`. The name is MiniMessage (`<gold>Jack`; `&6` codes work too). |
+| `/npc set <id> <option> <value>` | Changes one setting (see the table below). `none` clears a value. The NPC respawns with it right away. |
+| `/npc equip <id> <slot>` | Gives the NPC a copy of the item in your hand: `hand`, `off_hand`, `head`, `chest`, `legs`, `feet`. With an empty hand the slot is cleared. |
+| `/npc action <id> [add <action> \| remove <n> \| clear]` | Lists, adds or removes the NPC's click actions. |
+| `/npc movehere <id>` | Moves the NPC to where you stand. |
+| `/npc tp <id>` | Teleports you to the NPC. |
+| `/npc copy <id> <new id>` | Copies an NPC to where you stand. |
+| `/npc info <id>` / `list` | Shows one NPC's settings, or every NPC (`[seen by N]` while players are near it). |
+| `/npc remove <id>` | Deletes the NPC. |
+| `/npc import quests [here]` | Places every questline's unplaced NPC (the bundled ones keep their skin and settings) and creates one for a questline that has none, with `quest` already set. Each stands at its FancyNpcs NPC's spot with its skin, glow and size (when FancyNpcs has it), else at the quest file's `npc.location`. With `here` they stand in a circle around you instead. Questlines with no known spot are skipped and listed; NPCs already placed are never moved. |
+| `/npc skins` | Lists the skin images and whether each is uploaded. |
+
+## NPC options
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `name` | MiniMessage text shown above the NPC | the id |
+| `skin` | an image in `plugins/FemMobs/skins/` (`miner.png`), an image URL, a player name (`Notch`), `texture:<value>[:<signature>]`, or `none` for the default skin | your skin |
+| `slim` | `true` for the slim (Alex) arm model | `false` |
+| `type` | any living entity type (`mannequin`, `villager`, `zombie`, ...) | `mannequin` |
+| `show-name` | show the name above the head | `true` |
+| `description` | mannequins only: the small line under the name | none |
+| `look-at-players` / `look-distance` | turn the head to the nearest player within this many blocks | `true` / `6` |
+| `glowing` / `glow-color` | outline and its color (`gold`, `aqua`, ...; white on Folia) | off |
+| `scale` | size, 0.0625 to 16 | `1` |
+| `pose` | e.g. `crouching`, `sleeping`, `swimming` (tab completion lists the poses mannequins allow) | standing |
+| `collidable` | players bump into it | `false` |
+| `dialog` | the dialog a right-click opens | none |
+| `quest` | the FemQuests questline this NPC gives out | none |
+| `cooldown` | seconds between clicks per player | `1` |
+| `permission` | only players with this permission can use the NPC | none |
+
+## Skins from images
+
+ Like FancyNpcs: put a 64x64 skin `.png` in `plugins/FemMobs/skins/` and run `/npc set <id> skin <file>.png` (set `slim true` first for thin arms). FemMobs uploads the image to [MineSkin](https://mineskin.org) once, which turns it into a skin every player sees, and caches the result in `skin-cache.yml`; until then the NPC wears the default skin. Changing the image uploads it again. `/npc skins` lists the images and whether each is ready. It works without an account; with many uploads, a free MineSkin API key in `config.yml` (`npcs.mineskin-api-key`) raises the rate limit. The server's NPC skins are bundled and copied into the folder on first start.
+
+## What a right-click does
+
+ If the NPC has actions, they run in order. Without actions it opens its `dialog`, or else its `quest`. Each click also counts for FemQuests `talk` objectives under the NPC's id, its plain name and its questline.
+
+Actions run on a right-click (`/npc action <id> add <action>`) and from dialog buttons; the list is under [Actions](#actions).
+
+## Dialogs and conversations
+
+Dialogs are what NPCs say. Each `.yml` file in `plugins/FemMobs/dialogs/` (subfolders too) holds any number of them; one file per NPC works well. On first start the folder gets `examples.yml` (every option, with comments, and a conversation that remembers you), `quests.yml` (an intro for every quest NPC, see below) and `travel.yml` (the bus driver's travel menu). Each bundled file is copied once, so one you delete doesn't come back. Edit them and run `/femmobs reload`.
+
+A dialog is shown either as a **conversation in chat** (`style: chat`, the default): the NPC's lines as "Jack » ..." with clickable `[ answers ]`, styled exactly like FemQuests' conversations; or as a **dialog window** (`style: window`): Paper's screen with buttons and fields (Minecraft 1.21.6+). The default is `dialogs.default-style` in `config.yml`. Only the newest dialog's buttons work, so old chat buttons can't be clicked again.
+
+| Command | What it does |
+| --- | --- |
+| `/dialog list` | Every dialog and its file; click one to try it. |
+| `/dialog open <dialog> [player]` | Opens a dialog for you or another player (also from the console, command blocks or other plugins). |
+| `/dialog memory <player> [set <flag> \| unset <flag> \| clear]` | What conversations remember about a player (a name or UUID). |
+| `/dialog import` | Converts FancyDialogs `.json` dialogs (from `plugins/FancyDialogs/data/dialogs/` and `plugins/FemMobs/dialogs/import/`) into `dialogs/fancydialogs.yml`. |
+
+```yaml
+jack_hello:
+  title: "<npc>"                 # default: the NPC's name
+  style: chat                    # chat or window
+  redirect:                      # checked first: open another dialog instead
+    - if: jack.met
+      to: jack_again
+  text:
+    - "Oh, a new face! I'm Jack."
+    - text: "<gray>You look like you can swing an axe.</gray>"
+      if: permission some.rank   # a line only some players see
+  on-open: ["set jack.met"]      # remember that this player met Jack
+  buttons:
+    - label: "Got any work?"
+      if: quest-npc
+      actions: [quest]           # opens Jack's FemQuests questline
+    - label: "Who are you?"
+      goto: jack_about           # opens another dialog
+    - label: "Can I have some wood?"
+      if: "!jack.gave_wood"       # only until he has given it
+      actions: ["console give {player} oak_log 16", "set jack.gave_wood"]
+    - label: "Bye"
+  footer:                        # small print under the answers (a window shows it above its buttons)
+    - "<gray><i>* Jack only gives wood once."
+```
+
+### Text
+
+ MiniMessage and `&` codes. Placeholders: `<player>`, `<npc>` (the NPC's name), `{player}`, `{npc}` (its id), `{<field key>}` and PlaceholderAPI `%placeholders%`.
+
+### Actions
+
+Actions (dialog buttons, `on-open`, `close-actions`, and NPC actions):
+
+| Action | Example |
+| --- | --- |
+| `message <text>` | `message <gray>The guard nods at <player>.` |
+| `command <command>` | `command spawn`: runs as the player, with their permissions |
+| `console <command>` | `console give {player} bread 3` |
+| `sound <key> [volume] [pitch]` | `sound entity.villager.yes` |
+| `goto <dialog>` (or `dialog <dialog>`) | `goto town_info`; on a button, `goto: town_info` is the short form |
+| `random <a>,<b>,<c>` | opens one of them at random |
+| `set <flag>` / `unset <flag>` | remembers or forgets something about this player |
+| `quest [questline]` | opens the NPC's own FemQuests questline, or the one named (`then: quest` runs it right after the dialog's lines) |
+| `server <name>` | sends the player to another server (Velocity/BungeeCord) |
+| `close` | closes the dialog window |
+
+FancyDialogs' action names (`player_command`, `console_command`, `open_dialog`, `open_random_dialog`, `send_to_server`) work too.
+
+### Conditions
+
+Conditions (`if:` on lines, buttons, fields and redirects; a list means all of them; `!` in front means "not"):
+
+| Condition | True when |
+| --- | --- |
+| `jack.met` (or `flag jack.met`) | the player has this memory flag |
+| `permission <node>` | the player has the permission |
+| `chance 25%` | random |
+| `match {color} = red` | two texts are equal after placeholders (ignoring case) |
+| `quest-npc` | the NPC gives out a FemQuests questline |
+
+### Memory
+
+ flags are remembered per player for good (`dialog-memory.yml`, survives restarts). Name them after the NPC (`jack.met`, `jack.gave_wood`) so they don't clash.
+
+### Fields (window style only)
+
+`inputs:` with `type: text` (`initial`, `max-length`, `max-lines`), `select` (`options` with `value`, `display`, `initial`), `checkbox` (`initial: true`) or `number` (`min`, `max`, `step`, `initial`). What the player entered is `{key}` in the actions of the button they press, and in the dialogs those open. See `example_form` in `examples.yml`.
+
+### Window options
+
+ `close` (close button label), `close-actions`, `columns` (buttons per row), `can-close-with-escape`, and `width` on buttons and fields.
+
+## Quest NPCs (FemQuests)
+
+An NPC gives out a FemQuests questline with `quest: <questline>` in `npcs.yml` (the quest file's name without `.yml`; `/npc set jack quest timber`, tab completion lists them). What a right-click does then:
+
+- **Only `quest:`**: straight into the FemQuests conversation (offer, progress, turn-in).
+- **`quest:` and `dialog:`** (how the bundled quest NPCs are set up): the NPC says its dialog first, and `then: quest` in that dialog continues into the FemQuests conversation in the same chat, so it reads as one conversation:
+
+```yaml
+# npcs.yml                      # dialogs/quests.yml
+jack:                           jack:
+  quest: timber                   title: "Jack"
+  dialog: jack                    text:
+                                    - text: "Ah, a new face! I'm Jack."
+                                      if: "!jack.met"   # only the first time
+                                  on-open: ["set jack.met"]
+                                  then: quest
+```
+
+  The first time a player talks to Jack, he introduces himself and the quest offer follows. After that the greeting is skipped and he goes straight to his quests. Drop the `if:` to have him say it every time, or give the dialog buttons and put `actions: [quest]` on one of them to let the player choose first (`quest_giver` in `examples.yml`).
+- **Only `dialog:`**: a normal conversation that never touches FemQuests (the bus driver).
+
+To add a quest NPC: `/npc create <id> <name>`, `/npc set <id> quest <questline>`, copy one of the intros in `dialogs/quests.yml` under the new id, `/npc set <id> dialog <id>`, then `/femmobs reload`.
+
+FemQuests then uses this NPC's real position in its "return to Jack (x, y, z)" messages, boss bar and `/femquests npc list`. If the quest file still names a FancyNpcs NPC that exists, that one wins. Both plugins find each other at runtime; either works without the other.
+
+### Finding them again
+
+ when a player has a quest ready to turn in, that quest's NPC glows for them (only them), in gold by default, so it's easy to spot from a distance. It stops once the quest is handed in. `npcs.glow-when-quest-ready` and `npcs.quest-ready-glow-color` in config.yml; needs FemQuests 1.6.2 or newer.
