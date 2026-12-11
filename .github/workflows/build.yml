@@ -21,6 +21,23 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Every change players or admins can notice should update the docs (CONTRIBUTING.md, "Keeping the docs up
+      # to date"). This only warns: it can't tell an internal refactor from a new feature.
+      - name: Check the docs were updated
+        if: github.event_name == 'push'
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "No earlier commit to compare with; skipping."
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
+          if echo "$CHANGED" | grep -qE '^src/main/' && ! echo "$CHANGED" | grep -qE '\.md$'; then
+            echo "::warning title=Docs not updated::This push changes the plugin (src/main) but no documentation. If players or admins can notice the change, update the README or docs/ (see CONTRIBUTING.md)."
+          else
+            echo "Docs check OK."
+          fi
+
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
         with:

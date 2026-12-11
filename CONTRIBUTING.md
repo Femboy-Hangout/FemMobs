@@ -28,8 +28,37 @@ Start here if you're new to the code. Read these next:
 - **Don't break server configs.** Bump `CONFIG_VERSION` and write an upgrade block when defaults change; only change values still at their old default. See [Config upgrades](docs/architecture.md#config-upgrades).
 - **Don't break other plugins.** Scoreboard tags (`forsaken.*`, `femmobs.*`), PDC keys (`femmobs:loot_winner`), event priorities and the `QuestBridge` reflection method names are used by FemItems and FemQuests.
 - **Bump the version** in `build.gradle.kts` on every change. `paper-plugin.yml` takes it from there.
-- **Docs.** New commands and settings go in the README or the matching page in `docs/`.
+- **Docs.** Every change updates the docs in the same commit. See [Keeping the docs up to date](#keeping-the-docs-up-to-date).
 - **Privacy.** No player names or UUIDs in commits, docs, release notes or fight reports.
+
+## Keeping the docs up to date
+
+**Every change that players or admins can notice updates the docs in the same commit.** A feature isn't done until it's documented, and a pull request or commit that adds or changes a command, permission, setting, message, file or behaviour without touching the docs is incomplete. CI adds a warning to the run when code changed and no documentation did.
+
+| You changed | Update |
+| --- | --- |
+| A command or subcommand | README: Commands, and the matching page in `docs/` |
+| A permission | README: Permissions |
+| A mob profile field or mob look | [docs/mob-profiles.md](docs/mob-profiles.md) |
+| A boss ability, boss setting, boss loot or fight reports | [docs/bosses.md](docs/bosses.md) |
+| An event field, scaling, rewards or the schedule | [docs/events.md](docs/events.md) |
+| Structure respawns or mob stacking | [docs/world-mobs.md](docs/world-mobs.md) |
+| Traders | [docs/traders.md](docs/traders.md) |
+| NPCs, dialogs, actions, conditions | [docs/npcs-and-dialogs.md](docs/npcs-and-dialogs.md) |
+| A new feature area | A new page in `docs/`, linked from the README's Contents |
+| Something players see or do | README: For players |
+| A new file or folder in `plugins/FemMobs/` | README: Files |
+| A new or changed default in `config.yml` | The page for that feature, and the comment in the bundled `config.yml` |
+| A common mistake or confusing error | README: Troubleshooting |
+| Build or code structure | [docs/development.md](docs/development.md), [docs/architecture.md](docs/architecture.md) |
+
+Also:
+
+- Fix every place that mentions the old behaviour; search the docs for the command or setting name.
+- Keep examples working: copy them from a real, loaded config where possible.
+- Developer-facing changes (new classes, hooks between plugins, build or release steps) go in `docs/architecture.md`, this file, or [How the Fem plugins fit together](https://github.com/Femboy-Hangout/FemItems/blob/main/docs/plugin-ecosystem.md).
+- The player changelog in the release notes comes from the commit messages, so say what changed for players there too.
+- No player names or UUIDs anywhere in the docs.
 
 ## Workflow
 
