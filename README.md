@@ -28,6 +28,10 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
   - [Custom traders](docs/traders.md)
   - [NPCs and dialogs](docs/npcs-and-dialogs.md): NPCs, skins, conversations, quest givers
   - [Development](docs/development.md): building and how events track mobs
+- For developers:
+  - [Contributing](CONTRIBUTING.md): setup, testing, rules and workflow
+  - [Architecture](docs/architecture.md): where things are in the code
+  - [How the Fem plugins fit together](https://github.com/Femboy-Hangout/FemItems/blob/main/docs/plugin-ecosystem.md): hooks, mob-death order, deploying
 
 ## Install
 
