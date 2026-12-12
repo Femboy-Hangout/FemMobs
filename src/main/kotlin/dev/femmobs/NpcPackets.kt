@@ -37,6 +37,8 @@ class PacketNpc private constructor(val spec: NpcSpec, private val entity: Entit
     val x = spec.x
     val y = spec.y
     val z = spec.z
+    /** Paper's key for the chunk the NPC stands in (see Player.isChunkSent). */
+    val chunkKey: Long = org.bukkit.Chunk.getChunkKey(Math.floor(x).toInt() shr 4, Math.floor(z).toInt() shr 4)
     /** Eye height above [y], scale included. */
     val eyeHeight: Double = entity.eyeHeight.toDouble()
 

@@ -30,6 +30,8 @@ import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerRespawnEvent
+import org.bukkit.event.player.PlayerTeleportEvent
+import io.papermc.paper.event.packet.PlayerChunkUnloadEvent
 import org.bukkit.event.world.EntitiesLoadEvent
 import org.bukkit.event.world.WorldLoadEvent
 import org.bukkit.scoreboard.Team
@@ -78,6 +80,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         var ticks = 0
         /** Set when the client dropped every entity (world change, respawn); the next tick starts over. */
         @Volatile var reset = false
+        /** Set on a teleport: the next tick removes every NPC and sends them again a moment later. */
+        @Volatile var resend = false
+        /** Chunks the client just dropped (with any NPC in them), from PlayerChunkUnloadEvent. */
+        val unloaded: MutableSet<Long> = ConcurrentHashMap.newKeySet()
         @Volatile var waitUntil = System.currentTimeMillis() + 1000
         var task: ScheduledTask? = null
     }
@@ -248,6 +254,21 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             view.shown.clear(); view.facing.clear(); view.glowing.clear(); view.reset = false
             view.waitUntil = now + 1000
         }
+        if (view.resend) {
+            // A teleport: take them all off screen and send them fresh once the new chunks have arrived.
+            view.resend = false
+            view.shown.values.forEach { it.hide(player) }
+            view.shown.clear(); view.facing.clear(); view.glowing.clear()
+            view.waitUntil = maxOf(view.waitUntil, now + 500)
+        }
+        if (view.unloaded.isNotEmpty()) {
+            // The client forgot the entities in chunks it dropped: stop counting those NPCs as shown.
+            val dropped = HashSet(view.unloaded)
+            view.unloaded.removeAll(dropped)
+            view.shown.entries.removeIf { (id, n) ->
+                (n.chunkKey in dropped).also { if (it) { view.facing.remove(id); view.glowing.remove(id) } }
+            }
+        }
         if (now < view.waitUntil) return
         val loc = player.location
         val world = loc.world.name
@@ -257,14 +278,15 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val gone = view.shown.entries.iterator()
         while (gone.hasNext()) {
             val (id, shown) = gone.next()
-            if (built[id] === shown && near(shown)) continue
+            if (built[id] === shown && near(shown) && player.isChunkSent(shown.chunkKey)) continue
             shown.hide(player)
             gone.remove()
             view.facing.remove(id)
             view.glowing.remove(id)
         }
         for ((id, npc) in built) {
-            if (id in view.shown || !near(npc)) continue
+            // Only once the client has the NPC's chunk: an entity sent before its chunk can be lost.
+            if (id in view.shown || !near(npc) || !player.isChunkSent(npc.chunkKey)) continue
             npc.show(player)
             view.shown[id] = npc
             view.glowing.remove(id)
@@ -306,6 +328,16 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     @EventHandler
     fun onRespawn(event: PlayerRespawnEvent) { views[event.player.uniqueId]?.reset = true }
+
+    /** Same-world teleports: the NPCs near the player are sent again once the new spot's chunks are there. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onTeleport(event: PlayerTeleportEvent) {
+        if (event.from.world != event.to.world) return
+        views[event.player.uniqueId]?.resend = true
+    }
+
+    @EventHandler
+    fun onChunkUnload(event: PlayerChunkUnloadEvent) { views[event.player.uniqueId]?.unloaded?.add(event.chunk.chunkKey) }
 
     /** NPCs in a world that wasn't loaded yet (e.g. a Multiverse world loaded after FemMobs) are built now. */
     @EventHandler
