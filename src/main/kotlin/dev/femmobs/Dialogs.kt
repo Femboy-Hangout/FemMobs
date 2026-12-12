@@ -491,9 +491,13 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         val footer = dialog.footer.filter { allTrue(player, it.conditions, ctx) }.map { text(it.text, player, ctx) }
         val title = text(dialog.title ?: ctx.npc?.name ?: dialog.id, player, ctx)
         if (dialog.onOpen.isNotEmpty()) run(player, ctx, dialog.onOpen.filterNot { linksElsewhere(it) })
-        when (dialog.style ?: settings.style) {
-            DialogStyle.WINDOW -> showWindow(player, dialog, ctx, session, title, lines + footer, buttons, inputs)
-            DialogStyle.CHAT -> showChat(player, ctx, session, title, lines, buttons, footer)
+        val style = dialog.style ?: settings.style
+        when {
+            // Bedrock players can't click chat answers: anything to answer comes as a Bedrock form.
+            (buttons.isNotEmpty() || style == DialogStyle.WINDOW) && Bedrock.isBedrock(player) ->
+                showBedrock(player, dialog, ctx, session, title, lines + footer, buttons, if (style == DialogStyle.WINDOW) inputs else emptyList(), style)
+            style == DialogStyle.WINDOW -> showWindow(player, dialog, ctx, session, title, lines + footer, buttons, inputs)
+            else -> showChat(player, ctx, session, title, lines, buttons, footer)
         }
         // After the lines: e.g. `then: quest` continues straight into the FemQuests conversation.
         val after = dialog.onOpen.filter { linksElsewhere(it) } + dialog.then
@@ -524,6 +528,30 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             close, dialog.columns,
         )
         player.showDialog(Dialog.create { it.empty().base(base).type(type) })
+    }
+
+    /** The same dialog as a Bedrock form (see [BedrockForms]): its text, fields, answers and, for windows, the close button. */
+    private fun showBedrock(
+        player: Player, dialog: DialogSpec, ctx: Context, session: Long, title: Component,
+        lines: List<Component>, buttons: List<DialogButton>, inputs: List<DialogInputSpec>, style: DialogStyle,
+    ) {
+        val fields = inputs.map { spec ->
+            val label = text(spec.label, player, ctx)
+            when (spec.type) {
+                InputType.TEXT -> BedrockForms.Field.Text(spec.key, label, spec.initial?.let { fill(it, player, ctx, false) } ?: "")
+                InputType.SELECT -> BedrockForms.Field.Select(spec.key, label, spec.options.map { (value, display, _) -> value to text(display, player, ctx) },
+                    spec.options.indexOfFirst { it.third }.coerceAtLeast(0))
+                InputType.CHECKBOX -> BedrockForms.Field.Toggle(spec.key, label, spec.initial.toBoolean())
+                InputType.NUMBER -> BedrockForms.Field.Slider(spec.key, label, spec.min, spec.max, spec.step ?: 1f, spec.initial?.toFloatOrNull() ?: spec.min)
+            }
+        }
+        val answers = buttons.map { b -> BedrockForms.Answer(text(b.label, player, ctx)) { values -> press(player, session, ctx, b.actions, values) } }
+            .toMutableList()
+        // A window's close button (Goodbye) is an answer too; chat conversations have none.
+        if (style == DialogStyle.WINDOW) answers += BedrockForms.Answer(text(dialog.close ?: settings.defaultClose, player, ctx)) { values ->
+            if (dialog.closeActions.isNotEmpty()) press(player, session, ctx, dialog.closeActions, values)
+        }
+        BedrockForms.show(player, title, lines, fields, answers, null)
     }
 
     private fun input(spec: DialogInputSpec, player: Player, ctx: Context): DialogInput {

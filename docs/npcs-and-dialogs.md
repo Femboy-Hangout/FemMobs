@@ -141,6 +141,10 @@ Conditions (`if:` on lines, buttons, fields and redirects; a list means all of t
 
  `close` (close button label), `close-actions`, `columns` (buttons per row), `can-close-with-escape`, and `width` on buttons and fields.
 
+### Bedrock players
+
+Bedrock players (through Geyser) can't click chat answers, so with **Floodgate** installed on the server they get a dialog that has answers or fields as a Bedrock form instead, whatever its `style`: the dialog's title, its lines and footer as the text, and one button per answer. A window's close button (`close:`) is the last button. Fields come first in a form of their own (text boxes, dropdowns, toggles and sliders), then the answers; with only one answer, submitting the fields picks it. Colours show as the nearest Minecraft colour, since Bedrock forms have no hex colours, and button tooltips aren't shown. Lines with nothing to answer stay in chat. Without Floodgate, everyone gets the normal dialogs. FemQuests' own conversations (`quest`) come from FemQuests, not from these dialogs.
+
 ## Quest NPCs (FemQuests)
 
 An NPC gives out a FemQuests questline with `quest: <questline>` in `npcs.yml` (the quest file's name without `.yml`; `/npc set jack quest timber`, tab completion lists them). What a right-click does then:

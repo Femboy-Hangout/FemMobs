@@ -1698,7 +1698,8 @@ mob-stacking:
 dialogs:
   # chat = the NPC's lines in chat with clickable [ answers ], exactly like FemQuests' conversations;
   # window = Paper's dialog screen with buttons and fields (Minecraft 1.21.6+). Each dialog can pick its own
-  # with style:. The bus driver's travel menu is a chat conversation.
+  # with style:. The bus driver's travel menu is a chat conversation. With Floodgate installed, Bedrock players
+  # get dialogs with answers as Bedrock forms instead (they can't click chat).
   default-style: chat
   # How long a dialog's buttons keep working after it opened.
   answer-timeout-seconds: 300

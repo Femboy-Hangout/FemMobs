@@ -19,7 +19,8 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + messages.yml)
    ├─ TraderFeature     TraderFeature.kt  /villager builder (Trader.kt: data and traders.yml)
    ├─ NpcFeature        NpcFeature.kt     packet NPCs (Npc.kt: data and npcs.yml; NpcPackets.kt: the packet entity;
    │                                       Skins.kt: MineSkin uploads), QuestBridge to FemQuests
-   ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags
+   ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags (BedrockForms.kt: the same dialogs
+   │                                       as Bedrock forms through Floodgate, which is optional)
    └─ SimulationFeature Simulation.kt     /femmobs simulate balance tests
 ```
 

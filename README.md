@@ -7,7 +7,7 @@ FemMobs is a Paper and Folia 26.3 plugin (Kotlin, Java 25) for custom mobs, boss
 - **Server events**: invasions and boss battles around a spot, started by hand or on a schedule. Each has announcements, a boss bar, a leaderboard and rewards.
 - **World mobs**: mobs come back to explored structures, and similar mobs stack together.
 - **Custom traders**: villagers and wandering traders with your own trades, built in chat.
-- **NPCs and dialogs**: packet-only NPCs with skins, conversations, and FemQuests questlines.
+- **NPCs and dialogs**: packet-only NPCs with skins, conversations, and FemQuests questlines. Bedrock players get dialogs as Bedrock forms (with Floodgate).
 
 FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/FemItems) does, using the scoreboard tags FemMobs puts on each mob.
 

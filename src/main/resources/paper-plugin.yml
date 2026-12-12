@@ -4,3 +4,10 @@ main: dev.femmobs.FemMobsPlugin
 api-version: '26.3'
 folia-supported: true
 description: Arena wave spawning for the Forsaken mobs.
+dependencies:
+  server:
+    # Optional: Bedrock players (Geyser) get dialogs as Bedrock forms (BedrockForms.kt).
+    floodgate:
+      load: BEFORE
+      required: false
+      join-classpath: true
