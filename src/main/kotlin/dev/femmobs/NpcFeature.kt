@@ -85,6 +85,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         /** Chunks the client just dropped (with any NPC in them), from PlayerChunkUnloadEvent. */
         val unloaded: MutableSet<Long> = ConcurrentHashMap.newKeySet()
         @Volatile var waitUntil = System.currentTimeMillis() + 1000
+        /** Next time every shown NPC is sent again, in case the client lost one some way we didn't notice. */
+        var refreshAt = System.currentTimeMillis() + REFRESH_MS
         var task: ScheduledTask? = null
     }
 
@@ -292,6 +294,17 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             view.glowing.remove(id)
         }
 
+        // Every REFRESH_MS the shown NPCs are sent again (the client swaps the copy it has for the new one, or gets
+        // it back if it lost it). Glow and facing are sent again right after, in the loops below.
+        if (now >= view.refreshAt) {
+            view.refreshAt = now + REFRESH_MS
+            for ((id, npc) in view.shown) {
+                npc.show(player)
+                view.facing.remove(id)
+                view.glowing.remove(id)
+            }
+        }
+
         // Quest NPCs with a quest ready to turn in glow for this player, so they're easy to find.
         if (view.ticks++ % 5 == 0) view.ready = if (readyGlow) quests.ready(player) else emptySet()
         for ((id, npc) in view.shown) {
@@ -470,6 +483,9 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 }))
             .then(Commands.literal("clear").executes { ctx -> editActions(ctx.sender, ctx.str("id")) { emptyList() } })))
         .then(Commands.literal("skins").executes { ctx -> listSkins(ctx.sender) })
+        .then(Commands.literal("debug").then(Commands.argument("player", StringArgumentType.word())
+            .suggests { _, b -> Bukkit.getOnlinePlayers().map { it.name }.filter { it.lowercase().startsWith(b.remainingLowerCase) }.forEach(b::suggest); b.buildFuture() }
+            .executes { ctx -> debug(ctx.sender, ctx.str("player")) }))
         .then(Commands.literal("import").then(Commands.literal("quests")
             .executes { ctx -> importQuests(ctx.sender, false) }
             .then(Commands.literal("here").executes { ctx -> importQuests(ctx.sender, true) })))
@@ -488,6 +504,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "/npc remove <id>" to "delete an NPC",
             "/npc import quests [here]" to "place every unplaced quest NPC at its known spot (or around you)",
             "/npc skins" to "skin images in plugins/FemMobs/skins and whether they're uploaded",
+            "/npc debug <player>" to "which NPCs that player should see, for when someone can't see one",
         ).forEach { (c, d) -> sender.sendMessage(Msg.command(c, d)) }
         if (!quests.available) sender.sendMessage(Msg.detail("FemQuests isn't running, so 'quest' does nothing yet."))
     }
@@ -746,6 +763,35 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         return generateSequence(2) { it + 1 }.map { "${base}_$it" }.first { it !in taken }
     }
 
+    /** What the server thinks [name] has on screen: for working out why someone can't see an NPC. */
+    private fun debug(sender: CommandSender, name: String): Int {
+        val player = Bukkit.getPlayerExact(name) ?: run { sender.say("'$name' isn't online."); return 0 }
+        val view = views[player.uniqueId]
+        val loc = player.location
+        sender.sendMessage(Msg.line("NPCs for ${player.name}", Msg.Tone.INFO))
+        if (view == null) sender.sendMessage(Msg.detail("No NPC view at all (they won't see any NPC until they rejoin). Please report this."))
+        else {
+            val now = System.currentTimeMillis()
+            sender.sendMessage(Msg.detail("view: ${if (view.task?.isCancelled == true) "STOPPED" else "running"}, showing ${view.shown.size}, " +
+                "waiting ${((view.waitUntil - now).coerceAtLeast(0)) / 1000.0}s, reset ${view.reset}, resend ${view.resend}, next resend in ${((view.refreshAt - now).coerceAtLeast(0)) / 1000}s"))
+        }
+        sender.sendMessage(Msg.detail("at ${loc.world.name} ${loc.blockX} ${loc.blockY} ${loc.blockZ}"))
+        val near = built.entries.filter { (_, n) -> n.world == loc.world.name }
+            .map { (id, n) -> Triple(id, n, Math.sqrt((n.x - loc.x) * (n.x - loc.x) + (n.y - loc.y) * (n.y - loc.y) + (n.z - loc.z) * (n.z - loc.z))) }
+            .filter { it.third <= VIEW_DISTANCE + 16 }.sortedBy { it.third }
+        if (near.isEmpty()) sender.sendMessage(Msg.detail("No NPCs within ${(VIEW_DISTANCE + 16).toInt()} blocks."))
+        near.forEach { (id, n, distance) ->
+            val shown = view?.shown?.get(id)
+            val state = when {
+                shown == null -> "not shown"
+                shown !== n -> "shown (an older copy)"
+                else -> "shown"
+            }
+            sender.sendMessage(Msg.detail("$id: ${"%.1f".format(distance)} blocks, $state, chunk ${if (player.isChunkSent(n.chunkKey)) "sent" else "NOT sent"}"))
+        }
+        return 1
+    }
+
     private fun listSkins(sender: CommandSender): Int {
         val files = skins.files()
         sender.sendMessage(Msg.line("Skin images (${files.size}) in plugins/FemMobs/skins/", Msg.Tone.INFO))
@@ -765,6 +811,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         private const val TEAM = "femmobs_npc"
         /** Players this close get the NPC sent to them (FancyNpcs' default). */
         const val VIEW_DISTANCE = 48.0
+        /** How often NPCs already on a player's screen are sent to them again. */
+        private const val REFRESH_MS = 20_000L
         private const val VIEW_DISTANCE_SQ = VIEW_DISTANCE * VIEW_DISTANCE
         private val ID = Regex("[A-Za-z0-9_-]{1,32}")
         private val OPTIONS = linkedMapOf(
