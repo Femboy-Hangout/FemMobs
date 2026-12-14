@@ -530,7 +530,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         player.showDialog(Dialog.create { it.empty().base(base).type(type) })
     }
 
-    /** The same dialog as a Bedrock form (see [BedrockForms]): its text, fields, answers and, for windows, the close button. */
+    /** The same dialog as a Bedrock form (see [Bedrock]): its text, fields, answers and, for windows, the close button. */
     private fun showBedrock(
         player: Player, dialog: DialogSpec, ctx: Context, session: Long, title: Component,
         lines: List<Component>, buttons: List<DialogButton>, inputs: List<DialogInputSpec>, style: DialogStyle,
@@ -538,20 +538,20 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         val fields = inputs.map { spec ->
             val label = text(spec.label, player, ctx)
             when (spec.type) {
-                InputType.TEXT -> BedrockForms.Field.Text(spec.key, label, spec.initial?.let { fill(it, player, ctx, false) } ?: "")
-                InputType.SELECT -> BedrockForms.Field.Select(spec.key, label, spec.options.map { (value, display, _) -> value to text(display, player, ctx) },
+                InputType.TEXT -> Bedrock.Field.Text(spec.key, label, spec.initial?.let { fill(it, player, ctx, false) } ?: "")
+                InputType.SELECT -> Bedrock.Field.Select(spec.key, label, spec.options.map { (value, display, _) -> value to text(display, player, ctx) },
                     spec.options.indexOfFirst { it.third }.coerceAtLeast(0))
-                InputType.CHECKBOX -> BedrockForms.Field.Toggle(spec.key, label, spec.initial.toBoolean())
-                InputType.NUMBER -> BedrockForms.Field.Slider(spec.key, label, spec.min, spec.max, spec.step ?: 1f, spec.initial?.toFloatOrNull() ?: spec.min)
+                InputType.CHECKBOX -> Bedrock.Field.Toggle(spec.key, label, spec.initial.toBoolean())
+                InputType.NUMBER -> Bedrock.Field.Slider(spec.key, label, spec.min, spec.max, spec.step ?: 1f, spec.initial?.toFloatOrNull() ?: spec.min)
             }
         }
-        val answers = buttons.map { b -> BedrockForms.Answer(text(b.label, player, ctx)) { values -> press(player, session, ctx, b.actions, values) } }
+        val answers = buttons.map { b -> Bedrock.Answer(text(b.label, player, ctx)) { values -> press(player, session, ctx, b.actions, values) } }
             .toMutableList()
         // A window's close button (Goodbye) is an answer too; chat conversations have none.
-        if (style == DialogStyle.WINDOW) answers += BedrockForms.Answer(text(dialog.close ?: settings.defaultClose, player, ctx)) { values ->
+        if (style == DialogStyle.WINDOW) answers += Bedrock.Answer(text(dialog.close ?: settings.defaultClose, player, ctx)) { values ->
             if (dialog.closeActions.isNotEmpty()) press(player, session, ctx, dialog.closeActions, values)
         }
-        BedrockForms.show(player, title, lines, fields, answers, null)
+        Bedrock.show(player, title, lines, fields, answers, null)
     }
 
     private fun input(spec: DialogInputSpec, player: Player, ctx: Context): DialogInput {

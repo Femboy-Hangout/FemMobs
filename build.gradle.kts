@@ -5,21 +5,17 @@ plugins {
 }
 
 group = "dev.femmobs"
-version = "2.4.3"
+version = "2.4.4"
 
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
-    // Floodgate's API, for Bedrock forms (BedrockForms.kt).
-    maven("https://repo.opencollab.dev/main/")
 }
 
 dependencies {
     implementation(kotlin("stdlib"))
     // The dev bundle brings paper-api too; same pinned build as the live server.
     paperweight.paperDevBundle("26.3.build.230-stable")
-    // Optional at runtime: Bedrock players get dialogs as Bedrock forms when Floodgate is installed.
-    compileOnly("org.geysermc.floodgate:api:2.2.4-SNAPSHOT")
     testImplementation(kotlin("test"))
 }
 

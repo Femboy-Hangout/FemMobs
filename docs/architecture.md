@@ -20,7 +20,8 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + messages.yml)
    ├─ NpcFeature        NpcFeature.kt     packet NPCs (Npc.kt: data and npcs.yml; NpcPackets.kt: the packet entity;
    │                                       Skins.kt: MineSkin uploads), QuestBridge to FemQuests
    ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags (BedrockForms.kt: the same dialogs
-   │                                       as Bedrock forms through Floodgate, which is optional)
+   │                                       as Bedrock forms through Floodgate, which is optional
+   │                                       and reached by reflection; chest menu fallback)
    └─ SimulationFeature Simulation.kt     /femmobs simulate balance tests
 ```
 
