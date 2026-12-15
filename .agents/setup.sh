@@ -67,6 +67,5 @@ gradle.allprojects {
 }
 EOF
 
-# Warm Gradle & Paperweight caches and verify unit tests pass
-chmod +x ./gradlew
-./gradlew --no-daemon test
+# Warm Gradle & Paperweight caches and verify unit tests pass (invoke via bash so git mode on gradlew stays clean)
+bash ./gradlew --no-daemon test
