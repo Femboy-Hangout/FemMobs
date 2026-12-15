@@ -11,7 +11,8 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    # Optional: Bedrock players (Geyser) get dialogs as Bedrock forms (BedrockForms.kt, which reaches Floodgate by reflection).
     floodgate:
       load: BEFORE
       required: false
-      join-classpath: true
+      join-classpath: false

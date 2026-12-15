@@ -133,6 +133,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         simulation = SimulationFeature(this)
         dialogs = DialogFeature(this, dataFolder)
         dialogs.load()
+        Bedrock.init(this)
+        // After start-up (Floodgate enables around the same time): say whether Bedrock players get forms.
+        Bukkit.getGlobalRegionScheduler().runDelayed(this, { logger.info(Bedrock.status()) }, 20L)
         npcs = NpcFeature(this, dataFolder, dialogs)
         npcs.load()
         events.applySchedule()
