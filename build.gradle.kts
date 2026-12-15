@@ -5,12 +5,12 @@ plugins {
 }
 
 group = "dev.femmobs"
-version = "2.4.3"
+version = "2.5.0"
 
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
-    // Floodgate's API, for Bedrock forms (BedrockForms.kt).
+    // Geyser and Floodgate APIs, for Bedrock detection and forms (BedrockForms.kt).
     maven("https://repo.opencollab.dev/main/")
 }
 
@@ -18,8 +18,9 @@ dependencies {
     implementation(kotlin("stdlib"))
     // The dev bundle brings paper-api too; same pinned build as the live server.
     paperweight.paperDevBundle("26.3.build.230-stable")
-    // Optional at runtime: Bedrock players get dialogs as Bedrock forms when Floodgate is installed.
-    compileOnly("org.geysermc.floodgate:api:2.2.4-SNAPSHOT")
+    // Optional at runtime: Bedrock players get forms and Bedrock-friendly NPC cues via Geyser or Floodgate.
+    compileOnly("org.geysermc.geyser:api:2.12.2-SNAPSHOT")
+    compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
     testImplementation(kotlin("test"))
 }
 

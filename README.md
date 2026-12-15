@@ -6,8 +6,8 @@ FemMobs is a Paper and Folia 26.3 plugin (Kotlin, Java 25) for custom mobs, boss
 - **Bosses**: abilities, minion waves, health bars, fight reports, and loot that goes to the player who did the most damage.
 - **Server events**: invasions and boss battles around a spot, started by hand or on a schedule. Each has announcements, a boss bar, a leaderboard and rewards.
 - **World mobs**: mobs come back to explored structures, and similar mobs stack together.
-- **Custom traders**: villagers and wandering traders with your own trades, built in chat.
-- **NPCs and dialogs**: packet-only NPCs with skins, conversations, and FemQuests questlines. Bedrock players get dialogs as Bedrock forms (with Floodgate).
+- **Custom traders**: villagers and wandering traders with your own trades, built in chat (or as native Bedrock forms with Geyser/Floodgate).
+- **NPCs and dialogs**: packet-only NPCs with skins, conversations, and FemQuests questlines. Bedrock players get native Bedrock forms for dialogs, `/villager`, `/dialog list`, and `/femmobs gui`, plus Bedrock-friendly NPC interaction and quest-ready particle cues (with Geyser or Floodgate).
 
 FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/FemItems) does, using the scoreboard tags FemMobs puts on each mob.
 
@@ -44,7 +44,7 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
    /lp group admins permission set femmobs.admin true
    ```
 
-5. Optional: install [FemItems](https://github.com/Femboy-Hangout/FemItems) for boss loot and custom mob looks, and [FemQuests](https://github.com/Femboy-Hangout/FemQuests) for quest-giving NPCs.
+5. Optional: install [FemItems](https://github.com/Femboy-Hangout/FemItems) for boss loot and custom mob looks, [FemQuests](https://github.com/Femboy-Hangout/FemQuests) for quest-giving NPCs, and **Geyser-Spigot** and/or **Floodgate** for Bedrock player forms and NPC cues.
 
 After editing a file, run `/femmobs reload`. It stops running events first. If the new config has an error, the old one stays active and the error is shown.
 
@@ -69,7 +69,7 @@ After editing a file, run `/femmobs reload`. It stops running events first. If t
 | Building near bosses | Blocks and buckets can't be placed within 32 blocks of a living boss, so nobody can pillar up or wall it in. |
 | Who mobs attack | Event mobs and bosses only attack players, never villagers, golems or pets. |
 | Structures | Mansions, monuments, end cities, bastions and more get their mobs back after a while. A message tells you when a cleared one will refill. |
-| NPCs | Right-click to talk and click the `[ answers ]` in chat to reply. An NPC with a quest ready to hand in glows for you. |
+| NPCs | Right-click (or tap on Bedrock) to talk and pick your answer (in chat on Java, or a Bedrock form with Geyser/Floodgate). An NPC with a quest ready to hand in glows for you (or shows colored particles above its head on Bedrock). |
 
 ## Commands
 
@@ -78,7 +78,7 @@ Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`
 | Command | Permission | What it does |
 | --- | --- | --- |
 | `/femmobs` or `/femmobs help` | `femmobs.admin` | In-game command guide. |
-| `/femmobs gui` | `femmobs.admin` | Menu: **Events** (start one around you), **Spawn mobs**, **World mobs** (structures and stacking switches). |
+| `/femmobs gui` | `femmobs.admin` | Menu: **Events** (start one around you), **Spawn mobs**, **Traders**, **World mobs** (structures and stacking switches). Opens as native Bedrock forms for Bedrock admins (with an option to open the chest menu). |
 | `/mob <mob> [amount]` | `femmobs.admin` | Spawns 1 to 64 of a mob profile in front of you. |
 | `/event start <event> <radius>` | `femmobs.admin` | Starts an event around you. Mobs spawn up to `<radius>` blocks away. |
 | `/event stop [event]` | `femmobs.admin` | Ends one event, or all of them, and removes their mobs. |

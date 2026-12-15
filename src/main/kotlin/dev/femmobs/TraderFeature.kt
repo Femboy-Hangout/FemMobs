@@ -35,12 +35,12 @@ import java.util.logging.Level
  * buttons, saved to traders.yml, and spawned in front of the player.
  */
 class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Listener {
-    private enum class Step(val title: String) {
+    internal enum class Step(val title: String) {
         TYPE("Type"), PROFESSION("Profession"), LOOK("Biome look"), LEVEL("Level"),
         BEHAVIOR("Name & behavior"), TRADES("Trades"), REVIEW("Review"),
     }
 
-    private class Draft(val spec: TraderSpec, val isNew: Boolean) {
+    internal class Draft(val spec: TraderSpec, val isNew: Boolean) {
         @Volatile var step = Step.TYPE
         /** Index of the trade being edited on the Trades step, or null for the trade list. */
         @Volatile var editing: Int? = null
@@ -115,6 +115,10 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     private fun overview(sender: CommandSender) {
         val draft = (sender as? Player)?.let { drafts[it.uniqueId] }
         if (draft != null) { render(sender, draft); return }
+        if (sender is Player && Bedrock.isBedrock(sender)) {
+            BedrockAdminForms.openTraderList(plugin, sender)
+            return
+        }
         sender.sendMessage(Msg.line("Traders (${traders.size} saved)", Msg.Tone.INFO))
         listOf(
             "/villager create <name>" to "build a new trader step by step",
@@ -127,6 +131,10 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     }
 
     private fun list(sender: CommandSender) {
+        if (sender is Player && Bedrock.isBedrock(sender)) {
+            BedrockAdminForms.openTraderList(plugin, sender)
+            return
+        }
         if (traders.isEmpty()) { sender.say("No traders saved yet. Make one with /villager create <name>."); return }
         sender.sendMessage(Msg.line("Saved traders (${traders.size})", Msg.Tone.INFO))
         traders.values.forEach { trader ->
@@ -140,7 +148,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         }
     }
 
-    private fun create(player: Player, rawName: String) {
+    internal fun create(player: Player, rawName: String) {
         plugin.logger.info("[trader] ${player.name} is creating trader '$rawName'.")
         val key = rawName.lowercase()
         if (!KEY_PATTERN.matches(key)) { player.say("Trader names may only use a-z, 0-9, _ and - (max 32 characters)."); return }
@@ -157,7 +165,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         render(player, draft)
     }
 
-    private fun delete(sender: CommandSender, rawName: String) {
+    internal fun delete(sender: CommandSender, rawName: String) {
         val key = rawName.lowercase()
         synchronized(lock) {
             if (key !in traders) { sender.say("No trader named '$key'."); return }
@@ -172,6 +180,8 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         spawn(player, spec)
     }
 
+    internal fun spawnDraft(player: Player, spec: TraderSpec) = spawn(player, spec)
+
     private fun spawn(player: Player, spec: TraderSpec) {
         val label = spec.name?.let { MiniMessage.miniMessage().stripTags(it) } ?: spec.key
         plugin.spawnInFront(player, label, 1) { location ->
@@ -181,7 +191,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         }
     }
 
-    private fun applyToTarget(player: Player, rawName: String) {
+    internal fun applyToTarget(player: Player, rawName: String) {
         val spec = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /villager list.")
         val target = player.getTargetEntity(8) as? AbstractVillager
             ?: return player.say("Look at a villager or wandering trader within 8 blocks first.")
@@ -275,7 +285,14 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         }
     }
 
-    private fun save(player: Player, draft: Draft): String? {
+    internal fun saveDraft(player: Player, draft: Draft): String? = save(player, draft, announce = false)
+
+    internal fun discardDraft(player: Player) {
+        val removed = drafts.remove(player.uniqueId) ?: return
+        player.sendMessage(Component.text("Discarded your changes to '${removed.spec.key}'.", Msg.MUTED_COLOR))
+    }
+
+    private fun save(player: Player, draft: Draft, announce: Boolean = true): String? {
         val spec = draft.spec
         val incomplete = spec.trades.withIndex().filter { !it.value.complete }.map { it.index + 1 }
         if (incomplete.isNotEmpty()) {
@@ -289,11 +306,13 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             store.save(traders.values)
         }
         drafts.remove(player.uniqueId)
-        player.sendMessage(join(
-            Component.text("Saved trader '${spec.key}'.", Msg.SUCCESS_COLOR),
-            button("Spawn now", "/villager spawn ${spec.key}", "Spawn it in front of you"),
-            button("Edit again", "/villager edit ${spec.key}", "Reopen the builder"),
-        ))
+        if (announce) {
+            player.sendMessage(join(
+                Component.text("Saved trader '${spec.key}'.", Msg.SUCCESS_COLOR),
+                button("Spawn now", "/villager spawn ${spec.key}", "Spawn it in front of you"),
+                button("Edit again", "/villager edit ${spec.key}", "Reopen the builder"),
+            ))
+        }
         return null
     }
 
@@ -304,6 +323,10 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         else listOf(Step.TYPE, Step.BEHAVIOR, Step.TRADES, Step.REVIEW)
 
     private fun render(player: Player, draft: Draft) {
+        if (Bedrock.isBedrock(player)) {
+            BedrockAdminForms.openTraderBuilder(plugin, player, draft)
+            return
+        }
         val spec = draft.spec
         val steps = steps(spec)
         if (draft.step !in steps) draft.step = Step.TYPE

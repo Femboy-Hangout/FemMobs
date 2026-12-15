@@ -95,6 +95,9 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     /** `npcs.glow-when-quest-ready` and its color, from config.yml. */
     @Volatile private var readyGlow = true
     @Volatile private var readyColor: NamedTextColor? = NamedTextColor.GOLD
+    /** Bedrock players have no glowing outline shader, and touch clients tap/attack mannequins. */
+    @Volatile private var bedrockReadyParticles = true
+    @Volatile private var bedrockLeftClick = true
 
     // ---------------------------------------------------------------- loading
 
@@ -102,6 +105,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val glowBefore = readyGlow to readyColor
         readyGlow = plugin.config.getBoolean("npcs.glow-when-quest-ready", true)
         readyColor = plugin.config.getString("npcs.quest-ready-glow-color", "gold")?.lowercase()?.let { NamedTextColor.NAMES.value(it) }
+        bedrockReadyParticles = plugin.config.getBoolean("npcs.bedrock-quest-ready-particles", true)
+        bedrockLeftClick = plugin.config.getBoolean("npcs.bedrock-left-click", true)
         // A new glow color means new teams for the quest NPCs.
         val glowChanged = glowBefore != (readyGlow to readyColor)
         // First start: the server's quest givers (names, skins, items), not placed yet.
@@ -306,13 +311,19 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         }
 
         // Quest NPCs with a quest ready to turn in glow for this player, so they're easy to find.
-        if (view.ticks++ % 5 == 0) view.ready = if (readyGlow) quests.ready(player) else emptySet()
+        val pulse = view.ticks++ % 5 == 0
+        if (pulse) view.ready = if (readyGlow) quests.ready(player) else emptySet()
+        val bedrock = Bedrock.isBedrock(player)
         for ((id, npc) in view.shown) {
             val quest = npc.spec.quest
-            val want = quest != null && !npc.spec.glowing && quest.lowercase() in view.ready
-            if (want == (id in view.glowing)) continue
-            npc.glow(player, want)
-            if (want) view.glowing += id else view.glowing -= id
+            val questReady = quest != null && quest.lowercase() in view.ready
+            val wantGlow = questReady && !npc.spec.glowing
+            if (wantGlow != (id in view.glowing)) {
+                npc.glow(player, wantGlow)
+                if (wantGlow) view.glowing += id else view.glowing -= id
+            }
+            // Bedrock has no glowing outline effect: show a per-player colored particle cue above ready quest NPCs.
+            if (questReady && pulse && bedrock && bedrockReadyParticles) showBedrockReadyCue(player, npc)
         }
 
         // Each player sees the NPC look at them (it's their own copy), back to its own facing when they walk off.
@@ -331,6 +342,15 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             view.facing[id] = packed
             npc.look(player, yaw, pitch)
         }
+    }
+
+    /** Per-player colored sparkle above [npc] so Bedrock players see quest-ready NPCs without glowing outlines. */
+    private fun showBedrockReadyCue(player: Player, npc: PacketNpc) {
+        val rgb = (readyColor ?: NamedTextColor.GOLD).value()
+        val dust = org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(rgb), 1.3f)
+        val y = npc.y + npc.eyeHeight + 0.55
+        player.spawnParticle(org.bukkit.Particle.DUST, npc.x, y, npc.z, 5, 0.25, 0.15, 0.25, 0.0, dust)
+        player.spawnParticle(org.bukkit.Particle.END_ROD, npc.x, y + 0.1, npc.z, 1, 0.15, 0.1, 0.15, 0.01)
     }
 
     @EventHandler
@@ -377,9 +397,11 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     @EventHandler
     fun onUseUnknownEntity(event: PlayerUseUnknownEntityEvent) {
         val id = byEntityId[event.entityId] ?: return
-        if (event.hand != EquipmentSlot.HAND) return
-        // Only right-clicks: hitting the NPC does nothing.
-        if (event.isAttack) return
+        // Right-clicks fire for both hands; ignore the off-hand copy. On Bedrock (touch/controller), tapping a
+        // mannequin often sends an attack packet instead of interact, so allow left-clicks for Bedrock players.
+        if (event.isAttack) {
+            if (!bedrockLeftClick || !Bedrock.isBedrock(event.player)) return
+        } else if (event.hand != EquipmentSlot.HAND) return
         val npc = npcs[id] ?: return
         val player = event.player
         val loc = player.location
@@ -483,8 +505,12 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 }))
             .then(Commands.literal("clear").executes { ctx -> editActions(ctx.sender, ctx.str("id")) { emptyList() } })))
         .then(Commands.literal("skins").executes { ctx -> listSkins(ctx.sender) })
-        .then(Commands.literal("debug").then(Commands.argument("player", StringArgumentType.word())
-            .suggests { _, b -> Bukkit.getOnlinePlayers().map { it.name }.filter { it.lowercase().startsWith(b.remainingLowerCase) }.forEach(b::suggest); b.buildFuture() }
+        .then(Commands.literal("debug").then(Commands.argument("player", StringArgumentType.string())
+            .suggests { _, b ->
+                Bukkit.getOnlinePlayers().map { it.name }.filter { it.lowercase().startsWith(b.remainingLowerCase.removePrefix("\"")) }
+                    .forEach { b.suggest(StringArgumentType.escapeIfRequired(it)) }
+                b.buildFuture()
+            }
             .executes { ctx -> debug(ctx.sender, ctx.str("player")) }))
         .then(Commands.literal("import").then(Commands.literal("quests")
             .executes { ctx -> importQuests(ctx.sender, false) }
@@ -512,11 +538,18 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private fun find(sender: CommandSender, id: String): NpcSpec? =
         npcs[id] ?: npcs.values.firstOrNull { it.id.equals(id, true) } ?: run { sender.say("Unknown NPC '$id'."); null }
 
+    /** Uses a Bedrock admin's active skin texture property (if present) instead of their prefixed Floodgate name. */
+    private fun defaultSkinOf(player: Player): String? {
+        if (!Bedrock.isBedrock(player)) return player.name
+        val prop = player.playerProfile.properties.firstOrNull { it.name == "textures" && it.value.isNotBlank() } ?: return null
+        return formatTextureSkin(prop.value, prop.signature)
+    }
+
     private fun create(sender: CommandSender, id: String, name: String?): Int {
         if (sender !is Player) { sender.say("Only a player can create an NPC where they stand."); return 0 }
         if (!ID.matches(id)) { sender.say("NPC ids can only use a-z, 0-9, _ and -."); return 0 }
         if (npcs.keys.any { it.equals(id, true) }) { sender.say("An NPC called '$id' already exists."); return 0 }
-        val npc = NpcSpec(id = id.lowercase(), name = name ?: id, skin = sender.name, world = "", x = 0.0, y = 0.0, z = 0.0, yaw = 0f, pitch = 0f)
+        val npc = NpcSpec(id = id.lowercase(), name = name ?: id, skin = defaultSkinOf(sender), world = "", x = 0.0, y = 0.0, z = 0.0, yaw = 0f, pitch = 0f)
             .at(sender.location)
         put(npc)
         sender.say("Spawned NPC '${npc.id}'. Change it with /npc set ${npc.id} <option> <value>.")
@@ -765,10 +798,12 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     /** What the server thinks [name] has on screen: for working out why someone can't see an NPC. */
     private fun debug(sender: CommandSender, name: String): Int {
-        val player = Bukkit.getPlayerExact(name) ?: run { sender.say("'$name' isn't online."); return 0 }
+        val player = Bukkit.getPlayerExact(name) ?: Bukkit.getOnlinePlayers().firstOrNull { it.name.equals(name, true) }
+            ?: run { sender.say("'$name' isn't online."); return 0 }
         val view = views[player.uniqueId]
         val loc = player.location
         sender.sendMessage(Msg.line("NPCs for ${player.name}", Msg.Tone.INFO))
+        sender.sendMessage(Msg.detail("client: ${Bedrock.describe(player)}"))
         if (view == null) sender.sendMessage(Msg.detail("No NPC view at all (they won't see any NPC until they rejoin). Please report this."))
         else {
             val now = System.currentTimeMillis()
@@ -820,6 +855,12 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "look-at-players" to "", "look-distance" to "", "glowing" to "", "glow-color" to "", "scale" to "",
             "pose" to "", "collidable" to "", "dialog" to "", "quest" to "", "cooldown" to "", "permission" to "",
         )
+
+        internal fun formatTextureSkin(value: String?, signature: String?): String? {
+            val clean = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val sig = signature?.trim()?.takeIf { it.isNotEmpty() }
+            return if (sig == null) "texture:$clean" else "texture:$clean:$sig"
+        }
     }
 }
 

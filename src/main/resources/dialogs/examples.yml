@@ -53,6 +53,7 @@
 #   chance 25%                 random (also chance 0.25)
 #   match {color} = red        two texts are equal after placeholders (ignoring case)
 #   quest-npc                  the NPC hands out a FemQuests questline
+#   bedrock                    the player is on Bedrock Edition (via Geyser or Floodgate)
 #
 # ---------------------------------------------------------------- memory
 #   Flags are remembered per player forever (dialog-memory.yml), across restarts.

@@ -393,7 +393,8 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     /**
      * One condition: `flag <name>` (or just the name), `permission <node>`, `chance <0-1>`, `match <a> = <b>`
-     * (after placeholders, ignoring case), `quest-npc` (the NPC gives out a questline). `!` in front negates.
+     * (after placeholders, ignoring case), `quest-npc` (the NPC gives out a questline), `bedrock` (player is on
+     * Bedrock via Geyser/Floodgate). `!` in front negates.
      */
     fun check(player: Player, condition: String, ctx: Context): Boolean {
         var c = condition.trim()
@@ -411,6 +412,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                 parts.size == 2 && fill(parts[0], player, ctx, false).trim().equals(fill(parts[1], player, ctx, false).trim(), true)
             }
             "quest-npc" -> ctx.npc?.quest != null
+            "bedrock", "geyser" -> Bedrock.isBedrock(player)
             else -> if (rest.isEmpty()) memory.has(player.uniqueId, c) else {
                 plugin.logger.warning("Unknown dialog condition '$condition'"); false
             }
@@ -456,7 +458,10 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                     "set", "remember" -> memory.set(player.uniqueId, fill(value, player, ctx, false))
                     "unset", "forget" -> memory.unset(player.uniqueId, fill(value, player, ctx, false))
                     "server", "send_to_server" -> sendToServer(player, value)
-                    "close" -> runCatching { player.closeDialog() }
+                    "close" -> {
+                        if (Bedrock.isBedrock(player)) Bedrock.closeForm(player)
+                        else runCatching { player.closeDialog() }
+                    }
                     "" -> {}
                     else -> plugin.logger.warning("Unknown action '$raw' (NPC ${ctx.npc?.id ?: "-"})")
                 }
@@ -542,16 +547,22 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                 InputType.SELECT -> BedrockForms.Field.Select(spec.key, label, spec.options.map { (value, display, _) -> value to text(display, player, ctx) },
                     spec.options.indexOfFirst { it.third }.coerceAtLeast(0))
                 InputType.CHECKBOX -> BedrockForms.Field.Toggle(spec.key, label, spec.initial.toBoolean())
-                InputType.NUMBER -> BedrockForms.Field.Slider(spec.key, label, spec.min, spec.max, spec.step ?: 1f, spec.initial?.toFloatOrNull() ?: spec.min)
+                InputType.NUMBER -> BedrockForms.Field.Slider(spec.key, label, spec.min, spec.max, spec.step, spec.initial?.toFloatOrNull())
             }
         }
-        val answers = buttons.map { b -> BedrockForms.Answer(text(b.label, player, ctx)) { values -> press(player, session, ctx, b.actions, values) } }
-            .toMutableList()
+        val answers = buttons.map { b ->
+            BedrockForms.Answer(text(b.label, player, ctx), b.tooltip?.let { text(it, player, ctx) }) { values ->
+                press(player, session, ctx, b.actions, values)
+            }
+        }.toMutableList()
         // A window's close button (Goodbye) is an answer too; chat conversations have none.
         if (style == DialogStyle.WINDOW) answers += BedrockForms.Answer(text(dialog.close ?: settings.defaultClose, player, ctx)) { values ->
             if (dialog.closeActions.isNotEmpty()) press(player, session, ctx, dialog.closeActions, values)
         }
-        BedrockForms.show(player, title, lines, fields, answers, null)
+        val closed: (() -> Unit)? = if (style == DialogStyle.WINDOW && dialog.closeActions.isNotEmpty()) {
+            { press(player, session, ctx, dialog.closeActions, emptyMap()) }
+        } else null
+        BedrockForms.show(player, title, lines, fields, answers, closed)
     }
 
     private fun input(spec: DialogInputSpec, player: Player, ctx: Context): DialogInput {
@@ -621,7 +632,9 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         dialogs.keys.filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest); b.buildFuture()
     }
     private val playerSuggestions = SuggestionProvider<CommandSourceStack> { _, b ->
-        Bukkit.getOnlinePlayers().map { it.name }.filter { it.lowercase().startsWith(b.remainingLowerCase) }.forEach(b::suggest); b.buildFuture()
+        Bukkit.getOnlinePlayers().map { it.name }.filter { it.lowercase().startsWith(b.remainingLowerCase.removePrefix("\"")) }
+            .forEach { b.suggest(StringArgumentType.escapeIfRequired(it)) }
+        b.buildFuture()
     }
     private fun CommandContext<CommandSourceStack>.str(name: String) = StringArgumentType.getString(this, name)
     private val CommandContext<CommandSourceStack>.sender: CommandSender get() = source.sender
@@ -631,10 +644,10 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         .then(Commands.literal("list").executes { ctx -> list(ctx.sender) })
         .then(Commands.literal("open").then(Commands.argument("dialog", StringArgumentType.word()).suggests(dialogSuggestions)
             .executes { ctx -> openCommand(ctx.sender, ctx.str("dialog"), null) }
-            .then(Commands.argument("player", StringArgumentType.word()).suggests(playerSuggestions)
+            .then(Commands.argument("player", StringArgumentType.string()).suggests(playerSuggestions)
                 .executes { ctx -> openCommand(ctx.sender, ctx.str("dialog"), ctx.str("player")) })))
         .then(Commands.literal("import").executes { ctx -> import(ctx.sender) })
-        .then(Commands.literal("memory").then(Commands.argument("player", StringArgumentType.word()).suggests(playerSuggestions)
+        .then(Commands.literal("memory").then(Commands.argument("player", StringArgumentType.string()).suggests(playerSuggestions)
             .executes { ctx -> memoryShow(ctx.sender, ctx.str("player")) }
             .then(Commands.literal("set").then(Commands.argument("flag", StringArgumentType.word())
                 .executes { ctx -> memoryEdit(ctx.sender, ctx.str("player")) { memory.set(it, ctx.str("flag")) } }))
@@ -655,8 +668,20 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     private fun list(sender: CommandSender): Int {
         if (dialogs.isEmpty()) { sender.say("No dialogs yet. Add them to plugins/FemMobs/dialogs/*.yml, then /femmobs reload."); return 1 }
+        val sorted = dialogs.values.sortedWith(compareBy({ it.file }, { it.id }))
+        if (sender is Player && Bedrock.isBedrock(sender)) {
+            val buttons = sorted.map { d ->
+                val meta = "${d.file} · ${(d.style ?: settings.style).name.lowercase()} · ${d.buttons.size} button(s)" +
+                    if (d.inputs.isNotEmpty()) " · ${d.inputs.size} field(s)" else ""
+                BedrockForms.Button(d.id, meta) {
+                    sender.scheduler.run(plugin, { open(sender, d.id, Context(null)) }, null)
+                }
+            }
+            BedrockForms.simple(sender, "Dialogs (${dialogs.size})", "Tap a dialog to preview it.", buttons)
+            return 1
+        }
         sender.sendMessage(Msg.line("Dialogs (${dialogs.size})", Msg.Tone.INFO))
-        dialogs.values.sortedWith(compareBy({ it.file }, { it.id })).forEach { d ->
+        sorted.forEach { d ->
             sender.sendMessage(Msg.entry(d.id, "${d.file} · ${(d.style ?: settings.style).name.lowercase()} · ${d.buttons.size} button(s)" +
                 (if (d.inputs.isNotEmpty()) " · ${d.inputs.size} field(s)" else ""),
                 "/dialog open ${d.id}", run = true, hover = "Click to try it"))
@@ -664,10 +689,16 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         return 1
     }
 
+    private fun findOnlinePlayer(name: String): Player? =
+        Bukkit.getPlayerExact(name) ?: Bukkit.getOnlinePlayers().firstOrNull { it.name.equals(name, ignoreCase = true) }
+
     private fun openCommand(sender: CommandSender, id: String, playerName: String?): Int {
         if (id !in dialogs) { sender.say("Unknown dialog '$id'. See /dialog list."); return 0 }
-        val target = playerName?.let { Bukkit.getPlayerExact(it) } ?: sender as? Player
-            ?: run { sender.say(if (playerName != null) "Player '$playerName' isn't online." else "Name an online player."); return 0 }
+        val target = if (playerName != null) {
+            findOnlinePlayer(playerName) ?: run { sender.say("Player '$playerName' isn't online."); return 0 }
+        } else {
+            sender as? Player ?: run { sender.say("Name an online player."); return 0 }
+        }
         target.scheduler.run(plugin, { open(target, id, Context(null)) }, null)
         return 1
     }
@@ -675,7 +706,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     /** An online player, a player who joined before, or a UUID. */
     private fun offline(sender: CommandSender, name: String): UUID? =
         runCatching { UUID.fromString(name) }.getOrNull()
-            ?: (Bukkit.getPlayerExact(name) ?: Bukkit.getOfflinePlayerIfCached(name))?.uniqueId
+            ?: (findOnlinePlayer(name) ?: Bukkit.getOfflinePlayerIfCached(name))?.uniqueId
             ?: run { sender.say("Unknown player '$name' (never joined). A UUID works too."); null }
 
     private fun memoryShow(sender: CommandSender, name: String): Int {

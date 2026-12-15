@@ -28,6 +28,10 @@ The builder shows one part at a time. Click a part in the step bar to jump to it
 6. **Trades**: add, edit, reorder, or remove trades. For each trade, hold an item and click **Use hand** to set **Cost 1**, optional **Cost 2**, and **Result**. The item is copied exactly, including amount, name, lore, enchantments, and custom plugin items. Each trade also has **Uses** (unlimited by default, because summoned traders can't restock), **Villager XP**, and **Fixed price** (on by default: reputation, discounts, and demand never change the price).
 7. **Review**: summary, **Save**, and **Spawn preview** (spawns the draft without saving).
 
+## Bedrock admins (Geyser and Floodgate)
+
+Bedrock admins can't click chat buttons, so when **Geyser** or **Floodgate** is installed, `/villager`, `/villager list`, `/villager create <name>`, and `/villager edit <name>` automatically open native Bedrock forms instead: choose type, profession, biome look, level, name, behavior toggles, and trades (still copying held items from your main hand) without typing `/villager b ...` commands.
+
 ## Saving
 
 Drafts live in memory until you save or discard them. Saved traders are written to `plugins/FemMobs/traders.yml`; items are stored in Paper's binary item format so they come back exactly, which is why trades are edited in-game rather than in the file.

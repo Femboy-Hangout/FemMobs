@@ -6,7 +6,11 @@ folia-supported: true
 description: Arena wave spawning for the Forsaken mobs.
 dependencies:
   server:
-    # Optional: Bedrock players (Geyser) get dialogs as Bedrock forms (BedrockForms.kt).
+    # Optional: Bedrock players get forms and Bedrock-friendly NPC cues via Geyser or Floodgate (BedrockForms.kt).
+    Geyser-Spigot:
+      load: BEFORE
+      required: false
+      join-classpath: true
     floodgate:
       load: BEFORE
       required: false

@@ -75,8 +75,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     @Volatile private lateinit var settings: Settings
     private var ownsAdminPermission = false
-    private lateinit var traders: TraderFeature
-    private lateinit var events: EventFeature
+    internal lateinit var traders: TraderFeature
+    internal lateinit var events: EventFeature
     private lateinit var bosses: BossFeature
     private lateinit var loot: BossLootFeature
     internal lateinit var fights: FightRecorder
@@ -241,6 +241,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         sender.sendMessage(Msg.detail("Structure respawns ${if (settings.structures.enabled) "on" else "off"}: " +
             "${structures.activeCount} active, ${structures.aliveTotal}/${settings.structures.maxMobsTotal} mobs, ${structures.restingCount} resting"))
         sender.sendMessage(Msg.detail("Mob stacking ${if (settings.stacking.enabled) "on" else "off"}"))
+        sender.sendMessage(Msg.detail("Bedrock support: ${Bedrock.summary()}"))
         return Command.SINGLE_SUCCESS
     }
 
@@ -1376,7 +1377,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     }
 
     /** Spawns a profile a few blocks in front of the player, facing them. Not tied to any event. */
-    private fun spawnInFront(player: Player, profile: MobProfile, amount: Int) {
+    internal fun spawnInFront(player: Player, profile: MobProfile, amount: Int) {
         val count = amount.coerceAtMost(settings.maxMobs)
         spawnInFront(player, profile.name, count) { location ->
             spawnProfile(profile, location) { it.addScoreboardTag(FREE_SPAWN_TAG) }
@@ -1424,6 +1425,14 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     // ---------------------------------------------------------------- menus
 
     internal fun openMainMenu(player: Player) {
+        if (Bedrock.isBedrock(player)) {
+            BedrockAdminForms.openMainMenu(this, player)
+            return
+        }
+        openChestMainMenu(player)
+    }
+
+    internal fun openChestMainMenu(player: Player) {
         val menu = Menu(3, "FemMobs")
         val bossBattles = settings.events.values.count { it.difficulty == Difficulty.BOSS }
         menu.set(10, Menu.icon(Material.IRON_SWORD, "Events", lore = listOf(
@@ -1691,20 +1700,25 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isSuccess
 
     /** Sets one config value (a toggle), saves config.yml and applies it without stopping running events. */
-    internal fun setConfigValue(sender: CommandSender, path: String, value: Any, done: String) {
+    internal fun setConfigValue(sender: CommandSender, path: String, value: Any, done: String) =
+        setConfigValues(sender, mapOf(path to value), done)
+
+    /** Sets multiple config values atomically on the global scheduler, saving and applying once. */
+    internal fun setConfigValues(sender: CommandSender, updates: Map<String, Any>, done: String) {
+        if (updates.isEmpty()) return
         Bukkit.getGlobalRegionScheduler().execute(this) {
-            val old = config.get(path)
+            val previous = updates.keys.associateWith { config.get(it) }
             try {
-                config.set(path, value)
+                updates.forEach { (path, value) -> config.set(path, value) }
                 settings = loadSettings()
                 saveConfigFile()
                 structures.applySettings()
                 stacker.applySettings()
                 tell(sender, done)
             } catch (e: Exception) {
-                config.set(path, old)
-                logger.warning("Couldn't change $path: ${e.message}")
-                tell(sender, "Couldn't change $path: ${e.message}")
+                previous.forEach { (path, old) -> config.set(path, old) }
+                logger.warning("Couldn't update config (${updates.keys.joinToString(", ")}): ${e.message}")
+                tell(sender, "Couldn't save changes: ${e.message}")
             }
         }
     }
