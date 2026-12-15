@@ -128,6 +128,7 @@ Conditions (`if:` on lines, buttons, fields and redirects; a list means all of t
 | `chance 25%` | random |
 | `match {color} = red` | two texts are equal after placeholders (ignoring case) |
 | `quest-npc` | the NPC gives out a FemQuests questline |
+| `bedrock` (or `geyser`) | the player is connected on Bedrock Edition (via Geyser or Floodgate) |
 
 ### Memory
 
@@ -141,8 +142,15 @@ Conditions (`if:` on lines, buttons, fields and redirects; a list means all of t
 
  `close` (close button label), `close-actions`, `columns` (buttons per row), `can-close-with-escape`, and `width` on buttons and fields.
 
-### Bedrock players
+### Bedrock players (Geyser and Floodgate)
 
+FemMobs supports Bedrock players when **Geyser-Spigot**, **Floodgate**, or both are installed (Geyser-only standalone servers, Bedrock players using Java accounts through Geyser, and Floodgate-only backend servers behind Velocity/BungeeCord are all detected automatically). `/femmobs status` shows which bridges are active, and `/npc debug <player>` shows whether a player is detected as Java or Bedrock (with device/input info when available).
+
+- **Dialogs as Bedrock forms:** Bedrock players can't click chat answers or open Java dialog windows, so any dialog with answers or fields opens as a native Bedrock form, whatever its `style`: the dialog's title, its lines and footer as the text, and one button per answer (with each button's `tooltip:` shown as a gray subtitle line). A window's close button (`close:`) is the last button, dismissing a window form runs its `close-actions`, and the `close` action closes the player's open Bedrock form. Fields come first in a custom form (text boxes, dropdowns, toggles and sliders), then the answers; with only one answer, submitting the fields picks it. Colours map to the nearest Minecraft colour, since Bedrock forms have no hex colours. Lines with nothing to answer stay in chat. `/dialog list` also opens as a tappable form for Bedrock admins.
+- **Branching on client type:** Use `if: bedrock` or `if: "!bedrock"` on lines, buttons, fields, or redirects when you want different wording or actions for Bedrock vs Java players.
+- **NPC interaction and skins:** Bedrock touch/controller clients often tap (attack) mannequin NPCs instead of right-clicking, so left-clicking an NPC also talks to it for Bedrock players (`npcs.bedrock-left-click: true` in `config.yml`). Java players still only interact with right-click. When a Bedrock admin runs `/npc create`, FemMobs uses their loaded skin texture (or the default skin) rather than their prefixed Floodgate username.
+- **Floodgate usernames in commands:** `/npc debug <player>`, `/dialog open <dialog> [player]`, and `/dialog memory <player>` accept quoted names for Floodgate prefixes or spaces (e.g. `"*Steve"`).
+- **Without Geyser or Floodgate:** Everyone gets the normal Java dialogs and behaviour. FemQuests' own conversations (`quest`) come from FemQuests, not from these dialogs.
 Bedrock players (through Geyser) can't click chat answers, so with **Floodgate** installed on the server they get a dialog that has answers or fields as a Bedrock form instead, whatever its `style`: the dialog's title, its lines and footer as the text, and one button per answer. A window's close button (`close:`) is the last button. Fields come first in a form of their own (text boxes, dropdowns, toggles and sliders), then the answers; with only one answer, submitting the fields picks it. Colours show as the nearest Minecraft colour, since Bedrock forms have no hex colours, and button tooltips aren't shown. If a form can't be sent, they get a chest menu instead: the dialog's lines on a book in the top row and one slot per answer (fields keep their starting values). The log says at start-up whether Bedrock forms are on, and warns once if Floodgate can't be used. Lines with nothing to answer stay in chat. Without Floodgate, everyone gets the normal dialogs. FemQuests' own conversations (`quest`) come from FemQuests, not from these dialogs.
 
 ## Quest NPCs (FemQuests)
@@ -172,4 +180,4 @@ FemQuests then uses this NPC's real position in its "return to Jack (x, y, z)" m
 
 ### Finding them again
 
- when a player has a quest ready to turn in, that quest's NPC glows for them (only them), in gold by default, so it's easy to spot from a distance. It stops once the quest is handed in. `npcs.glow-when-quest-ready` and `npcs.quest-ready-glow-color` in config.yml; needs FemQuests 1.6.2 or newer.
+When a player has a quest ready to turn in, that quest's NPC glows for them (only them), in gold by default, so it's easy to spot from a distance. It stops once the quest is handed in. Because Bedrock Edition has no glowing outline shader, Bedrock players (with Geyser or Floodgate) see a per-player colored particle cue above quest-ready NPCs instead. Controlled by `npcs.glow-when-quest-ready`, `npcs.quest-ready-glow-color`, and `npcs.bedrock-quest-ready-particles` in `config.yml`; needs FemQuests 1.6.2 or newer.

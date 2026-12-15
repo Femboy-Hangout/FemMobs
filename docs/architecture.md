@@ -18,6 +18,8 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + messages.yml)
    ├─ StackFeature      Stacker.kt        mob stacking
    ├─ TraderFeature     TraderFeature.kt  /villager builder (Trader.kt: data and traders.yml)
    ├─ NpcFeature        NpcFeature.kt     packet NPCs (Npc.kt: data and npcs.yml; NpcPackets.kt: the packet entity;
+   │                                       Skins.kt: MineSkin uploads), QuestBridge to FemQuests, Bedrock ready cues
+   ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags
    │                                       Skins.kt: MineSkin uploads), QuestBridge to FemQuests
    ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags (BedrockForms.kt: the same dialogs
    │                                       as Bedrock forms through Floodgate, which is optional
@@ -25,7 +27,7 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + messages.yml)
    └─ SimulationFeature Simulation.kt     /femmobs simulate balance tests
 ```
 
-Shared pieces: `MobProfile.kt` (a mob profile and how it's applied to an entity, including custom looks), `ChatMessages.kt` (`messages.yml`), `Msg.kt` (chat formatting), `Menu.kt` (chest menus with click handlers).
+Shared pieces: `MobProfile.kt` (a mob profile and how it's applied to an entity, including custom looks), `ChatMessages.kt` (`messages.yml`), `Msg.kt` (chat formatting), `Menu.kt` (chest menus with click handlers), `BedrockForms.kt` (optional Geyser-Spigot + Floodgate detection and Cumulus form builders, isolated so neither bridge is required at runtime), `BedrockAdminForms.kt` (Bedrock forms for `/femmobs gui` and the `/villager` trader builder).
 
 ## Threads (Folia)
 

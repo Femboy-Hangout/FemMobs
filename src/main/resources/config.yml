@@ -1698,8 +1698,8 @@ mob-stacking:
 dialogs:
   # chat = the NPC's lines in chat with clickable [ answers ], exactly like FemQuests' conversations;
   # window = Paper's dialog screen with buttons and fields (Minecraft 1.21.6+). Each dialog can pick its own
-  # with style:. The bus driver's travel menu is a chat conversation. With Floodgate installed, Bedrock players
-  # get dialogs with answers as Bedrock forms instead (they can't click chat).
+  # with style:. The bus driver's travel menu is a chat conversation. With Geyser or Floodgate installed, Bedrock
+  # players get dialogs with answers or fields as native Bedrock forms instead (they can't click chat).
   default-style: chat
   # How long a dialog's buttons keep working after it opened.
   answer-timeout-seconds: 300
@@ -1717,6 +1717,12 @@ npcs:
   # easy to find them again. Only that player sees the glow. Any Minecraft color name.
   glow-when-quest-ready: true
   quest-ready-glow-color: gold
+  # Bedrock Edition has no glowing outline effect. When true, Bedrock players (via Geyser or Floodgate) see a
+  # per-player colored particle cue above NPCs with a quest ready to turn in.
+  bedrock-quest-ready-particles: true
+  # Bedrock touch/controller clients often tap (attack) mannequin NPCs instead of right-clicking. When true,
+  # left-clicking an NPC also talks to it for Bedrock players; Java players still only interact with right-click.
+  bedrock-left-click: true
   # Optional. Image skins (miner.png) are uploaded to MineSkin once; that works without a key. A free key
   # from https://account.mineskin.org raises the rate limit if you add many skins at once.
   mineskin-api-key: ""
