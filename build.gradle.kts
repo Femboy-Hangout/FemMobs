@@ -5,8 +5,7 @@ plugins {
 }
 
 group = "dev.femmobs"
-version = "2.5.0"
-version = "2.4.4"
+version = "2.5.1"
 
 repositories {
     mavenCentral()
