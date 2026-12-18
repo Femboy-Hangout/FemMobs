@@ -115,7 +115,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     private fun overview(sender: CommandSender) {
         val draft = (sender as? Player)?.let { drafts[it.uniqueId] }
         if (draft != null) { render(sender, draft); return }
-        if (sender is Player && Bedrock.isBedrock(sender)) {
+        if (sender is Player && Bedrock.isBedrock(sender) && BedrockForms.usable()) {
             BedrockAdminForms.openTraderList(plugin, sender)
             return
         }
@@ -131,7 +131,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     }
 
     private fun list(sender: CommandSender) {
-        if (sender is Player && Bedrock.isBedrock(sender)) {
+        if (sender is Player && Bedrock.isBedrock(sender) && BedrockForms.usable()) {
             BedrockAdminForms.openTraderList(plugin, sender)
             return
         }
@@ -323,7 +323,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         else listOf(Step.TYPE, Step.BEHAVIOR, Step.TRADES, Step.REVIEW)
 
     private fun render(player: Player, draft: Draft) {
-        if (Bedrock.isBedrock(player)) {
+        if (Bedrock.isBedrock(player) && BedrockForms.usable()) {
             BedrockAdminForms.openTraderBuilder(plugin, player, draft)
             return
         }

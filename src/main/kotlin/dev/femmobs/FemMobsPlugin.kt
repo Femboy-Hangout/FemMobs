@@ -1428,7 +1428,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     // ---------------------------------------------------------------- menus
 
     internal fun openMainMenu(player: Player) {
-        if (Bedrock.isBedrock(player)) {
+        if (Bedrock.isBedrock(player) && BedrockForms.usable()) {
             BedrockAdminForms.openMainMenu(this, player)
             return
         }

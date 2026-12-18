@@ -198,6 +198,18 @@ object BedrockForms {
 
     fun text(component: Component): String = legacy.serialize(component)
 
+    /**
+     * Whether FemMobs can build Bedrock forms at all (it reaches Geyser/Floodgate's Cumulus classes). Checked once;
+     * the admin menus use it to fall back to their chest menus instead of failing when it can't.
+     */
+    fun usable(): Boolean = usable
+    private val usable: Boolean by lazy {
+        try { SimpleForm.builder(); true } catch (e: Throwable) {
+            Bedrock.warn("cumulus", "Couldn't use Bedrock forms (Cumulus classes); Bedrock players get chest menus instead", e)
+            false
+        }
+    }
+
     /** One answer button: its text, optional subtitle (e.g. tooltip), and action with any field values. */
     class Answer(val label: Component, val subtext: Component? = null, val pick: (Map<String, String>) -> Unit)
 
@@ -223,14 +235,16 @@ object BedrockForms {
             buttons(player, title, text, answers, emptyMap(), closed)
             return
         }
-        val sent = custom(player, legacy.serialize(title), text.joinToString("\n") { legacy.serialize(it) }, usableFields, { values ->
-            // Nothing to choose between: submitting is the answer.
-            when (answers.size) {
-                0 -> closed?.invoke()
-                1 -> answers[0].pick(values)
-                else -> buttons(player, title, emptyList(), answers, values, closed)
-            }
-        }, closed)
+        val sent = attempt(player, "custom") {
+            custom(player, legacy.serialize(title), text.joinToString("\n") { legacy.serialize(it) }, usableFields, { values ->
+                // Nothing to choose between: submitting is the answer.
+                when (answers.size) {
+                    0 -> closed?.invoke()
+                    1 -> answers[0].pick(values)
+                    else -> buttons(player, title, emptyList(), answers, values, closed)
+                }
+            }, closed)
+        }
         // No form: a chest menu can't hold fields, so they keep their starting values.
         if (!sent) chest(player, title, text, answers, usableFields.associate { it.key to it.initialValue() })
     }
@@ -243,6 +257,20 @@ object BedrockForms {
     }
 
     private fun buttons(player: Player, title: Component, text: List<Component>, answers: List<Answer>, values: Map<String, String>, closed: (() -> Unit)?) {
+        if (!attempt(player, "simple") { buttonForm(player, title, text, answers, values, closed) }) chest(player, title, text, answers, values)
+    }
+
+    /**
+     * Runs [send], which builds and sends a form; false if it couldn't. Building touches Geyser/Floodgate's Cumulus
+     * classes, so if FemMobs can't reach them this throws (NoClassDefFoundError) before anything is sent: catch that
+     * too, so the player still gets the chest menu and the log says why, once.
+     */
+    private fun attempt(player: Player, kind: String, send: () -> Boolean): Boolean = try { send() } catch (e: Throwable) {
+        Bedrock.warn("build-$kind", "Couldn't build a Bedrock form for ${player.name}; they get a chest menu instead", e)
+        false
+    }
+
+    private fun buttonForm(player: Player, title: Component, text: List<Component>, answers: List<Answer>, values: Map<String, String>, closed: (() -> Unit)?): Boolean {
         val form = SimpleForm.builder()
             .title(legacy.serialize(title))
             .content(text.joinToString("\n") { legacy.serialize(it) })
@@ -251,7 +279,7 @@ object BedrockForms {
         }
         form.validResultHandler { response -> answers.getOrNull(response.clickedButtonId())?.pick?.invoke(values) }
         if (closed != null) form.closedOrInvalidResultHandler(Runnable { closed() })
-        if (!send(player, form.build())) chest(player, title, text, answers, values)
+        return send(player, form.build())
     }
 
     /**

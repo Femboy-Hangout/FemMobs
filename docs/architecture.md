@@ -23,7 +23,7 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + messages.yml)
    └─ SimulationFeature Simulation.kt     /femmobs simulate balance tests
 ```
 
-Shared pieces: `MobProfile.kt` (a mob profile and how it's applied to an entity, including custom looks), `ChatMessages.kt` (`messages.yml`), `Msg.kt` (chat formatting), `Menu.kt` (chest menus with click handlers), `BedrockForms.kt` (optional Geyser-Spigot + Floodgate detection and Cumulus form builders, isolated so neither bridge is required at runtime), `BedrockAdminForms.kt` (Bedrock forms for `/femmobs gui` and the `/villager` trader builder).
+Shared pieces: `MobProfile.kt` (a mob profile and how it's applied to an entity, including custom looks), `ChatMessages.kt` (`messages.yml`), `Msg.kt` (chat formatting), `Menu.kt` (chest menus with click handlers), `BedrockForms.kt` (optional Geyser-Spigot + Floodgate detection and Cumulus form builders, isolated so neither bridge is required at runtime; a form that throws while being built falls back to the chest menu, and `BedrockForms.usable()` sends the admin menus to their chest versions when Cumulus can't be reached), `BedrockAdminForms.kt` (Bedrock forms for `/femmobs gui` and the `/villager` trader builder).
 
 ## Threads (Folia)
 
