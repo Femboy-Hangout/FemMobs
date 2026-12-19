@@ -16,7 +16,7 @@ class MessageKeysTest {
     private val adminLiteral = Regex("\"(admin(?:\\.[a-z0-9-]+)+)\"")
     /** Msg.commandText("/syntax", "key"): the key is the second argument. */
     private val commandLiteral = Regex("commandText\\(\\s*\"[^\"]*\",\\s*\"([a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+)\"")
-    private val literal = Regex("\\b(?:reply|text|detailText|commandText|parse|plain|raw|tellText|keyEntry)\\(\\s*\"([a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+)\"")
+    private val literal = Regex("\\b(?:reply|text|detailText|commandText|parse|plain|raw|tellText|t|tone|isOff)\\(\\s*\"([a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+)\"")
 
     @Test
     fun `every key the code uses is in the bundled messages yml`() {
@@ -44,6 +44,23 @@ class MessageTextTest {
         kotlin.test.assertEquals("Close mobs of the same kind merge\ninto one (\"x5 Zombie\"). Never event mobs.", t("admin.menu.world.stacking-about"))
         kotlin.test.assertEquals("  ❤ 120/300", Texts.plain("boss-bar-health", "health" to 120, "max" to 300))
         kotlin.test.assertEquals("on", onOffText(true))
+        kotlin.test.assertEquals("FemMobs • Events (1/2)", t("admin.menu.sub-title", "title" to "Events") + t("admin.menu.page", "page" to 1, "pages" to 2))
+        kotlin.test.assertEquals("Hard invasion · Idle", t("admin.bedrock.event-idle", "kind" to t("admin.menu.event.invasion", "difficulty" to "Hard")))
+        kotlin.test.assertEquals("━━━ Trader 'bob' ━━━ ", t("admin.traders.header", "trader" to "bob"))
+        kotlin.test.assertEquals("Editing trade #1. Hold an item and click [Use hand].", t("admin.traders.editing", "number" to 1, "button" to "[Use hand]"))
+        kotlin.test.assertEquals("10 minutes", EventFeature.humanTime(600))
+        kotlin.test.assertEquals("1 second", EventFeature.humanTime(1))
+        kotlin.test.assertEquals("2 min 5 s", EventFeature.humanTime(125))
+        kotlin.test.assertEquals("4x Emerald, 3 XP levels",
+            listOf("give <p> minecraft:emerald 4", "xp add <p> 3 levels").mapNotNull(RewardCommands::describe).joinToString(", "))
+    }
+
+    @Test
+    fun `a text set to nothing is off`() {
+        val yaml = YamlConfiguration().apply { load(File("src/main/resources/messages.yml")); set("stacking.rename-refused", "") }
+        Texts.useForTests(yaml)
+        try { kotlin.test.assertTrue(Texts.isOff("stacking.rename-refused")); kotlin.test.assertFalse(Texts.isOff("stacking.name")) }
+        finally { Texts.useForTests(YamlConfiguration().apply { load(File("src/main/resources/messages.yml")) }) }
     }
 
     @Test

@@ -67,7 +67,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     /** "5x Emerald + 1x Book → 1x Enchanted Book" in plain text, for menus. */
     fun tradeText(trade: TradeSpec): String {
-        fun item(stack: ItemStack?) = stack?.let { "${it.amount}x " + PlainTextComponentSerializer.plainText().serialize(it.effectiveName()) } ?: "?"
+        fun item(stack: ItemStack?) = stack?.let { t("units.item", "amount" to it.amount, "item" to PlainTextComponentSerializer.plainText().serialize(it.effectiveName())) } ?: "?"
         return item(trade.cost1) + (trade.cost2?.let { " + " + item(it) } ?: "") + " → " + item(trade.result)
     }
 

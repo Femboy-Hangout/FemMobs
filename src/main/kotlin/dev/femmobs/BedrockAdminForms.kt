@@ -417,7 +417,7 @@ object BedrockAdminForms {
         val trade = spec.trades.getOrNull(index) ?: return openTraderTradesList(plugin, player, draft)
         val n = index + 1
         fun itemDesc(stack: ItemStack?, empty: String) = stack?.let {
-            "${it.amount}x ${PlainTextComponentSerializer.plainText().serialize(it.effectiveName())}"
+            t("units.item", "amount" to it.amount, "item" to PlainTextComponentSerializer.plainText().serialize(it.effectiveName()))
         } ?: empty
         val uses = if (trade.maxUses == TradeSpec.UNLIMITED) t("admin.bedrock.unlimited") else "${trade.maxUses}"
         val content = buildString {

@@ -117,7 +117,7 @@ class EventSpec(
     val exact: Boolean get() = roster.first().amount != null
 
     fun rosterText(): String =
-        if (exact) roster.joinToString(", ") { "${it.amount}x ${it.profile.name}" }
+        if (exact) roster.joinToString(", ") { t("units.item", "amount" to it.amount, "item" to it.profile.name) }
         else roster.joinToString(", ") { "${it.profile.name} (${it.weight * 100 / roster.sumOf { r -> r.weight }}%)" }
 
     fun pickProfile(): MobProfile {
@@ -1178,9 +1178,9 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             val minutes = seconds / 60
             val rest = seconds % 60
             return when {
-                minutes == 0L -> "$rest second${if (rest == 1L) "" else "s"}"
-                rest == 0L -> "$minutes minute${if (minutes == 1L) "" else "s"}"
-                else -> "$minutes min $rest s"
+                minutes == 0L -> t(if (rest == 1L) "units.second" else "units.seconds", "n" to rest)
+                rest == 0L -> t(if (minutes == 1L) "units.minute" else "units.minutes", "n" to minutes)
+                else -> t("units.minutes-seconds", "m" to minutes, "s" to rest)
             }
         }
 
@@ -1250,12 +1250,13 @@ object RewardCommands {
             "give" -> {
                 val id = args.getOrNull(2)?.substringBefore('[')?.substringBefore('{')?.substringAfter(':') ?: return null
                 val name = id.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
-                "${args.getOrNull(3)?.toIntOrNull() ?: 1}x $name"
+                t("units.item", "amount" to (args.getOrNull(3)?.toIntOrNull() ?: 1), "item" to name)
             }
             "xp", "experience" -> {
                 if (args.getOrNull(1)?.lowercase() != "add") return null
                 val amount = args.getOrNull(3)?.toIntOrNull() ?: return null
-                if (args.getOrNull(4)?.lowercase() == "levels") "$amount XP level${if (amount == 1) "" else "s"}" else "$amount XP"
+                if (args.getOrNull(4)?.lowercase() == "levels") t(if (amount == 1) "units.xp-level" else "units.xp-levels", "amount" to amount)
+                else t("units.xp", "amount" to amount)
             }
             else -> null
         }

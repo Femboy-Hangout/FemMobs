@@ -46,6 +46,9 @@ object Texts {
     /** For tests: use [yaml] as both copies. */
     internal fun useForTests(yaml: YamlConfiguration) { bundled = yaml; server = yaml }
 
+    /** A text the server set to "" (turned off): [Msg] helpers that send a line send nothing. */
+    fun isOff(key: String): Boolean = raw(key).isEmpty()
+
     /** The text at [key]: the server's, else the jar's. A key in neither (a bug the tests catch) reads as itself. */
     fun raw(key: String): String = server.getString(key) ?: bundled.getString(key) ?: key
 

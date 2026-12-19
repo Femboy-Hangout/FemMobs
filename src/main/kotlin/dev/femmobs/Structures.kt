@@ -273,8 +273,8 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
             val type = s.byStructure[site.structure] ?: continue
             // Creative and spectator players don't bring mobs; say so once, so it doesn't look broken.
             if (watching) {
-                if (creativeTold.add("${site.id}|${player.uniqueId}")) player.sendMessage(Msg.text("structures.creative-mode",
-                    "structure" to type.name, "mode" to player.gameMode.name.lowercase(), tone = Msg.Tone.MUTED))
+                if (creativeTold.add("${site.id}|${player.uniqueId}")) player.reply("structures.creative-mode",
+                    "structure" to type.name, "mode" to player.gameMode.name.lowercase(), tone = Msg.Tone.MUTED)
                 continue
             }
             val readyAt = cooldowns[site.id]

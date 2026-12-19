@@ -1837,8 +1837,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     }
 
     /** [tell] for a messages.yml text (see [Msg.text]). */
-    internal fun tellText(sender: CommandSender, key: String, vararg placeholders: Pair<String, Any?>, tone: Msg.Tone? = null) =
-        tell(sender, Msg.text(key, *placeholders, tone = tone))
+    internal fun tellText(sender: CommandSender, key: String, vararg placeholders: Pair<String, Any?>, tone: Msg.Tone? = null) {
+        if (!Texts.isOff(key)) tell(sender, Msg.text(key, *placeholders, tone = tone))
+    }
 
     private fun isFolia(): Boolean =
         runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isSuccess

@@ -1380,7 +1380,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
             if (entity.uniqueId == run.bossId) {
                 run.bossDead = true
                 notify(run, "boss-defeated", Placeholder.unparsed("mob", plugin.profileOf(entity)?.name ?: entity.name),
-                    Placeholder.unparsed("killer", killer?.name ?: "the party"))
+                    Placeholder.unparsed("killer", killer?.name ?: t("instances.the-party")))
             }
         }
         // Key drops from bosses, anywhere.
@@ -1647,9 +1647,9 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
     }
 
     private fun duration(seconds: Long): String = when {
-        seconds >= 3600 -> "${seconds / 3600}h ${seconds % 3600 / 60}m"
-        seconds >= 60 -> "${seconds / 60}m ${seconds % 60}s"
-        else -> "${seconds}s"
+        seconds >= 3600 -> t("units.short-hours", "h" to seconds / 3600, "m" to seconds % 3600 / 60)
+        seconds >= 60 -> t("units.short-minutes", "m" to seconds / 60, "s" to seconds % 60)
+        else -> t("units.short-seconds", "s" to seconds)
     }
 
     // ---------------------------------------------------------------- commands

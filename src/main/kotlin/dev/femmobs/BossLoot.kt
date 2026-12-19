@@ -227,7 +227,7 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
             Placeholder.unparsed("mob", mob),
             Placeholder.unparsed("count", left.sumOf { it.amount }.toString()),
             Placeholder.unparsed("seconds", s.freeAfterSeconds.toString()),
-            Placeholder.unparsed("items", drops.joinToString(", ") { "${it.amount}x ${plainName(it)}" }),
+            Placeholder.unparsed("items", drops.joinToString(", ") { t("units.item", "amount" to it.amount, "item" to plainName(it)) }),
         )))
     }
 
@@ -248,7 +248,7 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
             Placeholder.unparsed("player", winner.name),
             Placeholder.unparsed("mob", name),
             Placeholder.unparsed("percent", (share * 100).roundToInt().toString()),
-            Placeholder.unparsed("reason", if (s.mode == LootMode.LAST_HIT) "landed the final blow" else "dealt the most damage"),
+            Placeholder.unparsed("reason", t(if (s.mode == LootMode.LAST_HIT) "boss-loot-reason-last-hit" else "boss-loot-reason-damage")),
         ))
         damagers.mapNotNull(Bukkit::getPlayer).forEach { player -> player.scheduler.run(plugin, { player.sendMessage(line) }, null) }
     }

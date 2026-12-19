@@ -106,6 +106,8 @@ object Msg {
 /** Sends a styled `[FemMobs]` line; the tone (success, error, info) is picked from the wording. */
 fun CommandSender.say(text: String) = sendMessage(Msg.auto(text))
 
-/** Sends [key] from messages.yml as a `[FemMobs]` line (see [Msg.text]). */
-fun CommandSender.reply(key: String, vararg placeholders: Pair<String, Any?>, tone: Msg.Tone? = null) =
+/** Sends [key] from messages.yml as a `[FemMobs]` line (see [Msg.text]); nothing when the server set it to "". */
+fun CommandSender.reply(key: String, vararg placeholders: Pair<String, Any?>, tone: Msg.Tone? = null) {
+    if (Texts.isOff(key)) return
     sendMessage(Msg.text(key, *placeholders, tone = tone))
+}

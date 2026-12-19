@@ -70,6 +70,9 @@ boss-loot-received: "<gray>The loot of <white><mob></white> is in your inventory
 boss-loot-shared: "<gray>Your share of <white><mob></white>'s loot is in your inventory: <white><items></white>.</gray>"
 # Their inventory was full: <count> item(s) dropped at their feet, theirs alone for <seconds>s. <mob>, <count>, <seconds>.
 boss-loot-full: "<gray>Your inventory is full: <white><count></white> item(s) from <white><mob></white> dropped at your feet. Only you can pick them up for <white><seconds></white>s.</gray>"
+# <reason> in boss-loot-given, by boss-loot.mode.
+boss-loot-reason-damage: "dealt the most damage"
+boss-loot-reason-last-hit: "landed the final blow"
 # Action bar when a player tries to place a block or empty a bucket near a living boss (boss-loot.no-building-radius).
 # "" turns it off (they're still stopped).
 boss-no-building: "<red>You can't build during a boss fight.</red>"
@@ -88,10 +91,26 @@ structures:
   # Once to a creative or spectator player who walks into one. <mode> (creative, spectator).
   creative-mode: "You're in a <structure>, but in <mode> mode: its mobs only come for players in survival or adventure."
 
+# How times and amounts are written inside other texts: <time> in announcements, <items> in rewards and loot.
+units:
+  second: "<n> second"
+  seconds: "<n> seconds"
+  minute: "<n> minute"
+  minutes: "<n> minutes"
+  minutes-seconds: "<m> min <s> s"
+  # The short form instances use (cooldowns, time left, how long a clear took).
+  short-hours: "<h>h <m>m"
+  short-minutes: "<m>m <s>s"
+  short-seconds: "<s>s"
+  item: "<amount>x <item>"
+  xp: "<amount> XP"
+  xp-level: "<amount> XP level"
+  xp-levels: "<amount> XP levels"
+
 # Mob stacking (mob-stacking: in config.yml). The name above a stack. <count>, <mob> (the mob's own name).
 stacking:
   name: "<gold>x<count></gold> <mob>"
-  # A player tried to use a name tag on a stack.
+  # A player tried to use a name tag on a stack. "" turns it off (it's still refused).
   rename-refused: "You can't name a stack of mobs. Kill it down to one first."
 
 # NPC conversations (dialogs/). How they look is set under dialogs: in config.yml.
@@ -163,8 +182,9 @@ instances:
   wave-cleared: "<green>Wave cleared. The next one is coming…</green>"
   # <mob> = the boss's name.
   boss: "<dark_red><bold>☠ <mob></bold> has appeared!</dark_red>"
-  # <mob>, <killer> (who landed the last hit).
+  # <mob>, <killer> (who landed the last hit, or the-party when it wasn't a player).
   boss-defeated: "<gold>☠ <white><mob></white> was defeated by <white><killer></white>!</gold>"
+  the-party: "the party"
   # After a death. <lives> = respawns left.
   lives: "<gray>Lives left: <white><lives></white></gray>"
   last-life: "<red>This is your last life!</red>"
