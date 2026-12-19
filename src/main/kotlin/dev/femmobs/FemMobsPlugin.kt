@@ -1822,6 +1822,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         player.scheduler.run(this, { menu.click(player, slot, click) }, null)
     }
 
+    /** Fireballs and skulls from boss ability steps never break blocks. */
+    @EventHandler(ignoreCancelled = true)
+    fun onStepShotExplode(event: org.bukkit.event.entity.EntityExplodeEvent) {
+        if (BossFeature.STEP_SHOT_TAG in event.entity.scoreboardTags) event.blockList().clear()
+    }
+
     @EventHandler
     fun onMenuDrag(event: InventoryDragEvent) {
         if (event.view.topInventory.holder is Menu) event.isCancelled = true

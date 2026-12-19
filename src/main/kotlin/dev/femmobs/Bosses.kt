@@ -444,7 +444,10 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                     repeat(step.count) { shot ->
                         val aim = target.eyeLocation.toVector().subtract(boss.eyeLocation.toVector()).normalize()
                         if (step.count > 1) aim.rotateAroundY(Math.toRadians((shot - (step.count - 1) / 2.0) * step.spread))
-                        boss.launchProjectile(step.projectile!!, aim.multiply(step.speed))
+                        val shot = boss.launchProjectile(step.projectile!!, aim.multiply(step.speed))
+                        // Fireballs and skulls hurt players but never break or burn blocks (an event island stays whole).
+                        shot.addScoreboardTag(STEP_SHOT_TAG)
+                        (shot as? org.bukkit.entity.Explosive)?.setIsIncendiary(false)
                     }
                     did = true
                 }
@@ -578,6 +581,8 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         /** Ticks (half seconds) an `at-health` wave keeps trying to place a mob before it's skipped. */
         const val WAVE_TRIES = 6
         const val MINION_TAG = "femmobs.minion"
+        /** Projectiles from `do:` steps: their explosions don't break blocks. */
+        const val STEP_SHOT_TAG = "femmobs.step_shot"
         /** Every profile mob carries this plus its profile key, so bosses can be restored after a chunk reload. */
         const val PROFILE_TAG_PREFIX = "femmobs.profile."
         /** True while a boss ability runs, so damage it deals can be told apart from melee. */

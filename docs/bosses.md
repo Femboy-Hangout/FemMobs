@@ -95,7 +95,7 @@ Each step is one action with its value, plus the options it uses:
 | `lightning` | `true` (a lightning bolt that does no damage on its own; add a `damage` step) | |
 | `particle` | particle (`flame`, `snowflake`, ...), at the boss by default | `count` (20), `spread` (blocks, 1) |
 | `sound` | sound (`entity.blaze.shoot`, ...), at the boss by default | `volume` (1), `pitch` (1) |
-| `projectile` | `small_fireball`, `fireball`, `arrow`, `snowball`, `wither_skull`, ... shot at the target | `count` (1), `spread` (degrees, 8), `speed` (1.2) |
+| `projectile` | `small_fireball`, `fireball`, `arrow`, `snowball`, `wither_skull`, ... shot at the target (exploding ones hurt players but never break or burn blocks) | `count` (1), `spread` (degrees, 8), `speed` (1.2) |
 | `summon` | mob profile | `count` (1), `max-alive` (4), `radius` (4) |
 | `teleport` | `behind-target` | |
 
