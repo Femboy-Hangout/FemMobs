@@ -138,7 +138,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         migrateConfigIfNeeded()
         mobFolder.createIfMissing()
         eventFolder.createIfMissing()
-        settings = loadSettings()
+        // A mistake in mobs/ or events/ must not take the whole plugin down (NPCs, dialogs and traders would go too):
+        // start without them, say why, and /femmobs reload once it's fixed.
+        settings = try { loadSettings() } catch (e: IllegalArgumentException) {
+            logger.severe("${e.message} (no FemMobs mobs or events until it's fixed and you run /femmobs reload)")
+            loadSettings(withoutContent = true)
+        }
         traders = TraderFeature(this, dataFolder)
         traders.load()
         events = EventFeature(this)
@@ -304,6 +309,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 val note = if (stopped == 0) "" else " Stopped $stopped running event(s) first."
                 tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, ${npcs.count} NPCs, ${dialogs.count} dialogs, messages.yml.$note")
                 instanceError?.let { tell(sender, "instances.yml wasn't reloaded: $it") }
+                if (loadWarnings.isNotEmpty()) tell(sender, "${loadWarnings.size} thing(s) were left out because they name a mob or event that doesn't exist: ${loadWarnings.take(3).joinToString("; ")}${if (loadWarnings.size > 3) "; ... (all of them are in the console)" else ""}")
             } catch (e: Exception) {
                 logger.warning("Reload failed: ${e.message}")
                 tell(sender, "Reload failed, keeping the previous config: ${e.message}")
@@ -1236,16 +1242,36 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     private fun saveConfigFile() = config.save(dataFolder.toPath().resolve("config.yml").toFile())
 
-    private fun loadSettings(): Settings {
+    /** Warnings from the last [loadSettings] (things left out because they name a mob or event that doesn't exist). */
+    @Volatile private var loadWarnings: List<String> = emptyList()
+
+    /**
+     * Reads config.yml and the content folders. A setting or event that names a mob or event that doesn't exist is
+     * left out with a warning ([MissingContent]); anything else wrong fails the load. [withoutContent]: skip mobs/ and
+     * events/ entirely (start-up fallback when they can't be read, so NPCs, dialogs and traders still work).
+     */
+    private fun loadSettings(withoutContent: Boolean = false): Settings {
+        val warnings = mutableListOf<String>()
+        val warn: (String) -> Unit = { warnings += it; logger.warning(it) }
         val maxMobs = config.getInt("max-mobs-per-wave", 100)
         require(maxMobs in 1..500) { "max-mobs-per-wave must be between 1 and 500" }
         val spawnDistance = config.getDouble("spawn-menu.distance", 3.0)
         require(spawnDistance in 1.0..16.0) { "spawn-menu.distance must be between 1 and 16" }
 
         // An empty mobs/ folder is fine: a server can run with no FemMobs mobs at all.
-        val profiles = mobFolder.load().values.associate { entry ->
+        val loadedProfiles = if (withoutContent) emptyMap() else mobFolder.load().values.associate { entry ->
             entry.id to runCatching { loadMobProfile(entry.id, entry.section) }
                 .getOrElse { throw IllegalArgumentException("mobs/${entry.file}: ${it.message}", it) }
+        }
+        // A boss that summons a mob that isn't in mobs/ loses just that ability.
+        val profiles = loadedProfiles.mapValues { (_, profile) ->
+            val boss = profile.boss ?: return@mapValues profile
+            val kept = boss.abilities.filter { ability ->
+                val summon = ability.summon ?: return@filter true
+                (summon in loadedProfiles).also { if (!it) warn("mobs.${profile.key}.boss: summons '$summon', which isn't in mobs/; that ability is left out") }
+            }
+            if (kept.size == boss.abilities.size) profile
+            else profile.copy(boss = BossSpec(boss.healthBarColor, boss.healthBarRange, boss.deathMessage, boss.particle, boss.particleCount, kept, boss.waveGapTicks))
         }
 
         val bundledMessages = YamlConfiguration()
@@ -1256,21 +1282,22 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val maxEventRadius = config.getInt("max-event-radius", 200)
         require(maxEventRadius in EventFeature.MIN_RADIUS..1000) { "max-event-radius must be between ${EventFeature.MIN_RADIUS} and 1000" }
         val events = LinkedHashMap<String, EventSpec>()
-        eventFolder.load().values.forEach { entry ->
-            events[entry.id] = runCatching { loadEvent(entry.id, entry.section, profiles, maxMobs, chat.events) }
-                .getOrElse { throw IllegalArgumentException("events/${entry.file}: ${it.message}", it) }
-        }
-        profiles.values.forEach { profile ->
-            profile.boss?.abilities?.mapNotNull { it.summon }?.forEach { summon ->
-                require(summon in profiles) { "mobs.${profile.key}.boss summons unknown mob profile '$summon'" }
+        if (!withoutContent) eventFolder.load().values.forEach { entry ->
+            val warnHere: (String) -> Unit = { warn("events/${entry.file}: $it") }
+            val event = try { loadEvent(entry.id, entry.section, profiles, maxMobs, chat.events, warnHere) } catch (e: MissingContent) {
+                warn("events/${entry.file}: event '${entry.id}' is left out: ${e.message}"); null
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("events/${entry.file}: ${e.message}", e)
             }
+            if (event != null) events[entry.id] = event
         }
-        val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius)
+        val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius, warn)
         Msg.prefix = chat.prefix
         MobLooks.enabled = config.getBoolean("mob-looks.enabled", false)
         return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), config.getBoolean("boss-abilities-ignore-armor", true), loadScaling(config.getConfigurationSection("event-scaling")),
             loadBossLoot(config.getConfigurationSection("boss-loot")), loadFightReports(config.getConfigurationSection("fight-reports")), chat,
-            loadStructureSettings(config.getConfigurationSection("structures"), profiles), loadStackSettings(config.getConfigurationSection("mob-stacking")))
+            loadStructureSettings(config.getConfigurationSection("structures"), profiles, warn), loadStackSettings(config.getConfigurationSection("mob-stacking")))
+            .also { loadWarnings = warnings }
     }
 
     /** An event mob whose event no longer exists (server restart, plugin reload, crash). */

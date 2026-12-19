@@ -81,7 +81,7 @@ class StructureSettings(
         types.values.filter { it.enabled }.flatMap { type -> type.structures.map { it to type } }.toMap()
 }
 
-fun loadStructureSettings(section: ConfigurationSection?, profiles: Map<String, MobProfile>): StructureSettings {
+fun loadStructureSettings(section: ConfigurationSection?, profiles: Map<String, MobProfile>, warn: (String) -> Unit = {}): StructureSettings {
     val path = "structures"
     val registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.STRUCTURE)
     val types = LinkedHashMap<String, StructureType>()
@@ -94,15 +94,21 @@ fun loadStructureSettings(section: ConfigurationSection?, profiles: Map<String, 
             requireNotNull(registry.get(namespaced)) { "Unknown structure '$id' in $at.structures (use ids like minecraft:mansion)" }
             namespaced
         }.toSet()
-        val mobs = type.getConfigurationSection("mobs")?.getKeys(false)?.map { mobKey ->
+        val listed = type.getConfigurationSection("mobs")?.getKeys(false)?.size ?: 0
+        val mobs = type.getConfigurationSection("mobs")?.getKeys(false)?.mapNotNull { mobKey ->
             val weight = type.getInt("mobs.$mobKey")
             require(weight > 0) { "$at.mobs.$mobKey must be a chance above 0" }
             val profile = profiles[mobKey] ?: profiles.values.firstOrNull { it.key.equals(mobKey, true) }
             val entityType = if (profile != null) null else runCatching { EntityType.valueOf(mobKey.uppercase()) }.getOrNull()
                 ?.takeIf { it.isSpawnable && it.entityClass?.let { c -> Mob::class.java.isAssignableFrom(c) } == true }
-                ?: throw IllegalArgumentException("$at.mobs.$mobKey is neither a mob profile in mobs/ nor a vanilla mob type")
+            if (profile == null && entityType == null) {
+                // Removed from mobs/ (or a typo): left out, so the rest of the structure type still works.
+                warn("$at.mobs.$mobKey is neither a mob profile in mobs/ nor a vanilla mob type, left out")
+                return@mapNotNull null
+            }
             StructureMob(mobKey, profile, entityType, weight)
         } ?: emptyList()
+        if (mobs.isEmpty() && listed > 0) { warn("$at: none of its mobs exist, so this structure type is off"); return@forEach }
         require(mobs.isNotEmpty()) { "$at.mobs needs at least one mob" }
         val mobsPerClear = type.getInt("mobs-per-clear", 20)
         require(mobsPerClear in 1..500) { "$at.mobs-per-clear must be between 1 and 500" }

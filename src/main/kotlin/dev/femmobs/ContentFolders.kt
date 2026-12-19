@@ -8,6 +8,13 @@ import java.io.File
 import java.util.logging.Logger
 
 /**
+ * Something in the settings or the content names a mob or event that doesn't exist (a server that removed some
+ * bundled content, or a typo). Loaders throw this instead of a plain error so the caller can skip just that one thing
+ * with a warning, instead of failing the whole load.
+ */
+class MissingContent(message: String) : IllegalArgumentException(message)
+
+/**
  * A content folder (`mobs/`, `events/`): every `.yml` file in it, sub-folders included, is loaded and merged by id.
  *
  * - **First start** (no folder yet): the bundled files are written once.
@@ -104,10 +111,22 @@ class ContentFolder(private val plugin: JavaPlugin, val name: String, val bundle
         val existing = load().keys.map { it.lowercase() }.toSet()
         val targets = LinkedHashMap<String, YamlConfiguration>()
         var moved = 0
+        // A bundled file whose mobs are all still exactly as shipped is copied as it is, so it keeps its compact
+        // one-line rows and layout (saving through Bukkit would write every row out in full).
+        val verbatim = bundledFiles.filter { file ->
+            if (File(dir, file).exists()) return@filter false
+            val bundled = YamlConfiguration()
+            plugin.getResource("$name/$file")?.bufferedReader()?.use { bundled.load(it) } ?: return@filter false
+            val ids = bundled.getKeys(false)
+            val theirs = from.getKeys(false).filter { bundledHome[it.lowercase()] == file }
+            theirs.toSet() == ids && ids.none { it.lowercase() in existing } && ids.all { id -> sameValues(from.getConfigurationSection(id), bundled.getConfigurationSection(id)) }
+        }.toSet()
+        verbatim.forEach { plugin.saveResource("$name/$it", false) }
         for (id in from.getKeys(false)) {
             val section = from.getConfigurationSection(id) ?: continue
             if (id.lowercase() in existing) { logger.warning("$name/ already has '$id'; the copy in config.yml was left out"); continue }
             val fileName = bundledHome[id.lowercase()] ?: "custom.yml"
+            if (fileName in verbatim) { moved++; continue }
             val yaml = targets.getOrPut(fileName) {
                 val file = File(dir, fileName)
                 if (file.exists()) YamlConfiguration.loadConfiguration(file)
@@ -119,6 +138,13 @@ class ContentFolder(private val plugin: JavaPlugin, val name: String, val bundle
         }
         targets.forEach { (fileName, yaml) -> yaml.save(File(dir, fileName)) }
         return moved
+    }
+
+    /** Same keys and values (comments aside). */
+    private fun sameValues(a: ConfigurationSection?, b: ConfigurationSection?): Boolean {
+        if (a == null || b == null) return false
+        fun leaves(s: ConfigurationSection) = s.getValues(true).filterValues { it !is ConfigurationSection }
+        return leaves(a) == leaves(b)
     }
 
     /** The comment block at the top of a bundled file (or of the first one, for custom.yml). */

@@ -130,9 +130,12 @@ class EventSpec(
     }
 }
 
-fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, MobProfile>, maxMobs: Int, defaults: EventMessages): EventSpec {
+fun loadEvent(
+    key: String, section: ConfigurationSection, profiles: Map<String, MobProfile>, maxMobs: Int, defaults: EventMessages,
+    warn: (String) -> Unit = {},
+): EventSpec {
     val path = "events.$key"
-    fun profile(name: String, at: String) = profiles[name] ?: throw IllegalArgumentException("Unknown mob profile '$name' at $at (no such id in mobs/)")
+    fun profile(name: String, at: String) = profiles[name] ?: throw MissingContent("Unknown mob profile '$name' at $at (no such id in mobs/)")
     val mode = when (val raw = section.getString("mode", "fixed")!!.lowercase().replace('_', '-')) {
         "fixed" -> EventMode.FIXED
         "keep-population" -> EventMode.KEEP_POPULATION
@@ -140,7 +143,8 @@ fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, 
     }
     val duration = section.getLong("duration-seconds", 600)
     require(duration in 10..86_400) { "$path.duration-seconds must be between 10 and 86400" }
-    val roster = section.getMapList("roster").mapIndexed { index, row ->
+    val rows = section.getMapList("roster")
+    val roster = rows.mapIndexedNotNull { index, row ->
         val at = "$path.roster[$index]"
         val name = row["profile"]?.toString() ?: throw IllegalArgumentException("Missing profile at $at")
         require(!(row.containsKey("weight") && row.containsKey("amount"))) { "Use either weight or amount, not both, at $at" }
@@ -149,8 +153,11 @@ fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, 
         } else null
         val weight = row["weight"]?.toString()?.toIntOrNull() ?: 1
         require(weight > 0) { "weight must be above 0 at $at" }
-        RosterEntry(profile(name, at), weight, amount)
+        // A mob that isn't in mobs/ (removed, or a typo) is left out of the roster with a warning.
+        val profile = profiles[name] ?: run { warn("$at: there's no mob profile '$name' in mobs/, left out"); return@mapIndexedNotNull null }
+        RosterEntry(profile, weight, amount)
     }
+    if (roster.isEmpty() && rows.isNotEmpty()) throw MissingContent("none of the mobs in $path.roster are in mobs/")
     require(roster.isNotEmpty()) { "$path.roster needs at least one profile" }
     require(roster.all { it.amount != null } || roster.none { it.amount != null }) {
         "$path.roster must use amount on every entry (exact numbers) or on none (random by weight)"
@@ -301,11 +308,11 @@ class BossArenaSpec(val chance: Int, val difficulty: String, val joinSeconds: In
 /** The schedule's roll for boss arenas, next to the event keys. */
 const val BOSS_ARENA_ROLL = "<boss arena>"
 
-fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>, maxRadius: Int): ScheduleSpec {
+fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>, maxRadius: Int, warn: (String) -> Unit = {}): ScheduleSpec {
     val path = "event-schedule"
     val weights = LinkedHashMap<String, Int>()
     section?.getConfigurationSection("events")?.getKeys(false)?.forEach { key ->
-        require(key.lowercase() in events) { "$path.events.$key isn't an event in events/" }
+        if (key.lowercase() !in events) { warn("$path.events.$key: there's no event '$key' in events/, left out"); return@forEach }
         val weight = section.getInt("events.$key")
         require(weight >= 0) { "$path.events.$key must be 0 or more" }
         if (weight > 0) weights[key.lowercase()] = weight
@@ -315,7 +322,7 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
     require(minDistance in 0..30_000_000 && maxDistance >= minDistance) { "$path: max-distance must be at least min-distance" }
     val radius = section?.getInt("radius", 30) ?: 30
     require(radius in EventFeature.MIN_RADIUS..maxRadius) { "$path.radius must be between ${EventFeature.MIN_RADIUS} and max-event-radius ($maxRadius)" }
-    val enabled = section?.getBoolean("enabled", false) ?: false
+    var enabled = section?.getBoolean("enabled", false) ?: false
     // Instance types are checked when one is rolled (instances.yml loads on its own).
     val arenaSection = section?.getConfigurationSection("boss-arenas")
     val bossArenas = arenaSection?.takeIf { it.getBoolean("enabled", false) }?.let { a ->
@@ -330,7 +337,10 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
         if (chance == 0 || arenas.isEmpty()) null
         else BossArenaSpec(chance, a.getString("difficulty", "normal")!!.lowercase(), a.getInt("join-seconds", 120).coerceIn(10, 900), arenas)
     }
-    require(!enabled || weights.isNotEmpty() || bossArenas != null) { "$path.events needs at least one event with a chance above 0 (or boss-arenas on)" }
+    if (enabled && weights.isEmpty() && bossArenas == null) {
+        warn("$path is on, but none of its events (or boss arenas) can be scheduled; it stays off until one has a chance above 0")
+        enabled = false
+    }
     return ScheduleSpec(
         enabled = enabled,
         everyMinutes = (section?.getLong("every-minutes", 180) ?: 180).coerceIn(5, 10_080),

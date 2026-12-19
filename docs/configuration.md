@@ -13,7 +13,7 @@ FemMobs splits **settings** (how things behave) from **content** (which mobs, ev
 | `instances.yml` | Arenas, dungeons and mazes | content |
 | `npcs.yml`, `dialogs/`, `traders.yml` | NPCs, their conversations, custom traders | content |
 
-In `mobs/` and `events/`, file names don't matter. FemMobs ships one file per theme (`forsaken.yml`, `molten.yml`, ... and `invasions.yml`, `battles.yml`), but you can group them however you like. Each id (`grunt`, `invasion`) must be unique across all the files in its folder; if two files use the same id, the first one (by file path) wins and the log says which one was skipped. A broken file makes `/femmobs reload` fail with the file's name, and the previous content stays in use.
+In `mobs/` and `events/`, file names don't matter. FemMobs ships one file per theme (`forsaken.yml`, `molten.yml`, ... and `invasions.yml`, `battles.yml`), but you can group them however you like. Each id (`grunt`, `invasion`) must be unique across all the files in its folder; if two files use the same id, the first one (by file path) wins and the log says which one was skipped. A broken file (bad YAML, an unknown entity type, a value out of range) makes `/femmobs reload` fail with the file's name, and the previous content stays in use. At start-up, FemMobs then runs without its mobs and events (NPCs, dialogs and traders still work) until you fix it and reload. A mistake in `instances.yml` only keeps the instances as they were.
 
 ## FemMobs never puts content back
 
@@ -25,7 +25,7 @@ In `mobs/` and `events/`, file names don't matter. FemMobs ships one file per th
 
 1. Start the server once with FemMobs so it writes its files, then stop it.
 2. Empty `mobs/` and `events/` (keep the folders) and put your own files in them. Use the bundled files as examples: [mob profiles](mob-profiles.md), [bosses](bosses.md), [events](events.md).
-3. Go through `config.yml`: the event schedule, structure types and boss loot name mobs and events, so point them at yours (or turn them off). `/femmobs reload` tells you exactly which line names something that doesn't exist.
+3. Go through `config.yml`: the event schedule and structure types name mobs and events, so point them at yours (or turn them off). Anything that names a mob or event that doesn't exist is left out with a warning (a schedule chance, a structure's mob, an event's roster entry, a boss's summon), and `/femmobs reload` tells you how many and which ones.
 4. Replace or empty `instances.yml`, `npcs.yml`, `dialogs/` and `traders.yml` the same way.
 5. `/femmobs reload` and check the log.
 
@@ -34,3 +34,5 @@ A `config.yml` written from scratch doesn't need a `config-version`: FemMobs add
 ## Upgrades
 
 When an update changes a bundled default (a mob's health, an event's roster), FemMobs changes it on your server only while it's still at the old default, and logs what it changed. It never adds mobs or events you removed. Version 41 (FemMobs 2.6.7) moved the `mobs:` and `events:` sections out of `config.yml` into the folders: your profiles keep their values and comments, each in the file of its theme (anything that isn't a bundled id goes to `custom.yml`), and the old file is saved as `config-before-folders.yml`.
+
+**Going back to an older FemMobs** (before 2.6.7): put `config-before-folders.yml` back as `config.yml` first. Older versions don't know the folders and would fill an empty `mobs:` section with the bundled mobs, losing your own values.
