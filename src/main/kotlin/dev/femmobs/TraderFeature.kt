@@ -35,9 +35,12 @@ import java.util.logging.Level
  * buttons, saved to traders.yml, and spawned in front of the player.
  */
 class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Listener {
-    internal enum class Step(val title: String) {
-        TYPE("Type"), PROFESSION("Profession"), LOOK("Biome look"), LEVEL("Level"),
-        BEHAVIOR("Name & behavior"), TRADES("Trades"), REVIEW("Review"),
+    internal enum class Step(private val key: String) {
+        TYPE("admin.traders.step-type"), PROFESSION("admin.traders.step-profession"), LOOK("admin.traders.step-look"),
+        LEVEL("admin.traders.step-level"), BEHAVIOR("admin.traders.step-behavior"), TRADES("admin.traders.step-trades"),
+        REVIEW("admin.traders.step-review");
+
+        val title: String get() = t(key)
     }
 
     internal class Draft(val spec: TraderSpec, val isNew: Boolean) {
@@ -98,13 +101,13 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
      * Any error is reported in chat and logged instead of disappearing.
      */
     private fun asPlayer(sender: CommandSender, action: (Player) -> Unit): Int {
-        if (sender !is Player) { sender.say("Only a player can do that."); return 0 }
+        if (sender !is Player) { sender.reply("admin.traders.only-players"); return 0 }
         val guarded = {
             try {
                 action(sender)
             } catch (error: Throwable) {
                 plugin.logger.log(Level.WARNING, "Trader command failed for ${sender.name}", error)
-                sender.sendMessage(Component.text("Trader command failed: $error (details in the console).", Msg.ERROR_COLOR))
+                sender.sendMessage(Texts.parse("admin.traders.command-failed", "error" to error).colorIfAbsent(Msg.ERROR_COLOR))
             }
         }
         if (Bukkit.isOwnedByCurrentRegion(sender)) guarded()
@@ -119,15 +122,15 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             BedrockAdminForms.openTraderList(plugin, sender)
             return
         }
-        sender.sendMessage(Msg.line("Traders (${traders.size} saved)", Msg.Tone.INFO))
+        sender.sendMessage(Msg.text("admin.traders.title", "count" to traders.size, tone = Msg.Tone.INFO))
         listOf(
-            "/villager create <name>" to "build a new trader step by step",
-            "/villager edit <name>" to "change a saved trader",
-            "/villager spawn <name>" to "spawn a saved trader in front of you",
-            "/villager apply <name>" to "give the villager you look at its trades",
-            "/villager list" to "list saved traders",
-            "/villager delete <name>" to "delete a saved trader",
-        ).forEach { (command, description) -> sender.sendMessage(Msg.command(command, description)) }
+            "/villager create <name>" to "admin.traders.help-create",
+            "/villager edit <name>" to "admin.traders.help-edit",
+            "/villager spawn <name>" to "admin.traders.help-spawn",
+            "/villager apply <name>" to "admin.traders.help-apply",
+            "/villager list" to "admin.traders.help-list",
+            "/villager delete <name>" to "admin.traders.help-delete",
+        ).forEach { (command, key) -> sender.sendMessage(Msg.commandText(command, key)) }
     }
 
     private fun list(sender: CommandSender) {
@@ -135,15 +138,15 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             BedrockAdminForms.openTraderList(plugin, sender)
             return
         }
-        if (traders.isEmpty()) { sender.say("No traders saved yet. Make one with /villager create <name>."); return }
-        sender.sendMessage(Msg.line("Saved traders (${traders.size})", Msg.Tone.INFO))
+        if (traders.isEmpty()) { sender.reply("admin.traders.none", "command" to "/villager create <name>"); return }
+        sender.sendMessage(Msg.text("admin.traders.list-title", "count" to traders.size, tone = Msg.Tone.INFO))
         traders.values.forEach { trader ->
             sender.sendMessage(join(
                 Component.text("  ▸", Msg.PINK_COLOR),
                 Component.text(trader.key, NamedTextColor.WHITE),
-                Component.text("— ${describeKind(trader)} · ${trader.trades.size} trade(s)", Msg.MUTED_COLOR),
-                button("Spawn", "/villager spawn ${trader.key}", "Spawn in front of you"),
-                button("Edit", "/villager edit ${trader.key}", "Open in the builder"),
+                Component.text("— " + t("admin.traders.list-entry", "kind" to describeKind(trader), "trades" to trader.trades.size), Msg.MUTED_COLOR),
+                button(t("admin.traders.spawn"), "/villager spawn ${trader.key}", t("admin.traders.spawn-hover")),
+                button(t("admin.traders.edit"), "/villager edit ${trader.key}", t("admin.traders.edit-hover")),
             ))
         }
     }
@@ -151,15 +154,15 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     internal fun create(player: Player, rawName: String) {
         plugin.logger.info("[trader] ${player.name} is creating trader '$rawName'.")
         val key = rawName.lowercase()
-        if (!KEY_PATTERN.matches(key)) { player.say("Trader names may only use a-z, 0-9, _ and - (max 32 characters)."); return }
-        if (key in traders) { player.say("A trader named '$key' already exists. Use /villager edit $key."); return }
+        if (!KEY_PATTERN.matches(key)) { player.reply("admin.traders.bad-name"); return }
+        if (key in traders) { player.reply("admin.traders.exists", "trader" to key); return }
         val draft = Draft(TraderSpec(key), isNew = true)
         drafts[player.uniqueId] = draft
         render(player, draft)
     }
 
     internal fun edit(player: Player, rawName: String) {
-        val saved = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /villager list.")
+        val saved = traders[rawName.lowercase()] ?: return player.reply("admin.traders.unknown", "trader" to rawName)
         val draft = Draft(saved.deepCopy(), isNew = false)
         drafts[player.uniqueId] = draft
         render(player, draft)
@@ -168,15 +171,15 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     internal fun delete(sender: CommandSender, rawName: String) {
         val key = rawName.lowercase()
         synchronized(lock) {
-            if (key !in traders) { sender.say("No trader named '$key'."); return }
+            if (key !in traders) { sender.reply("admin.traders.unknown-short", "trader" to key); return }
             traders = LinkedHashMap(traders).also { it.remove(key) }
             store.save(traders.values)
         }
-        sender.say("Deleted trader '$key'. Traders already spawned keep their trades.")
+        sender.reply("admin.traders.deleted", "trader" to key)
     }
 
     internal fun spawnSaved(player: Player, rawName: String) {
-        val spec = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /villager list.")
+        val spec = traders[rawName.lowercase()] ?: return player.reply("admin.traders.unknown", "trader" to rawName)
         spawn(player, spec)
     }
 
@@ -192,16 +195,16 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     }
 
     internal fun applyToTarget(player: Player, rawName: String) {
-        val spec = traders[rawName.lowercase()] ?: return player.say("No trader named '$rawName'. See /villager list.")
+        val spec = traders[rawName.lowercase()] ?: return player.reply("admin.traders.unknown", "trader" to rawName)
         val target = player.getTargetEntity(8) as? AbstractVillager
-            ?: return player.say("Look at a villager or wandering trader within 8 blocks first.")
+            ?: return player.reply("admin.traders.apply-look")
         if (target is Villager && (target.profession.key.key == "none" || target.profession.key.key == "nitwit")) {
-            return player.say("Unemployed villagers and nitwits can't trade. Spawn one with /villager spawn ${spec.key} instead.")
+            return player.reply("admin.traders.apply-jobless", "trader" to spec.key)
         }
         target.scheduler.run(plugin, {
             if (target is Villager && target.villagerExperience == 0) target.villagerExperience = 1 // keeps its job
             spec.applyTrades(target)
-            plugin.tell(player, "Replaced that trader's trades with '${spec.key}' (${spec.trades.count { it.complete }} trades). Its look and level were kept.")
+            plugin.tellText(player, "admin.traders.applied", "trader" to spec.key, "trades" to spec.trades.count { it.complete })
         }, null)
     }
 
@@ -209,11 +212,11 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     private fun builderAction(player: Player, input: String) {
         val draft = drafts[player.uniqueId]
-            ?: return player.say("You aren't building a trader. Start with /villager create <name>.")
+            ?: return player.reply("admin.traders.no-draft", "command" to "/villager create <name>")
         val spec = draft.spec
         val args = input.trim().split(" ")
         val error: String? = when (args[0]) {
-            "step" -> runCatching { Step.valueOf(args[1]) }.getOrNull()?.let { draft.step = it; draft.editing = null; null } ?: "Unknown step."
+            "step" -> runCatching { Step.valueOf(args[1]) }.getOrNull()?.let { draft.step = it; draft.editing = null; null } ?: t("admin.traders.unknown-step")
             "next", "back" -> {
                 val steps = steps(spec)
                 val index = steps.indexOf(draft.step) + if (args[0] == "next") 1 else -1
@@ -223,13 +226,13 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             }
             "type" -> { spec.kind = if (args.getOrNull(1) == "wandering") TraderKind.WANDERING_TRADER else TraderKind.VILLAGER; null }
             "profession" -> NamespacedKey.fromString(args.getOrElse(1) { "" })?.takeIf { it in TraderSpec.professions() }
-                ?.let { spec.profession = it; null } ?: "Unknown profession."
+                ?.let { spec.profession = it; null } ?: t("admin.traders.unknown-profession")
             "look" -> NamespacedKey.fromString(args.getOrElse(1) { "" })?.takeIf { it in TraderSpec.biomes() }
-                ?.let { spec.biome = it; null } ?: "Unknown biome look."
-            "level" -> args.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..5 }?.let { spec.level = it; null } ?: "Level must be 1 to 5."
+                ?.let { spec.biome = it; null } ?: t("admin.traders.unknown-look")
+            "level" -> args.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..5 }?.let { spec.level = it; null } ?: t("admin.traders.bad-level")
             "name" -> {
                 val text = input.trim().removePrefix("name").trim()
-                if (text.isEmpty()) "Type the name after the command, e.g. /villager b name <gold>Bob"
+                if (text.isEmpty()) t("admin.traders.name-missing", "example" to "/villager b name <gold>Bob")
                 else { spec.name = text; null }
             }
             "name-clear" -> { spec.name = null; null }
@@ -238,7 +241,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                 "invulnerable" -> { spec.invulnerable = !spec.invulnerable; null }
                 "silent" -> { spec.silent = !spec.silent; null }
                 "despawn" -> { spec.neverDespawn = !spec.neverDespawn; null }
-                else -> "Unknown setting."
+                else -> t("admin.traders.unknown-setting")
             }
             "trade-add" -> {
                 spec.trades += TradeSpec()
@@ -251,10 +254,10 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             "save" -> save(player, draft)
             "discard" -> {
                 drafts.remove(player.uniqueId)
-                player.sendMessage(Component.text("Discarded your changes to '${spec.key}'.", Msg.MUTED_COLOR))
+                player.sendMessage(Texts.parse("admin.traders.discarded", "trader" to spec.key).colorIfAbsent(Msg.MUTED_COLOR))
                 return
             }
-            else -> "Unknown builder action."
+            else -> t("admin.traders.unknown-action")
         }
         if (error != null) player.sendMessage(Component.text(error, Msg.ERROR_COLOR))
         if (drafts[player.uniqueId] === draft) render(player, draft)
@@ -263,7 +266,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     private fun tradeAction(player: Player, draft: Draft, args: List<String>): String? {
         val trades = draft.spec.trades
         val index = args.getOrNull(1)?.toIntOrNull()?.minus(1)
-        if (index == null || index !in trades.indices) return "That trade no longer exists."
+        if (index == null || index !in trades.indices) return t("admin.traders.trade-gone")
         val trade = trades[index]
         draft.step = Step.TRADES
         fun held(): ItemStack? = player.inventory.itemInMainHand.takeUnless { it.type.isAir }?.clone()
@@ -273,15 +276,15 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             "remove" -> { trades.removeAt(index); draft.editing = null; null }
             "up" -> { if (index > 0) trades.add(index - 1, trades.removeAt(index)); null }
             "down" -> { if (index < trades.lastIndex) trades.add(index + 1, trades.removeAt(index)); null }
-            "cost1" -> held()?.let { trade.cost1 = it; null } ?: HOLD_ITEM
-            "cost2" -> held()?.let { trade.cost2 = it; null } ?: HOLD_ITEM
+            "cost1" -> held()?.let { trade.cost1 = it; null } ?: t("admin.traders.hold-item")
+            "cost2" -> held()?.let { trade.cost2 = it; null } ?: t("admin.traders.hold-item")
             "cost2-clear" -> { trade.cost2 = null; null }
-            "result" -> held()?.let { trade.result = it; null } ?: HOLD_ITEM
+            "result" -> held()?.let { trade.result = it; null } ?: t("admin.traders.hold-item")
             "unlimited" -> { trade.maxUses = TradeSpec.UNLIMITED; null }
-            "uses" -> args.getOrNull(3)?.toIntOrNull()?.takeIf { it > 0 }?.let { trade.maxUses = it; null } ?: "Uses must be a number above 0."
-            "xp" -> args.getOrNull(3)?.toIntOrNull()?.takeIf { it >= 0 }?.let { trade.villagerXp = it; null } ?: "XP must be 0 or more."
+            "uses" -> args.getOrNull(3)?.toIntOrNull()?.takeIf { it > 0 }?.let { trade.maxUses = it; null } ?: t("admin.traders.bad-uses")
+            "xp" -> args.getOrNull(3)?.toIntOrNull()?.takeIf { it >= 0 }?.let { trade.villagerXp = it; null } ?: t("admin.bedrock.bad-xp")
             "fixed" -> { trade.fixedPrice = !trade.fixedPrice; null }
-            else -> "Unknown trade action."
+            else -> t("admin.traders.unknown-trade-action")
         }
     }
 
@@ -289,7 +292,7 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     internal fun discardDraft(player: Player) {
         val removed = drafts.remove(player.uniqueId) ?: return
-        player.sendMessage(Component.text("Discarded your changes to '${removed.spec.key}'.", Msg.MUTED_COLOR))
+        player.sendMessage(Texts.parse("admin.traders.discarded", "trader" to removed.spec.key).colorIfAbsent(Msg.MUTED_COLOR))
     }
 
     private fun save(player: Player, draft: Draft, announce: Boolean = true): String? {
@@ -297,20 +300,20 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         val incomplete = spec.trades.withIndex().filter { !it.value.complete }.map { it.index + 1 }
         if (incomplete.isNotEmpty()) {
             draft.step = Step.TRADES
-            return "Trade(s) ${incomplete.joinToString(", ")} need at least Cost 1 and a Result before saving."
+            return t("admin.traders.save-incomplete", "trades" to incomplete.joinToString(", "))
         }
-        if (spec.trades.isEmpty()) { draft.step = Step.TRADES; return "Add at least one trade before saving." }
+        if (spec.trades.isEmpty()) { draft.step = Step.TRADES; return t("admin.traders.save-empty") }
         synchronized(lock) {
-            if (draft.isNew && spec.key in traders) return "A trader named '${spec.key}' was created meanwhile; pick another name."
+            if (draft.isNew && spec.key in traders) return t("admin.traders.save-taken", "trader" to spec.key)
             traders = LinkedHashMap(traders).also { it[spec.key] = spec.deepCopy() }
             store.save(traders.values)
         }
         drafts.remove(player.uniqueId)
         if (announce) {
             player.sendMessage(join(
-                Component.text("Saved trader '${spec.key}'.", Msg.SUCCESS_COLOR),
-                button("Spawn now", "/villager spawn ${spec.key}", "Spawn it in front of you"),
-                button("Edit again", "/villager edit ${spec.key}", "Reopen the builder"),
+                Texts.parse("admin.traders.saved", "trader" to spec.key).colorIfAbsent(Msg.SUCCESS_COLOR),
+                button(t("admin.bedrock.spawn-now"), "/villager spawn ${spec.key}", t("admin.traders.spawn-now-hover")),
+                button(t("admin.bedrock.edit-again"), "/villager edit ${spec.key}", t("admin.traders.edit-again-hover")),
             ))
         }
         return null
@@ -332,35 +335,36 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         if (draft.step !in steps) draft.step = Step.TYPE
         val lines = mutableListOf<Component>()
         lines += Component.empty()
-        lines += Component.text("━━━ Trader '${spec.key}' ━━━ ", Msg.PINK_COLOR).decorate(TextDecoration.BOLD)
-            .append(Component.text("step ${steps.indexOf(draft.step) + 1}/${steps.size}", Msg.MUTED_COLOR).decoration(TextDecoration.BOLD, false))
+        lines += Component.text(t("admin.traders.header", "trader" to spec.key), Msg.PINK_COLOR).decorate(TextDecoration.BOLD)
+            .append(Component.text(t("admin.traders.step-count", "step" to steps.indexOf(draft.step) + 1, "steps" to steps.size), Msg.MUTED_COLOR)
+                .decoration(TextDecoration.BOLD, false))
         // Clickable step bar: jump straight to any part.
         lines += Component.join(JoinConfiguration.separator(Component.text(" › ", NamedTextColor.DARK_GRAY)), steps.map { step ->
             val current = step == draft.step
             Component.text(step.title, if (current) Msg.PINK_COLOR else Msg.MUTED_COLOR)
                 .decoration(TextDecoration.UNDERLINED, current)
                 .clickEvent(ClickEvent.runCommand("$B step ${step.name}"))
-                .hoverEvent(HoverEvent.showText(Component.text("Go to ${step.title}")))
+                .hoverEvent(HoverEvent.showText(Component.text(t("admin.traders.go-to", "step" to step.title))))
         })
         lines += Component.empty()
         lines += when (draft.step) {
             Step.TYPE -> listOf(
-                Component.text("What kind of trader?", NamedTextColor.WHITE),
+                Component.text(t("admin.traders.type-question"), NamedTextColor.WHITE),
                 join(
-                    option("Villager", spec.kind == TraderKind.VILLAGER, "$B type villager", "Has a profession, biome look and level badge"),
-                    option("Wandering trader", spec.kind == TraderKind.WANDERING_TRADER, "$B type wandering", "The blue-robed travelling trader"),
+                    option(t("admin.traders.villager"), spec.kind == TraderKind.VILLAGER, "$B type villager", t("admin.traders.villager-hover")),
+                    option(t("admin.traders.wandering"), spec.kind == TraderKind.WANDERING_TRADER, "$B type wandering", t("admin.traders.wandering-hover")),
                 ),
             )
             Step.PROFESSION -> listOf(
-                Component.text("Profession (sets its outfit):", NamedTextColor.WHITE),
+                Component.text(t("admin.traders.profession-question"), NamedTextColor.WHITE),
                 join(TraderSpec.professions().map { key -> option(pretty(key), spec.profession == key, "$B profession $key", key.toString()) }),
             )
             Step.LOOK -> listOf(
-                Component.text("Biome look (sets its clothing style):", NamedTextColor.WHITE),
+                Component.text(t("admin.traders.look-question"), NamedTextColor.WHITE),
                 join(TraderSpec.biomes().map { key -> option(pretty(key), spec.biome == key, "$B look $key", key.toString()) }),
             )
             Step.LEVEL -> listOf(
-                Component.text("Level (badge shown in the trade screen; it never levels up or gains trades):", NamedTextColor.WHITE),
+                Component.text(t("admin.traders.level-question"), NamedTextColor.WHITE),
                 join(TraderSpec.LEVEL_NAMES.mapIndexed { i, name -> option("${i + 1} $name", spec.level == i + 1, "$B level ${i + 1}", name) }),
             )
             Step.BEHAVIOR -> behaviorLines(spec)
@@ -370,98 +374,101 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         lines += Component.empty()
         val index = steps.indexOf(draft.step)
         val nav = mutableListOf<Component>()
-        if (index > 0) nav += button("◀ Back", "$B back", "Previous step", NamedTextColor.WHITE)
-        if (index < steps.lastIndex) nav += button("Next ▶", "$B next", "Next step", NamedTextColor.WHITE)
-        nav += button("Save", "$B save", "Save this trader to traders.yml", Msg.SUCCESS_COLOR)
-        nav += button("Discard", "$B discard", "Throw away these changes", Msg.ERROR_COLOR)
+        if (index > 0) nav += button(t("admin.traders.back"), "$B back", t("admin.traders.back-hover"), NamedTextColor.WHITE)
+        if (index < steps.lastIndex) nav += button(t("admin.traders.next"), "$B next", t("admin.traders.next-hover"), NamedTextColor.WHITE)
+        nav += button(t("admin.traders.save"), "$B save", t("admin.traders.save-hover"), Msg.SUCCESS_COLOR)
+        nav += button(t("admin.bedrock.discard-yes"), "$B discard", t("admin.traders.discard-hover"), Msg.ERROR_COLOR)
         lines += join(nav)
         lines.forEach(player::sendMessage)
         plugin.logger.info("[trader] Showed ${player.name} the ${draft.step.title} step of '${spec.key}' (${lines.size} lines).")
     }
 
     private fun behaviorLines(spec: TraderSpec): List<Component> {
-        val name = spec.name?.let { MiniMessage.miniMessage().deserialize(it) } ?: Component.text("none", NamedTextColor.DARK_GRAY)
+        val name = spec.name?.let { MiniMessage.miniMessage().deserialize(it) } ?: Component.text(t("admin.bedrock.none"), NamedTextColor.DARK_GRAY)
         fun toggle(label: String, on: Boolean, flag: String, hover: String) = join(
             Component.text("$label: ", NamedTextColor.WHITE),
-            Component.text(if (on) "ON" else "OFF", if (on) Msg.SUCCESS_COLOR else Msg.ERROR_COLOR),
-            button("Toggle", "$B toggle $flag", hover),
+            Component.text(t(if (on) "admin.tag-on" else "admin.tag-off"), if (on) Msg.SUCCESS_COLOR else Msg.ERROR_COLOR),
+            button(t("admin.traders.toggle"), "$B toggle $flag", hover),
         )
         return listOf(
             join(
-                Component.text("Name: ", NamedTextColor.WHITE).append(name),
-                button("Set name", "$B name ", "Type a name after the command. Colors work: <gold>Bob, <#ff8800>Bob", suggest = true),
-                button("Clear", "$B name-clear", "No name above its head"),
+                Component.text("${t("admin.bedrock.name")}: ", NamedTextColor.WHITE).append(name),
+                button(t("admin.traders.set-name"), "$B name ", t("admin.traders.set-name-hover", "examples" to "<gold>Bob, <#ff8800>Bob"), suggest = true),
+                button(t("admin.traders.clear"), "$B name-clear", t("admin.traders.clear-name-hover")),
             ),
-            toggle("Stay in place", spec.stayInPlace, "stay", "Never walks off, turns or sleeps. Trading still works."),
-            toggle("Can't be hurt", spec.invulnerable, "invulnerable", "Mobs and survival players can't damage it."),
-            toggle("Silent", spec.silent, "silent", "No villager sounds."),
-            toggle("Never despawns", spec.neverDespawn, "despawn", "Stays forever. Wandering traders normally leave after a while."),
+            toggle(t("admin.traders.stay"), spec.stayInPlace, "stay", t("admin.traders.stay-hover")),
+            toggle(t("admin.bedrock.invulnerable"), spec.invulnerable, "invulnerable", t("admin.traders.invulnerable-hover")),
+            toggle(t("admin.bedrock.silent"), spec.silent, "silent", t("admin.traders.silent-hover")),
+            toggle(t("admin.bedrock.despawn"), spec.neverDespawn, "despawn", t("admin.traders.despawn-hover")),
         )
     }
 
     private fun tradeListLines(spec: TraderSpec): List<Component> {
         val lines = mutableListOf<Component>()
-        if (spec.trades.isEmpty()) lines += Component.text("No trades yet.", Msg.MUTED_COLOR)
+        if (spec.trades.isEmpty()) lines += Component.text(t("admin.traders.no-trades"), Msg.MUTED_COLOR)
         spec.trades.forEachIndexed { i, trade ->
             val n = i + 1
             lines += join(
                 Component.text("#$n", Msg.PINK_COLOR),
                 tradeSummary(trade),
-                button("Edit", "$B trade $n edit", "Change this trade"),
-                button("↑", "$B trade $n up", "Move up"),
-                button("↓", "$B trade $n down", "Move down"),
-                button("✖", "$B trade $n remove", "Remove this trade", Msg.ERROR_COLOR),
+                button(t("admin.traders.edit"), "$B trade $n edit", t("admin.traders.edit-trade-hover")),
+                button("↑", "$B trade $n up", t("admin.bedrock.move-up")),
+                button("↓", "$B trade $n down", t("admin.bedrock.move-down")),
+                button("✖", "$B trade $n remove", t("admin.traders.remove-trade-hover"), Msg.ERROR_COLOR),
             )
         }
-        lines += button("+ Add trade", "$B trade-add", "Add a new trade", Msg.SUCCESS_COLOR)
+        lines += button(t("admin.bedrock.add-trade"), "$B trade-add", t("admin.traders.add-trade-hover"), Msg.SUCCESS_COLOR)
         return lines
     }
 
     private fun tradeEditorLines(spec: TraderSpec, index: Int): List<Component> {
         val trade = spec.trades[index]
         val n = index + 1
-        val hand = "Hold the item in your main hand. The stack size you hold is the amount used."
+        val hand = t("admin.traders.hand-hover")
+        val useHand = t("admin.traders.use-hand")
+        val notSet = t("admin.bedrock.not-set")
         return listOf(
-            Component.text("Editing trade #$n. Hold an item and click [Use hand].", NamedTextColor.WHITE),
-            join(label("Cost 1"), item(trade.cost1, "not set"), button("Use hand", "$B trade $n cost1", hand)),
-            join(label("Cost 2"), item(trade.cost2, "none"), button("Use hand", "$B trade $n cost2", hand),
-                button("Clear", "$B trade $n cost2-clear", "No second cost")),
-            join(label("Result"), item(trade.result, "not set"), button("Use hand", "$B trade $n result", hand)),
-            join(label("Uses"), Component.text(usesText(trade), NamedTextColor.AQUA),
-                button("Unlimited", "$B trade $n unlimited", "Never runs out (recommended: summoned traders can't restock)"),
-                button("Set number", "$B trade $n uses ", "Type how many times it works", suggest = true)),
-            join(label("Villager XP"), Component.text(trade.villagerXp.toString(), NamedTextColor.AQUA),
-                button("Set", "$B trade $n xp ", "XP the villager gains per trade (cosmetic; it won't gain trades)", suggest = true)),
-            join(label("Fixed price"), Component.text(if (trade.fixedPrice) "ON" else "OFF", if (trade.fixedPrice) Msg.SUCCESS_COLOR else Msg.ERROR_COLOR),
-                button("Toggle", "$B trade $n fixed", "ON: reputation, discounts and demand never change the price")),
-            join(button("✔ Done", "$B trade $n done", "Back to the trade list", Msg.SUCCESS_COLOR),
-                button("✖ Remove trade", "$B trade $n remove", "Delete this trade", Msg.ERROR_COLOR)),
+            Component.text(t("admin.traders.editing", "number" to n, "button" to "[$useHand]"), NamedTextColor.WHITE),
+            join(label(t("admin.bedrock.cost1")), item(trade.cost1, notSet), button(useHand, "$B trade $n cost1", hand)),
+            join(label(t("admin.bedrock.cost2")), item(trade.cost2, t("admin.bedrock.none")), button(useHand, "$B trade $n cost2", hand),
+                button(t("admin.traders.clear"), "$B trade $n cost2-clear", t("admin.traders.clear-cost2-hover"))),
+            join(label(t("admin.bedrock.result")), item(trade.result, notSet), button(useHand, "$B trade $n result", hand)),
+            join(label(t("admin.bedrock.uses")), Component.text(usesText(trade), NamedTextColor.AQUA),
+                button(t("admin.traders.unlimited"), "$B trade $n unlimited", t("admin.traders.unlimited-hover")),
+                button(t("admin.traders.set-number"), "$B trade $n uses ", t("admin.traders.set-number-hover"), suggest = true)),
+            join(label(t("admin.bedrock.settings-xp")), Component.text(trade.villagerXp.toString(), NamedTextColor.AQUA),
+                button(t("admin.traders.set"), "$B trade $n xp ", t("admin.traders.xp-hover"), suggest = true)),
+            join(label(t("admin.bedrock.fixed-price-label")), Component.text(t(if (trade.fixedPrice) "admin.tag-on" else "admin.tag-off"),
+                if (trade.fixedPrice) Msg.SUCCESS_COLOR else Msg.ERROR_COLOR),
+                button(t("admin.traders.toggle"), "$B trade $n fixed", t("admin.traders.fixed-hover"))),
+            join(button(t("admin.traders.done"), "$B trade $n done", t("admin.traders.done-hover"), Msg.SUCCESS_COLOR),
+                button(t("admin.traders.remove-trade"), "$B trade $n remove", t("admin.traders.delete-trade-hover"), Msg.ERROR_COLOR)),
         )
     }
 
     private fun reviewLines(spec: TraderSpec): List<Component> {
-        val name = spec.name?.let { MiniMessage.miniMessage().deserialize(it) } ?: Component.text("none", NamedTextColor.DARK_GRAY)
+        val name = spec.name?.let { MiniMessage.miniMessage().deserialize(it) } ?: Component.text(t("admin.bedrock.none"), NamedTextColor.DARK_GRAY)
         val flags = listOfNotNull(
-            "stays in place".takeIf { spec.stayInPlace }, "can't be hurt".takeIf { spec.invulnerable },
-            "silent".takeIf { spec.silent }, "never despawns".takeIf { spec.neverDespawn },
-        ).joinToString(", ").ifEmpty { "none" }
+            t("admin.bedrock.flag-stay").takeIf { spec.stayInPlace }, t("admin.bedrock.flag-invulnerable").takeIf { spec.invulnerable },
+            t("admin.bedrock.flag-silent").takeIf { spec.silent }, t("admin.bedrock.flag-despawn").takeIf { spec.neverDespawn },
+        ).joinToString(", ").ifEmpty { t("admin.bedrock.none") }
         val lines = mutableListOf(
-            join(label("Trader"), Component.text(describeKind(spec), NamedTextColor.AQUA)),
-            join(label("Name"), name),
-            join(label("Behavior"), Component.text(flags, NamedTextColor.AQUA)),
-            label("Trades (${spec.trades.size})"),
+            join(label(t("admin.traders.trader")), Component.text(describeKind(spec), NamedTextColor.AQUA)),
+            join(label(t("admin.bedrock.name")), name),
+            join(label(t("admin.bedrock.behavior")), Component.text(flags, NamedTextColor.AQUA)),
+            label(t("admin.bedrock.trades-button", "count" to spec.trades.size)),
         )
         spec.trades.forEachIndexed { i, trade -> lines += join(Component.text("  #${i + 1}", Msg.PINK_COLOR), tradeSummary(trade)) }
         lines += Component.empty()
         lines += join(
-            button("Save", "$B save", "Save to traders.yml", Msg.SUCCESS_COLOR),
-            button("Spawn preview", "$B preview", "Spawn this draft in front of you without saving"),
+            button(t("admin.traders.save"), "$B save", t("admin.traders.save-review-hover"), Msg.SUCCESS_COLOR),
+            button(t("admin.bedrock.preview"), "$B preview", t("admin.traders.preview-hover")),
         )
         return lines
     }
 
     internal fun describeKind(spec: TraderSpec): String =
-        if (spec.kind == TraderKind.WANDERING_TRADER) "Wandering trader"
+        if (spec.kind == TraderKind.WANDERING_TRADER) t("admin.traders.wandering")
         else "${TraderSpec.LEVEL_NAMES[spec.level - 1]} ${pretty(spec.biome)} ${pretty(spec.profession)}"
 
     private fun tradeSummary(trade: TradeSpec): Component {
@@ -469,15 +476,16 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         trade.cost2?.let { parts += Component.text("+", Msg.MUTED_COLOR); parts += item(it, "") }
         parts += Component.text("→", Msg.MUTED_COLOR)
         parts += item(trade.result, "?")
-        parts += Component.text("(${usesText(trade)}${if (trade.fixedPrice) "" else ", price can change"})", NamedTextColor.DARK_GRAY)
-        if (!trade.complete) parts += Component.text("incomplete", Msg.ERROR_COLOR)
+        parts += Component.text("(${usesText(trade)}${if (trade.fixedPrice) "" else t("admin.traders.price-can-change")})", NamedTextColor.DARK_GRAY)
+        if (!trade.complete) parts += Component.text(t("admin.traders.incomplete"), Msg.ERROR_COLOR)
         return join(parts)
     }
 
-    private fun usesText(trade: TradeSpec) = if (trade.maxUses == TradeSpec.UNLIMITED) "unlimited uses" else "${trade.maxUses} uses"
+    private fun usesText(trade: TradeSpec) =
+        if (trade.maxUses == TradeSpec.UNLIMITED) t("admin.traders.unlimited-uses") else t("admin.bedrock.uses-count", "uses" to trade.maxUses)
 
     private fun item(stack: ItemStack?, empty: String): Component =
-        if (stack == null) Component.text(empty, if (empty == "?" || empty == "not set") Msg.ERROR_COLOR else NamedTextColor.DARK_GRAY)
+        if (stack == null) Component.text(empty, if (empty == "?" || empty == t("admin.bedrock.not-set")) Msg.ERROR_COLOR else NamedTextColor.DARK_GRAY)
         else Component.text("${stack.amount}x ", NamedTextColor.WHITE).append(stack.displayName()) // displayName() hovers the full item
 
     private fun label(text: String) = Component.text("$text:", NamedTextColor.WHITE)
@@ -513,7 +521,6 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     private companion object {
         const val B = "/villager b"
-        const val HOLD_ITEM = "Hold the item in your main hand first."
         val KEY_PATTERN = Regex("[a-z0-9_-]{1,32}")
     }
 }

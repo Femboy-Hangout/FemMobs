@@ -274,14 +274,14 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         settings.profiles[key] ?: settings.profiles.values.firstOrNull { it.key.equals(key, ignoreCase = true) }
 
     private fun status(sender: CommandSender): Int {
-        sender.sendMessage(Msg.line("Status", Msg.Tone.INFO))
+        sender.sendMessage(Msg.text("admin.status.title", tone = Msg.Tone.INFO))
         val runningEvents = events.running
-        if (runningEvents.isEmpty()) sender.sendMessage(Msg.detail("No events are running."))
-        else runningEvents.forEach { sender.sendMessage(Msg.detail("Event $it")) }
-        sender.sendMessage(Msg.detail("Structure respawns ${if (settings.structures.enabled) "on" else "off"}: " +
-            "${structures.activeCount} active, ${structures.aliveTotal}/${settings.structures.maxMobsTotal} mobs, ${structures.restingCount} resting"))
-        sender.sendMessage(Msg.detail("Mob stacking ${if (settings.stacking.enabled) "on" else "off"}"))
-        sender.sendMessage(Msg.detail("Bedrock support: ${Bedrock.summary()}"))
+        if (runningEvents.isEmpty()) sender.sendMessage(Msg.detailText("admin.status.no-events"))
+        else runningEvents.forEach { sender.sendMessage(Msg.detailText("admin.status.event", "event" to it)) }
+        sender.sendMessage(Msg.detailText("admin.status.structures", "state" to onOffText(settings.structures.enabled),
+            "active" to structures.activeCount, "alive" to structures.aliveTotal, "max" to settings.structures.maxMobsTotal, "resting" to structures.restingCount))
+        sender.sendMessage(Msg.detailText("admin.status.stacking", "state" to onOffText(settings.stacking.enabled)))
+        sender.sendMessage(Msg.detailText("admin.status.bedrock", "summary" to Bedrock.summary()))
         return Command.SINGLE_SUCCESS
     }
 
@@ -306,23 +306,25 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 val instanceError = try { instances.load(settings.profiles); null } catch (e: Exception) { e.message }
                 instanceError?.let { logger.warning("instances.yml: $it (kept the previous instance settings)") }
                 bodies.applySettings(config.getBoolean("mob-bodies.enabled", false))
-                val note = if (stopped == 0) "" else " Stopped $stopped running event(s) first."
-                tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, ${npcs.count} NPCs, ${dialogs.count} dialogs, messages.yml.$note")
-                instanceError?.let { tell(sender, "instances.yml wasn't reloaded: $it") }
-                if (loadWarnings.isNotEmpty()) tell(sender, "${loadWarnings.size} thing(s) were left out because they name a mob or event that doesn't exist: ${loadWarnings.take(3).joinToString("; ")}${if (loadWarnings.size > 3) "; ... (all of them are in the console)" else ""}")
+                val note = if (stopped == 0) Component.empty() else Texts.parse("admin.reload.stopped-events", "count" to stopped)
+                tellText(sender, "admin.reload.done", "mobs" to settings.profiles.size, "events" to settings.events.size, "traders" to traders.count,
+                    "npcs" to npcs.count, "dialogs" to dialogs.count, "stopped" to note)
+                instanceError?.let { tellText(sender, "admin.reload.instances-failed", "error" to it) }
+                if (loadWarnings.isNotEmpty()) tellText(sender, "admin.reload.left-out", "count" to loadWarnings.size, "list" to loadWarnings.take(3).joinToString("; "),
+                    "more" to if (loadWarnings.size > 3) Texts.parse("admin.reload.more-in-console") else Component.empty(), tone = Msg.Tone.ERROR)
             } catch (e: Exception) {
                 logger.warning("Reload failed: ${e.message}")
-                tell(sender, "Reload failed, keeping the previous config: ${e.message}")
+                tellText(sender, "admin.reload.failed", "error" to e.message)
             }
         }
         return Command.SINGLE_SUCCESS
     }
 
     private fun spawnCommand(sender: CommandSender, mobKey: String, amount: Int): Int {
-        if (sender !is Player) { sender.say("Only a player can spawn mobs in front of themselves."); return 0 }
+        if (sender !is Player) { sender.reply("admin.spawn.only-players"); return 0 }
         val profile = findProfile(mobKey)
         if (profile == null) {
-            sender.say("Unknown mob '$mobKey'. Mobs: ${settings.profiles.keys.joinToString(", ")}")
+            sender.reply("admin.spawn.unknown-mob", "mob" to mobKey, "mobs" to settings.profiles.keys.joinToString(", "))
             return 0
         }
         spawnInFront(sender, profile, amount)
@@ -330,7 +332,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     }
 
     private fun openGui(sender: CommandSender): Int {
-        if (sender !is Player) { sender.say("Only a player can open the menu."); return 0 }
+        if (sender !is Player) { sender.reply("admin.menu.only-players"); return 0 }
         sender.scheduler.run(this, { openMainMenu(sender) }, null)
         return Command.SINGLE_SUCCESS
     }
@@ -338,27 +340,27 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private fun sendHelp(sender: CommandSender): Int {
         val platform = if (isFolia()) "Folia" else "Paper"
         val bosses = settings.profiles.values.count { it.boss != null }
-        sender.sendMessage(Msg.line("v${pluginMeta.version} on $platform", Msg.Tone.INFO))
-        sender.sendMessage(Msg.detail("${settings.profiles.size} mobs ($bosses bosses) · " +
-            "${settings.events.size} events · ${traders.count} traders · schedule ${if (settings.schedule.enabled) "on" else "off"}"))
+        sender.sendMessage(Msg.text("admin.help.title", "version" to pluginMeta.version, "platform" to platform, tone = Msg.Tone.INFO))
+        sender.sendMessage(Msg.detailText("admin.help.summary", "mobs" to settings.profiles.size, "bosses" to bosses,
+            "events" to settings.events.size, "traders" to traders.count, "schedule" to onOffText(settings.schedule.enabled)))
         listOf(
-            "/femmobs gui" to "menu: events, mobs and traders",
-            "/event start <event> <radius>" to "start an event around you",
-            "/event stop [event]" to "end one or all events",
-            "/event list" to "all events and what's running",
-            "/event schedule [now]" to "automatic events (now = test one)",
-            "/mob <mob> [amount]" to "spawn a mob in front of you",
-            "/structure [toggle|reset]" to "mobs that come back to structures",
-            "/stacking [toggle]" to "merge nearby mobs into stacks",
-            "/femmobs simulate [event] <name|all> <kit>" to "balance test: a test knight fights a boss or a whole event",
-            "/villager" to "build and spawn custom traders",
-            "/npc" to "NPCs with skins, dialogs and FemQuests questlines",
-            "/dialog" to "conversations and dialog windows (plugins/FemMobs/dialogs/)",
-            "/femmobs status" to "events, structures and stacking",
-            "/femmobs fights [days]" to "how real players did in events (from the saved fight reports)",
-            "/femmobs cleanup" to "remove leftover mobs near players",
-            "/femmobs reload" to "reload config.yml, messages.yml, traders.yml, npcs.yml and dialogs/",
-        ).forEach { (command, description) -> sender.sendMessage(Msg.command(command, description)) }
+            "/femmobs gui" to "admin.help.gui",
+            "/event start <event> <radius>" to "admin.help.event-start",
+            "/event stop [event]" to "admin.help.event-stop",
+            "/event list" to "admin.help.event-list",
+            "/event schedule [now]" to "admin.help.event-schedule",
+            "/mob <mob> [amount]" to "admin.help.mob",
+            "/structure [toggle|reset]" to "admin.help.structure",
+            "/stacking [toggle]" to "admin.help.stacking",
+            "/femmobs simulate [event] <name|all> <kit>" to "admin.help.simulate",
+            "/villager" to "admin.help.villager",
+            "/npc" to "admin.help.npc",
+            "/dialog" to "admin.help.dialog",
+            "/femmobs status" to "admin.help.status",
+            "/femmobs fights [days]" to "admin.help.fights",
+            "/femmobs cleanup" to "admin.help.cleanup",
+            "/femmobs reload" to "admin.help.reload",
+        ).forEach { (command, key) -> sender.sendMessage(Msg.commandText(command, key)) }
         return Command.SINGLE_SUCCESS
     }
 
@@ -1274,11 +1276,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             else profile.copy(boss = BossSpec(boss.healthBarColor, boss.healthBarRange, boss.deathMessage, boss.particle, boss.particleCount, kept, boss.waveGapTicks))
         }
 
-        val bundledMessages = YamlConfiguration()
-        getResource("messages.yml")!!.bufferedReader().use { bundledMessages.load(it) }
-        val messagesFile = File(dataFolder, "messages.yml")
-        if (!messagesFile.exists()) saveResource("messages.yml", false)
-        val chat = ChatMessages.load(messagesFile, bundledMessages)
+        Texts.load(this)
+        val chat = ChatMessages.load()
         val maxEventRadius = config.getInt("max-event-radius", 200)
         require(maxEventRadius in EventFeature.MIN_RADIUS..1000) { "max-event-radius must be between ${EventFeature.MIN_RADIUS} and 1000" }
         val events = LinkedHashMap<String, EventSpec>()
@@ -1483,7 +1482,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val found = AtomicInteger(0)
         val players = Bukkit.getOnlinePlayers().toList()
         val remaining = AtomicInteger(players.size)
-        if (players.isEmpty()) { sender?.let { tell(it, "No players online; leftovers are removed when their chunks load.") }; return }
+        if (players.isEmpty()) { sender?.let { tellText(it, "admin.cleanup.no-players") }; return }
         players.forEach { player ->
             val scheduled = player.scheduler.run(this, {
                 try {
@@ -1494,9 +1493,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 } catch (e: IllegalStateException) {
                     logger.fine("Skipped part of the cleanup sweep near ${player.name}: ${e.message}")
                 }
-                if (remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover event mob(s) near online players.")
-            }, { if (remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover event mob(s).") })
-            if (scheduled == null && remaining.decrementAndGet() == 0 && sender != null) tell(sender, "Cleanup removed ${found.get()} leftover event mob(s).")
+                if (remaining.decrementAndGet() == 0 && sender != null) tellText(sender, "admin.cleanup.removed-near-players", "count" to found.get())
+            }, { if (remaining.decrementAndGet() == 0 && sender != null) tellText(sender, "admin.cleanup.removed", "count" to found.get()) })
+            if (scheduled == null && remaining.decrementAndGet() == 0 && sender != null) tellText(sender, "admin.cleanup.removed", "count" to found.get())
         }
     }
 
@@ -1539,13 +1538,13 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             target.pitch = 0f
             Bukkit.getRegionScheduler().execute(this, target) {
                 val spot = standingSpot(target)
-                if (spot == null) { tell(player, "No room to spawn $label in front of you."); return@execute }
+                if (spot == null) { tellText(player, "admin.spawn.no-room", "mob" to label); return@execute }
                 try {
                     repeat(count) { index -> spawn(if (index == 0) spot else scatter(spot) ?: spot) }
-                    tell(player, "Spawned ${count}x $label.")
+                    tellText(player, "admin.spawn.spawned", "count" to count, "mob" to label)
                 } catch (error: Throwable) {
                     logger.log(Level.WARNING, "Failed to spawn '$label' for ${player.name}", error)
-                    tell(player, "Failed to spawn $label: ${error}. See the console.")
+                    tellText(player, "admin.spawn.failed", "mob" to label, "error" to error)
                 }
             }
         }, null)
@@ -1574,66 +1573,66 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     }
 
     internal fun openChestMainMenu(player: Player) {
-        val menu = Menu(3, "FemMobs")
+        val menu = Menu(3, t("admin.menu.title"))
         val bossBattles = settings.events.values.count { it.difficulty == Difficulty.BOSS }
-        menu.set(10, Menu.icon(Material.IRON_SWORD, "Events", lore = listOf(
-            Menu.field("Configured", "${settings.events.size} ($bossBattles boss battles)"),
-            Menu.field("Running", "${events.running.size}"),
+        menu.set(10, Menu.icon(Material.IRON_SWORD, t("admin.menu.events.name"), lore = listOf(
+            Menu.field(t("admin.menu.events.configured"), t("admin.menu.events.configured-value", "count" to settings.events.size, "bosses" to bossBattles)),
+            Menu.field(t("admin.menu.events.running"), "${events.running.size}"),
             Component.empty(),
-            Menu.line("Start an invasion or boss battle"),
-            Menu.line("around you, announced to everyone."),
+            *Menu.lines("admin.menu.events.about").toTypedArray(),
             Component.empty(),
-            Menu.hint("Click: browse events"),
+            Menu.hint(t("admin.menu.events.click")),
         ))) { p, _ -> openEventList(p, 0) }
-        menu.set(12, Menu.icon(Material.SPAWNER, "Spawn mobs", lore = listOf(
-            Menu.field("Mob profiles", "${settings.profiles.size} (${settings.profiles.values.count { it.boss?.abilities?.isNotEmpty() == true }} with boss abilities)"),
+        menu.set(12, Menu.icon(Material.SPAWNER, t("admin.menu.mobs.name"), lore = listOf(
+            Menu.field(t("admin.menu.mobs.profiles"), t("admin.menu.mobs.profiles-value", "count" to settings.profiles.size,
+                "bosses" to settings.profiles.values.count { it.boss?.abilities?.isNotEmpty() == true })),
             Component.empty(),
-            Menu.line("Spawn any mob or boss a few"),
-            Menu.line("blocks in front of you."),
+            *Menu.lines("admin.menu.mobs.about").toTypedArray(),
             Component.empty(),
-            Menu.hint("Click: browse mobs"),
+            Menu.hint(t("admin.menu.mobs.click")),
         ))) { p, _ -> openMobMenu(p, 0) }
-        menu.set(14, Menu.icon(Material.EMERALD, "Traders", lore = listOf(
-            Menu.field("Saved", "${traders.count}"),
+        menu.set(14, Menu.icon(Material.EMERALD, t("admin.menu.traders.name"), lore = listOf(
+            Menu.field(t("admin.menu.traders.saved"), "${traders.count}"),
             Component.empty(),
-            Menu.line("Spawn your custom villagers and"),
-            Menu.line("wandering traders."),
+            *Menu.lines("admin.menu.traders.about").toTypedArray(),
             Component.empty(),
-            Menu.hint("Click: browse traders"),
+            Menu.hint(t("admin.menu.traders.click")),
         ))) { p, _ -> openTraderMenu(p, 0) }
-        menu.set(16, Menu.icon(Material.MOSSY_STONE_BRICKS, "World mobs", lore = listOf(
-            Menu.field("Structure respawns", if (settings.structures.enabled) "on" else "off"),
-            Menu.field("Mob stacking", if (settings.stacking.enabled) "on" else "off"),
+        menu.set(16, Menu.icon(Material.MOSSY_STONE_BRICKS, t("admin.menu.world.name"), lore = listOf(
+            Menu.field(t("admin.menu.world.structures"), onOffText(settings.structures.enabled)),
+            Menu.field(t("admin.menu.world.stacking"), onOffText(settings.stacking.enabled)),
             Component.empty(),
-            Menu.line("Mobs that come back to mansions,"),
-            Menu.line("strongholds and more, and stacking."),
+            *Menu.lines("admin.menu.world.about").toTypedArray(),
             Component.empty(),
-            Menu.hint("Click: settings"),
+            Menu.hint(t("admin.menu.world.click")),
         ))) { p, _ -> openWorldMenu(p) }
-        menu.set(22, Menu.icon(Material.BOOK, "FemMobs v${pluginMeta.version}", NamedTextColor.YELLOW, listOf(
-            Menu.field("Automatic events", if (settings.schedule.enabled) "on, every ${settings.schedule.everyMinutes} min" else "off"),
-            Menu.field("Commands", "/femmobs help"),
+        menu.set(22, Menu.icon(Material.BOOK, t("admin.menu.info.name", "version" to pluginMeta.version), NamedTextColor.YELLOW, listOf(
+            Menu.field(t("admin.menu.info.schedule"), if (settings.schedule.enabled) t("admin.menu.info.schedule-on", "minutes" to settings.schedule.everyMinutes) else onOffText(false)),
+            Menu.field(t("admin.menu.info.commands"), "/femmobs help"),
         )))
         menu.open(player)
     }
 
     private fun eventLore(spec: EventSpec): MutableList<Component> {
         val lore = mutableListOf<Component>()
-        lore += Menu.tag(spec.difficulty.label + if (spec.difficulty == Difficulty.BOSS) " battle" else " invasion", spec.difficulty.color)
+        lore += Menu.tag(t(if (spec.difficulty == Difficulty.BOSS) "admin.menu.event.boss-battle" else "admin.menu.event.invasion",
+            "difficulty" to spec.difficulty.label), spec.difficulty.color)
         lore += Component.empty()
         spec.boss?.let { boss ->
             val health = boss.attributes.entries.firstOrNull { it.key == Attribute.MAX_HEALTH }?.value ?: boss.health
-            lore += Menu.field(if (spec.difficulty == Difficulty.BOSS) "Boss" else "Led by", boss.name + (health?.let { " (${it.roundToInt()} ❤)" } ?: ""))
+            lore += Menu.field(t(if (spec.difficulty == Difficulty.BOSS) "admin.menu.event.boss" else "admin.menu.event.led-by"),
+                boss.name + (health?.let { t("admin.menu.event.health-suffix", "health" to it.roundToInt()) } ?: ""))
         }
-        lore += Menu.field("Mobs", spec.rosterText())
-        lore += Menu.field("Lasts", "${EventFeature.humanTime(spec.durationSeconds)} · " +
-            if (spec.mode == EventMode.FIXED) "ends when all are killed" else "keeps ${spec.mobs} alive")
-        spec.rewards?.let { lore += Menu.field("Rewards", "yes, with ${it.minPlayers}+ players") }
+        lore += Menu.field(t("admin.menu.event.mobs"), spec.rosterText())
+        lore += Menu.field(t("admin.menu.event.lasts"), t(if (spec.mode == EventMode.FIXED) "admin.menu.event.lasts-fixed" else "admin.menu.event.lasts-timed",
+            "time" to EventFeature.humanTime(spec.durationSeconds), "mobs" to spec.mobs))
+        spec.rewards?.let { lore += Menu.field(t("admin.menu.event.rewards"), t("admin.menu.event.rewards-value", "players" to it.minPlayers)) }
         settings.schedule.weights[spec.key]?.let { weight ->
-            lore += Menu.field("Schedule chance", EventFeature.percent(weight, settings.schedule.weights.values.sum()))
+            lore += Menu.field(t("admin.menu.event.schedule-chance"), EventFeature.percent(weight, settings.schedule.weights.values.sum()))
         }
         lore += Component.empty()
-        lore += events.statusOf(spec.key)?.let { Menu.line("● Running · $it", NamedTextColor.RED) } ?: Menu.line("○ Idle", NamedTextColor.DARK_GRAY)
+        lore += events.statusOf(spec.key)?.let { Menu.line(t("admin.menu.event.running", "status" to it), NamedTextColor.RED) }
+            ?: Menu.line(t("admin.menu.event.idle"), NamedTextColor.DARK_GRAY)
         return lore
     }
 
@@ -1642,10 +1641,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private fun openEventList(player: Player, page: Int) {
         // Easy to hard, then boss battles.
         val ordered = settings.events.values.sortedBy { it.difficulty.ordinal }
-        pagedMenu(player, "Events", ordered, page, ::openEventList, ::openMainMenu, "Back to menu") { menu, slot, spec ->
+        pagedMenu(player, t("admin.menu.events.name"), ordered, page, ::openEventList, ::openMainMenu, t("admin.menu.back-to-menu")) { menu, slot, spec ->
             val lore = eventLore(spec)
             lore += Component.empty()
-            lore += Menu.hint("Click: choose a radius and start")
+            lore += Menu.hint(t("admin.menu.event.click"))
             menu.set(slot, Menu.icon(spec.icon, spec.name, nameColor(spec), lore)) { p, _ -> openEventRadius(p, spec.key) }
         }
     }
@@ -1653,77 +1652,71 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     /** Pick a radius; the event starts centered on the player. */
     private fun openEventRadius(player: Player, eventKey: String) {
         val spec = settings.events[eventKey] ?: return openEventList(player, 0)
-        val menu = Menu(3, "FemMobs • ${spec.name}")
+        val menu = Menu(3, t("admin.menu.sub-title", "title" to spec.name))
         menu.set(4, Menu.icon(spec.icon, spec.name, nameColor(spec), eventLore(spec)))
         val radii = listOf(10, 15, 25, 50, 75, 100, 150).filter { it <= settings.maxEventRadius }
         radii.forEachIndexed { index, radius ->
-            menu.set(10 + index, Menu.icon(Material.LIME_DYE, "Start · $radius blocks", NamedTextColor.GREEN, listOf(
-                Menu.line("Mobs spawn up to $radius blocks"),
-                Menu.line("around you (${radius * 2} blocks across)."),
+            menu.set(10 + index, Menu.icon(Material.LIME_DYE, t("admin.menu.radius.start", "radius" to radius), NamedTextColor.GREEN, listOf(
+                *Menu.lines("admin.menu.radius.about", "radius" to radius, "across" to radius * 2).toTypedArray(),
                 Component.empty(),
-                Menu.hint("Click: start it here"),
+                Menu.hint(t("admin.menu.radius.click")),
             ))) { p, _ -> p.closeInventory(); events.start(p, spec.key, radius) }
         }
-        menu.set(18, Menu.back("Back to events")) { p, _ -> openEventList(p, 0) }
+        menu.set(18, Menu.back(t("admin.menu.back-to-events"))) { p, _ -> openEventList(p, 0) }
         if (events.isRunning(spec.key)) {
-            menu.set(22, Menu.icon(Material.BARRIER, "Stop event", NamedTextColor.RED, listOf(
-                Menu.line("Ends it now and removes its mobs."),
+            menu.set(22, Menu.icon(Material.BARRIER, t("admin.menu.radius.stop"), NamedTextColor.RED, listOf(
+                *Menu.lines("admin.menu.radius.stop-about").toTypedArray(),
                 Component.empty(),
-                Menu.hint("Click: stop"),
+                Menu.hint(t("admin.menu.radius.stop-click")),
             ))) { p, _ -> p.closeInventory(); events.stop(p, spec.key) }
         }
-        menu.set(26, Menu.icon(Material.PAPER, "Other radius", NamedTextColor.YELLOW, listOf(
+        menu.set(26, Menu.icon(Material.PAPER, t("admin.menu.radius.other"), NamedTextColor.YELLOW, listOf(
             Menu.line("/event start ${spec.key} <radius>"),
-            Menu.line("Any radius from 5 to ${settings.maxEventRadius} blocks."),
+            *Menu.lines("admin.menu.radius.other-about", "max" to settings.maxEventRadius).toTypedArray(),
         )))
         menu.open(player)
     }
 
-    private fun onOff(on: Boolean) = if (on) "on" else "off"
     private fun toggleIcon(on: Boolean) = if (on) Material.LIME_DYE else Material.GRAY_DYE
 
     /** Structure respawns (all, and per type) and mob stacking, each a click to turn on or off. */
     private fun openWorldMenu(player: Player) {
         val s = settings.structures
-        val menu = Menu(6, "FemMobs • World mobs")
-        menu.set(11, Menu.icon(if (s.enabled) Material.MOSSY_STONE_BRICKS else Material.CRACKED_STONE_BRICKS, "Structure respawns · ${onOff(s.enabled)}",
+        val menu = Menu(6, t("admin.menu.sub-title", "title" to t("admin.menu.world.name")))
+        menu.set(11, Menu.icon(if (s.enabled) Material.MOSSY_STONE_BRICKS else Material.CRACKED_STONE_BRICKS, t("admin.menu.world.structures-name", "state" to onOffText(s.enabled)),
             if (s.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
-            Menu.field("Active now", "${structures.activeCount} structures, ${structures.aliveTotal}/${s.maxMobsTotal} mobs"),
-            Menu.field("Resting (cleared)", "${structures.restingCount}"),
+            Menu.field(t("admin.menu.world.active"), t("admin.menu.world.active-value", "structures" to structures.activeCount, "alive" to structures.aliveTotal, "max" to s.maxMobsTotal)),
+            Menu.field(t("admin.menu.world.resting"), "${structures.restingCount}"),
             Component.empty(),
-            Menu.line("Mobs come back when a player"),
-            Menu.line("walks into a structure."),
+            *Menu.lines("admin.menu.world.structures-about").toTypedArray(),
             Component.empty(),
-            Menu.hint("Click: turn ${onOff(!s.enabled)}"),
+            Menu.hint(t("admin.menu.world.click-turn", "state" to onOffText(!s.enabled))),
         ))) { p, _ -> structures.toggle(p, null); reopenWorldMenu(p) }
         // Structure types fill rows 3 to 5 (up to 27 of them).
         s.types.values.take(27).forEachIndexed { index, type ->
-            menu.set(18 + index, Menu.icon(toggleIcon(type.enabled), "${type.name} · ${onOff(type.enabled)}",
+            menu.set(18 + index, Menu.icon(toggleIcon(type.enabled), t("admin.menu.world.type-name", "type" to type.name, "state" to onOffText(type.enabled)),
                 if (type.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
-                Menu.field("Mobs", "${type.mobsPerClear} per clear, ${type.maxAlive} at once (+${type.extraPerPlayer}/player)"),
-                Menu.field("Rests", "${type.cooldownMinutes} min after a clear"),
-                Menu.field("Spawns", type.mobs.joinToString(", ") { it.profile?.name ?: it.key }),
+                Menu.field(t("admin.menu.world.type-mobs"), t("admin.menu.world.type-mobs-value", "per-clear" to type.mobsPerClear, "at-once" to type.maxAlive, "per-player" to type.extraPerPlayer)),
+                Menu.field(t("admin.menu.world.type-rests"), t("admin.menu.world.type-rests-value", "minutes" to type.cooldownMinutes)),
+                Menu.field(t("admin.menu.world.type-spawns"), type.mobs.joinToString(", ") { it.profile?.name ?: it.key }),
                 Component.empty(),
-                Menu.line("More settings: structures.types.${type.key}", NamedTextColor.DARK_GRAY),
-                Menu.hint("Click: turn ${onOff(!type.enabled)}"),
+                Menu.line(t("admin.menu.world.type-more", "path" to "structures.types.${type.key}"), NamedTextColor.DARK_GRAY),
+                Menu.hint(t("admin.menu.world.click-turn", "state" to onOffText(!type.enabled))),
             ))) { p, _ -> structures.toggle(p, type.key); reopenWorldMenu(p) }
         }
         val st = settings.stacking
-        menu.set(15, Menu.icon(if (st.enabled) Material.SLIME_BALL else Material.GRAY_DYE, "Mob stacking · ${onOff(st.enabled)}",
+        menu.set(15, Menu.icon(if (st.enabled) Material.SLIME_BALL else Material.GRAY_DYE, t("admin.menu.world.stacking-name", "state" to onOffText(st.enabled)),
             if (st.enabled) NamedTextColor.GREEN else NamedTextColor.GRAY, listOf(
-            Menu.field("Biggest stacks", "natural ${st.max(StackSource.NATURAL)}, spawners ${st.max(StackSource.SPAWNER)}, structures ${st.max(StackSource.STRUCTURE)}"),
-            Menu.field("Merge distance", "${st.mergeRadius} blocks"),
+            Menu.field(t("admin.menu.world.biggest"), t("admin.menu.world.biggest-value", "natural" to st.max(StackSource.NATURAL), "spawners" to st.max(StackSource.SPAWNER), "structures" to st.max(StackSource.STRUCTURE))),
+            Menu.field(t("admin.menu.world.merge"), t("admin.menu.world.merge-value", "radius" to st.mergeRadius)),
             Component.empty(),
-            Menu.line("Close mobs of the same kind merge"),
-            Menu.line("into one (\"x5 Zombie\"). Never event mobs."),
+            *Menu.lines("admin.menu.world.stacking-about").toTypedArray(),
             Component.empty(),
-            Menu.hint("Click: turn ${onOff(!st.enabled)}"),
+            Menu.hint(t("admin.menu.world.click-turn", "state" to onOffText(!st.enabled))),
         ))) { p, _ -> stacker.toggle(p); reopenWorldMenu(p) }
-        menu.set(Menu.BACK_SLOT, Menu.back("Back to menu")) { p, _ -> openMainMenu(p) }
-        menu.set(49, Menu.icon(Material.PAPER, "Fine-tuning", NamedTextColor.YELLOW, listOf(
-            Menu.line("Edit 'structures' and 'mob-stacking'"),
-            Menu.line("in config.yml, then /femmobs reload."),
-        )))
+        menu.set(Menu.BACK_SLOT, Menu.back(t("admin.menu.back-to-menu"))) { p, _ -> openMainMenu(p) }
+        menu.set(49, Menu.icon(Material.PAPER, t("admin.menu.world.fine-tuning"), NamedTextColor.YELLOW,
+            Menu.lines("admin.menu.world.fine-tuning-about")))
         menu.open(player)
     }
 
@@ -1740,7 +1733,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     ): Menu {
         val pages = ((items.size + Menu.PAGE_SIZE - 1) / Menu.PAGE_SIZE).coerceAtLeast(1)
         val safePage = page.coerceIn(0, pages - 1)
-        val menu = Menu(6, "FemMobs • $title" + if (pages > 1) " (${safePage + 1}/$pages)" else "")
+        val menu = Menu(6, t("admin.menu.sub-title", "title" to title) + if (pages > 1) t("admin.menu.page", "page" to safePage + 1, "pages" to pages) else "")
         val first = safePage * Menu.PAGE_SIZE
         items.subList(first, minOf(first + Menu.PAGE_SIZE, items.size)).forEachIndexed { slot, item -> render(menu, slot, item) }
         if (back != null) menu.set(Menu.BACK_SLOT, Menu.back(backLabel)) { p, _ -> back(p) }
@@ -1752,54 +1745,54 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private fun openMobMenu(player: Player, page: Int) {
         val summoners = settings.profiles.values.flatMap { boss -> boss.boss?.abilities.orEmpty().mapNotNull { it.summon }.map { it to boss } }
             .groupBy({ it.first }, { it.second.name })
-        pagedMenu(player, "Spawn mobs", settings.profiles.values.toList(), page, ::openMobMenu, ::openMainMenu, "Back to menu") { menu, slot, profile ->
+        pagedMenu(player, t("admin.menu.mobs.name"), settings.profiles.values.toList(), page, ::openMobMenu, ::openMainMenu, t("admin.menu.back-to-menu")) { menu, slot, profile ->
             val lore = mutableListOf<Component>()
             val abilities = profile.boss?.abilities.orEmpty()
             when {
-                abilities.isNotEmpty() -> lore += Menu.tag("★ Boss", NamedTextColor.GOLD)
-                profile.boss != null -> lore += Menu.tag("★ Mini-boss", NamedTextColor.GOLD)
-                profile.key in summoners -> lore += Menu.tag("Minion", NamedTextColor.DARK_PURPLE)
+                abilities.isNotEmpty() -> lore += Menu.tag(t("admin.menu.mob.boss"), NamedTextColor.GOLD)
+                profile.boss != null -> lore += Menu.tag(t("admin.menu.mob.mini-boss"), NamedTextColor.GOLD)
+                profile.key in summoners -> lore += Menu.tag(t("admin.menu.mob.minion"), NamedTextColor.DARK_PURPLE)
             }
             if (lore.isNotEmpty()) lore += Component.empty()
             val maxHealth = profile.attributes.entries.firstOrNull { it.key == Attribute.MAX_HEALTH }?.value ?: profile.health
-            maxHealth?.let { lore += Menu.field("Health", "${it.roundToInt()} ❤") }
-            profile.attributes.entries.firstOrNull { it.key == Attribute.ATTACK_DAMAGE }?.value?.let { lore += Menu.field("Damage", "$it + weapon") }
-            profile.xp?.let { lore += Menu.field("XP", "$it") }
-            if (abilities.isNotEmpty()) lore += Menu.field("Abilities", abilities.joinToString(", ") { ability ->
+            maxHealth?.let { lore += Menu.field(t("admin.menu.mob.health"), t("admin.menu.mob.health-value", "health" to it.roundToInt())) }
+            profile.attributes.entries.firstOrNull { it.key == Attribute.ATTACK_DAMAGE }?.value?.let { lore += Menu.field(t("admin.menu.mob.damage"), t("admin.menu.mob.damage-value", "damage" to it)) }
+            profile.xp?.let { lore += Menu.field(t("admin.menu.mob.xp"), "$it") }
+            if (abilities.isNotEmpty()) lore += Menu.field(t("admin.menu.mob.abilities"), abilities.joinToString(", ") { ability ->
                 ability.type.name.lowercase() + (ability.effect?.let { " (${it.key.key.replace('_', ' ')})" } ?: "")
             })
-            summoners[profile.key]?.let { lore += Menu.field("Summoned by", it.distinct().joinToString(", ")) }
+            summoners[profile.key]?.let { lore += Menu.field(t("admin.menu.mob.summoned-by"), it.distinct().joinToString(", ")) }
             lore += Component.empty()
             lore += Menu.line(profile.key + (profile.tags.firstOrNull()?.let { " · $it" } ?: ""), NamedTextColor.DARK_GRAY)
-            lore += Menu.hint("Click: spawn 1 · Shift-click: spawn 5")
+            lore += Menu.hint(t("admin.menu.mob.click"))
             menu.set(slot, Menu.icon(profile.icon, profile.name, profile.nameColor, lore)) { p, click -> spawnInFront(p, profile, if (click.isShiftClick) 5 else 1) }
         }
     }
 
     private fun openTraderMenu(player: Player, page: Int) {
-        val menu = pagedMenu(player, "Traders", traders.saved.toList(), page, ::openTraderMenu, ::openMainMenu, "Back to menu") { menu, slot, trader ->
+        val menu = pagedMenu(player, t("admin.menu.traders.name"), traders.saved.toList(), page, ::openTraderMenu, ::openMainMenu, t("admin.menu.back-to-menu")) { menu, slot, trader ->
             val lore = mutableListOf(
-                Menu.field("Type", traders.describeKind(trader)),
-                Menu.field("Trades", "${trader.trades.size}"),
+                Menu.field(t("admin.menu.trader.type"), traders.describeKind(trader)),
+                Menu.field(t("admin.menu.trader.trades"), "${trader.trades.size}"),
             )
             trader.trades.take(6).forEach { trade -> lore += Menu.line("  • ${traders.tradeText(trade)}") }
-            if (trader.trades.size > 6) lore += Menu.line("  • ...and ${trader.trades.size - 6} more")
+            if (trader.trades.size > 6) lore += Menu.line(t("admin.menu.trader.more-trades", "count" to trader.trades.size - 6))
             lore += Component.empty()
             lore += Menu.line(trader.key, NamedTextColor.DARK_GRAY)
-            lore += Menu.hint("Click: spawn in front of you · Shift-click: edit")
+            lore += Menu.hint(t("admin.menu.trader.click"))
             val egg = if (trader.kind == TraderKind.VILLAGER) Material.VILLAGER_SPAWN_EGG else Material.WANDERING_TRADER_SPAWN_EGG
             menu.set(slot, Menu.icon(egg, traders.displayName(trader), lore = lore)) { p, click ->
                 if (click.isShiftClick) { p.closeInventory(); traders.edit(p, trader.key) } else traders.spawnSaved(p, trader.key)
             }
         }
-        menu.set(49, Menu.icon(Material.WRITABLE_BOOK, "New trader", NamedTextColor.GREEN, listOf(
-            Menu.line("Build one step by step in chat:"),
+        menu.set(49, Menu.icon(Material.WRITABLE_BOOK, t("admin.menu.new-trader.name"), NamedTextColor.GREEN, listOf(
+            *Menu.lines("admin.menu.new-trader.about").toTypedArray(),
             Menu.line("/villager create <name>"),
             Component.empty(),
-            Menu.hint("Click: show the command in chat"),
+            Menu.hint(t("admin.menu.new-trader.click")),
         ))) { p, _ ->
             p.closeInventory()
-            p.sendMessage(Msg.command("/villager create <name>", "click, then type a name", fill = "/villager create"))
+            p.sendMessage(Msg.commandText("/villager create <name>", "admin.menu.new-trader.command", fill = "/villager create"))
         }
     }
 
@@ -1837,15 +1830,25 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         else sender.say(message)
     }
 
+    /** Sends [line] on the player's own thread (or straight to the console). */
+    internal fun tell(sender: CommandSender, line: Component) {
+        if (sender is Player) sender.scheduler.run(this, { sender.sendMessage(line) }, null)
+        else sender.sendMessage(line)
+    }
+
+    /** [tell] for a messages.yml text (see [Msg.text]). */
+    internal fun tellText(sender: CommandSender, key: String, vararg placeholders: Pair<String, Any?>, tone: Msg.Tone? = null) =
+        tell(sender, Msg.text(key, *placeholders, tone = tone))
+
     private fun isFolia(): Boolean =
         runCatching { Class.forName("io.papermc.paper.threadedregions.RegionizedServer") }.isSuccess
 
     /** Sets one config value (a toggle), saves config.yml and applies it without stopping running events. */
-    internal fun setConfigValue(sender: CommandSender, path: String, value: Any, done: String) =
+    internal fun setConfigValue(sender: CommandSender, path: String, value: Any, done: Component) =
         setConfigValues(sender, mapOf(path to value), done)
 
     /** Sets multiple config values atomically on the global scheduler, saving and applying once. */
-    internal fun setConfigValues(sender: CommandSender, updates: Map<String, Any>, done: String) {
+    internal fun setConfigValues(sender: CommandSender, updates: Map<String, Any>, done: Component) {
         if (updates.isEmpty()) return
         Bukkit.getGlobalRegionScheduler().execute(this) {
             val previous = updates.keys.associateWith { config.get(it) }
@@ -1859,7 +1862,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             } catch (e: Exception) {
                 previous.forEach { (path, old) -> config.set(path, old) }
                 logger.warning("Couldn't update config (${updates.keys.joinToString(", ")}): ${e.message}")
-                tell(sender, "Couldn't save changes: ${e.message}")
+                tellText(sender, "admin.config-save-failed", "error" to e.message)
             }
         }
     }

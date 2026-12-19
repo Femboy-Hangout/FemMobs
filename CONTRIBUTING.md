@@ -51,6 +51,7 @@ Start here if you're new to the code. Read these next:
 | A new or changed default in `config.yml` | The page for that feature, and the comment in the bundled `config.yml` |
 | A bundled mob or event (`src/main/resources/mobs/`, `events/`) | [Mob profiles](docs/mob-profiles.md) or [Server events](docs/events.md), and the comments in that file |
 | Where a file lives, or which files are settings and which are content | [Configuration](docs/configuration.md) and the README's Files table |
+| A message, menu or form text | `src/main/resources/messages.yml` (never a sentence in the code; staff texts under `admin:`), see [architecture](docs/architecture.md) |
 | A common mistake or confusing error | README: Troubleshooting |
 | Build or code structure | [docs/development.md](docs/development.md), [docs/architecture.md](docs/architecture.md) |
 

@@ -24,25 +24,25 @@ object BedrockAdminForms {
     fun openMainMenu(plugin: FemMobsPlugin, player: Player) {
         val bossBattles = plugin.eventSpecs.values.count { it.difficulty == Difficulty.BOSS }
         val bosses = plugin.allProfiles().count { it.boss?.abilities?.isNotEmpty() == true }
-        val scheduleText = if (plugin.schedule.enabled) "on (every ${plugin.schedule.everyMinutes} min)" else "off"
+        val scheduleText = if (plugin.schedule.enabled) t("admin.bedrock.schedule-on", "minutes" to plugin.schedule.everyMinutes) else onOffText(false)
         val content = buildString {
-            append("§7Automatic events: §f$scheduleText")
-            append("\n§7Bedrock bridge: §f${Bedrock.summary()}")
+            append("§7${t("admin.menu.info.schedule")}: §f$scheduleText")
+            append("\n§7${t("admin.bedrock.bridge")}: §f${Bedrock.summary()}")
         }
-        BedrockForms.simple(player, "FemMobs v${plugin.pluginMeta.version}", content, listOf(
-            BedrockForms.Button("Events", "${plugin.eventSpecs.size} configured ($bossBattles boss battles) · ${plugin.events.running.size} running") {
+        BedrockForms.simple(player, t("admin.menu.info.name", "version" to plugin.pluginMeta.version), content, listOf(
+            BedrockForms.Button(t("admin.menu.events.name"), t("admin.bedrock.events-about", "count" to plugin.eventSpecs.size, "bosses" to bossBattles, "running" to plugin.events.running.size)) {
                 onPlayer(plugin, player) { openEventList(plugin, player) }
             },
-            BedrockForms.Button("Spawn mobs", "${plugin.allProfiles().size} profiles ($bosses with boss abilities)") {
+            BedrockForms.Button(t("admin.menu.mobs.name"), t("admin.bedrock.mobs-about", "count" to plugin.allProfiles().size, "bosses" to bosses)) {
                 onPlayer(plugin, player) { openMobList(plugin, player) }
             },
-            BedrockForms.Button("Traders", "${plugin.traders.count} saved custom traders") {
+            BedrockForms.Button(t("admin.menu.traders.name"), t("admin.bedrock.traders-about", "count" to plugin.traders.count)) {
                 onPlayer(plugin, player) { openTraderList(plugin, player, back = { openMainMenu(plugin, player) }) }
             },
-            BedrockForms.Button("World mobs", "Structures ${onOff(plugin.structureSettings.enabled)} · Stacking ${onOff(plugin.stackSettings.enabled)}") {
+            BedrockForms.Button(t("admin.menu.world.name"), t("admin.bedrock.world-about", "structures" to onOffText(plugin.structureSettings.enabled), "stacking" to onOffText(plugin.stackSettings.enabled))) {
                 onPlayer(plugin, player) { openWorldForm(plugin, player) }
             },
-            BedrockForms.Button("Open chest menu", "Use the classic inventory menu instead") {
+            BedrockForms.Button(t("admin.bedrock.chest-menu"), t("admin.bedrock.chest-menu-about")) {
                 onPlayer(plugin, player) { plugin.openChestMainMenu(player) }
             },
         ))
@@ -53,42 +53,42 @@ object BedrockAdminForms {
         val buttons = mutableListOf<BedrockForms.Button>()
         ordered.forEach { spec ->
             val running = plugin.events.statusOf(spec.key)
-            val tag = spec.difficulty.label + if (spec.difficulty == Difficulty.BOSS) " battle" else " invasion"
-            val sub = if (running != null) "§c● Running · $running" else "§7$tag · Idle"
+            val sub = if (running != null) "§c${t("admin.menu.event.running", "status" to running)}" else "§7${t("admin.bedrock.event-idle", "kind" to eventKind(spec))}"
             buttons += BedrockForms.Button(spec.name, sub) {
                 onPlayer(plugin, player) { openEventAction(plugin, player, spec.key) }
             }
         }
-        buttons += BedrockForms.Button("§e◀ Back to menu") { onPlayer(plugin, player) { openMainMenu(plugin, player) } }
-        BedrockForms.simple(player, "FemMobs • Events", "Tap an event to start or stop it.", buttons)
+        buttons += BedrockForms.Button("§e◀ ${t("admin.menu.back-to-menu")}") { onPlayer(plugin, player) { openMainMenu(plugin, player) } }
+        BedrockForms.simple(player, t("admin.menu.sub-title", "title" to t("admin.menu.events.name")), t("admin.bedrock.events-tap"), buttons)
     }
 
     private fun openEventAction(plugin: FemMobsPlugin, player: Player, eventKey: String) {
         val spec = plugin.eventSpecs[eventKey] ?: return openEventList(plugin, player)
         val running = plugin.events.statusOf(spec.key)
         val content = buildString {
-            append("§7Type: §f${spec.difficulty.label}${if (spec.difficulty == Difficulty.BOSS) " battle" else " invasion"}")
+            append("§7${t("admin.menu.trader.type")}: §f${eventKind(spec)}")
             spec.boss?.let { boss ->
                 val hp = boss.attributes[Attribute.MAX_HEALTH] ?: boss.health
-                append("\n§7${if (spec.difficulty == Difficulty.BOSS) "Boss" else "Led by"}: §f${boss.name}${hp?.let { " (${it.roundToInt()} ❤)" } ?: ""}")
+                append("\n§7${t(if (spec.difficulty == Difficulty.BOSS) "admin.menu.event.boss" else "admin.menu.event.led-by")}: " +
+                    "§f${boss.name}${hp?.let { t("admin.menu.event.health-suffix", "health" to it.roundToInt()) } ?: ""}")
             }
-            append("\n§7Mobs: §f${spec.rosterText()}")
-            append("\n§7Lasts: §f${EventFeature.humanTime(spec.durationSeconds)} · " +
-                if (spec.mode == EventMode.FIXED) "ends when cleared" else "keeps ${spec.mobs} alive")
-            spec.rewards?.let { append("\n§7Rewards: §fyes (${it.minPlayers}+ players)") }
-            append("\n§7Status: " + if (running != null) "§c● Running · $running" else "§8○ Idle")
+            append("\n§7${t("admin.menu.event.mobs")}: §f${spec.rosterText()}")
+            append("\n§7${t("admin.menu.event.lasts")}: §f" + t(if (spec.mode == EventMode.FIXED) "admin.bedrock.lasts-fixed" else "admin.menu.event.lasts-timed",
+                "time" to EventFeature.humanTime(spec.durationSeconds), "mobs" to spec.mobs))
+            spec.rewards?.let { append("\n§7${t("admin.menu.event.rewards")}: §f${t("admin.bedrock.rewards-value", "players" to it.minPlayers)}") }
+            append("\n§7${t("admin.bedrock.status")}: " + if (running != null) "§c${t("admin.menu.event.running", "status" to running)}" else "§8${t("admin.menu.event.idle")}")
         }
         val buttons = mutableListOf<BedrockForms.Button>()
-        buttons += BedrockForms.Button("§aStart here...", "Choose radius (5–${plugin.maxEventRadius} blocks)") {
+        buttons += BedrockForms.Button("§a${t("admin.bedrock.start-here")}", t("admin.bedrock.start-here-about", "max" to plugin.maxEventRadius)) {
             onPlayer(plugin, player) { openEventRadiusForm(plugin, player, spec) }
         }
         if (plugin.events.isRunning(spec.key)) {
-            buttons += BedrockForms.Button("§cStop event", "Ends it now and removes its mobs") {
+            buttons += BedrockForms.Button("§c${t("admin.menu.radius.stop")}", t("admin.bedrock.stop-about")) {
                 onPlayer(plugin, player) { plugin.events.stop(player, spec.key) }
             }
         }
-        buttons += BedrockForms.Button("§e◀ Back to events") { onPlayer(plugin, player) { openEventList(plugin, player) } }
-        BedrockForms.simple(player, "FemMobs • ${spec.name}", content, buttons)
+        buttons += BedrockForms.Button("§e◀ ${t("admin.menu.back-to-events")}") { onPlayer(plugin, player) { openEventList(plugin, player) } }
+        BedrockForms.simple(player, t("admin.menu.sub-title", "title" to spec.name), content, buttons)
     }
 
     private fun openEventRadiusForm(plugin: FemMobsPlugin, player: Player, spec: EventSpec) {
@@ -96,10 +96,10 @@ object BedrockAdminForms {
         val defaultRadius = 25.coerceIn(5, maxRadius)
         BedrockForms.custom(
             player = player,
-            title = "Start • ${spec.name}",
-            content = "§7Mobs spawn around your position up to the chosen radius.",
+            title = t("admin.bedrock.start-title", "event" to spec.name),
+            content = "§7${t("admin.bedrock.start-about")}",
             fields = listOf(
-                BedrockForms.Field.Slider("radius", Component.text("Radius (blocks)"), 5f, maxRadius.toFloat(), 5f, defaultRadius.toFloat()),
+                BedrockForms.Field.Slider("radius", Component.text(t("admin.bedrock.radius")), 5f, maxRadius.toFloat(), 5f, defaultRadius.toFloat()),
             ),
             onSubmit = { values ->
                 val radius = values["radius"]?.toFloatOrNull()?.roundToInt()?.coerceIn(5, maxRadius) ?: defaultRadius
@@ -116,41 +116,43 @@ object BedrockAdminForms {
         profiles.forEach { profile ->
             val abilities = profile.boss?.abilities.orEmpty()
             val role = when {
-                abilities.isNotEmpty() -> "§6★ Boss"
-                profile.boss != null -> "§6★ Mini-boss"
-                profile.key in summoners -> "§5Minion"
-                else -> "§7Mob"
+                abilities.isNotEmpty() -> "§6${t("admin.menu.mob.boss")}"
+                profile.boss != null -> "§6${t("admin.menu.mob.mini-boss")}"
+                profile.key in summoners -> "§5${t("admin.menu.mob.minion")}"
+                else -> "§7${t("admin.bedrock.mob")}"
             }
-            val hp = (profile.attributes[Attribute.MAX_HEALTH] ?: profile.health)?.let { " · ${it.roundToInt()} ❤" } ?: ""
+            val hp = (profile.attributes[Attribute.MAX_HEALTH] ?: profile.health)?.let { " · ${t("admin.menu.mob.health-value", "health" to it.roundToInt())}" } ?: ""
             buttons += BedrockForms.Button(profile.name, "$role§7$hp · ${profile.key}") {
                 onPlayer(plugin, player) { openMobSpawnForm(plugin, player, profile, summoners[profile.key]) }
             }
         }
-        buttons += BedrockForms.Button("§e◀ Back to menu") { onPlayer(plugin, player) { openMainMenu(plugin, player) } }
-        BedrockForms.simple(player, "FemMobs • Spawn mobs", "Tap a mob profile to spawn it in front of you.", buttons)
+        buttons += BedrockForms.Button("§e◀ ${t("admin.menu.back-to-menu")}") { onPlayer(plugin, player) { openMainMenu(plugin, player) } }
+        BedrockForms.simple(player, t("admin.menu.sub-title", "title" to t("admin.menu.mobs.name")), t("admin.bedrock.mobs-tap"), buttons)
     }
 
     private fun openMobSpawnForm(plugin: FemMobsPlugin, player: Player, profile: MobProfile, summonedBy: List<String>?) {
         val maxAmount = minOf(64, plugin.maxMobsPerEvent).coerceAtLeast(1)
         val abilities = profile.boss?.abilities.orEmpty()
         val content = buildString {
-            append("§7Profile: §f${profile.key} (${profile.entityType.name.lowercase()})")
-            (profile.attributes[Attribute.MAX_HEALTH] ?: profile.health)?.let { append("\n§7Health: §f${it.roundToInt()} ❤") }
-            profile.attributes[Attribute.ATTACK_DAMAGE]?.let { append("\n§7Damage: §f$it + weapon") }
-            profile.xp?.let { append("\n§7XP: §f$it") }
+            append("§7${t("admin.bedrock.profile")}: §f${profile.key} (${profile.entityType.name.lowercase()})")
+            (profile.attributes[Attribute.MAX_HEALTH] ?: profile.health)?.let {
+                append("\n§7${t("admin.menu.mob.health")}: §f${t("admin.menu.mob.health-value", "health" to it.roundToInt())}")
+            }
+            profile.attributes[Attribute.ATTACK_DAMAGE]?.let { append("\n§7${t("admin.menu.mob.damage")}: §f${t("admin.menu.mob.damage-value", "damage" to it)}") }
+            profile.xp?.let { append("\n§7${t("admin.menu.mob.xp")}: §f$it") }
             if (abilities.isNotEmpty()) {
-                append("\n§7Abilities: §f" + abilities.joinToString(", ") { a ->
+                append("\n§7${t("admin.menu.mob.abilities")}: §f" + abilities.joinToString(", ") { a ->
                     a.type.name.lowercase() + (a.effect?.let { " (${it.key.key.replace('_', ' ')})" } ?: "")
                 })
             }
-            summonedBy?.let { append("\n§7Summoned by: §f${it.distinct().joinToString(", ")}") }
+            summonedBy?.let { append("\n§7${t("admin.menu.mob.summoned-by")}: §f${it.distinct().joinToString(", ")}") }
         }
         BedrockForms.custom(
             player = player,
-            title = "Spawn • ${profile.name}",
+            title = t("admin.bedrock.spawn-title", "mob" to profile.name),
             content = content,
             fields = listOf(
-                BedrockForms.Field.Slider("amount", Component.text("Amount"), 1f, maxAmount.toFloat(), 1f, 1f),
+                BedrockForms.Field.Slider("amount", Component.text(t("admin.bedrock.amount")), 1f, maxAmount.toFloat(), 1f, 1f),
             ),
             onSubmit = { values ->
                 val amount = values["amount"]?.toFloatOrNull()?.roundToInt()?.coerceIn(1, maxAmount) ?: 1
@@ -164,15 +166,17 @@ object BedrockAdminForms {
         val st = plugin.stackSettings
         val types = s.types.values.toList()
         val fields = mutableListOf<BedrockForms.Field>(
-            BedrockForms.Field.Toggle("structures", Component.text("Structure respawns (master switch)") , s.enabled),
-            BedrockForms.Field.Toggle("stacking", Component.text("Mob stacking (natural ${st.max(StackSource.NATURAL)}, spawner ${st.max(StackSource.SPAWNER)})"), st.enabled),
+            BedrockForms.Field.Toggle("structures", Component.text(t("admin.bedrock.world-structures")) , s.enabled),
+            BedrockForms.Field.Toggle("stacking", Component.text(t("admin.bedrock.world-stacking",
+                "natural" to st.max(StackSource.NATURAL), "spawners" to st.max(StackSource.SPAWNER))), st.enabled),
         )
         types.forEach { type ->
-            fields += BedrockForms.Field.Toggle("type:${type.key}", Component.text("Structure: ${type.name}"), type.enabled)
+            fields += BedrockForms.Field.Toggle("type:${type.key}", Component.text(t("admin.bedrock.world-type", "type" to type.name)), type.enabled)
         }
-        val content = "§7Active structures: §f${plugin.structures.activeCount} (${plugin.structures.aliveTotal}/${s.maxMobsTotal} mobs, ${plugin.structures.restingCount} resting)\n" +
-            "§7Toggle any switches and submit to save."
-        BedrockForms.custom(player, "FemMobs • World mobs", content, fields, onSubmit = { values ->
+        val content = "§7${t("admin.bedrock.world-active")}: §f${t("admin.bedrock.world-active-value", "active" to plugin.structures.activeCount,
+            "alive" to plugin.structures.aliveTotal, "max" to s.maxMobsTotal, "resting" to plugin.structures.restingCount)}\n" +
+            "§7${t("admin.bedrock.world-submit")}"
+        BedrockForms.custom(player, t("admin.menu.sub-title", "title" to t("admin.menu.world.name")), content, fields, onSubmit = { values ->
             val updates = linkedMapOf<String, Any>()
             val newStructures = values["structures"].toBoolean()
             if (newStructures != s.enabled) updates["structures.enabled"] = newStructures
@@ -183,7 +187,7 @@ object BedrockAdminForms {
                 if (enabled != type.enabled) updates["structures.types.${type.key}.enabled"] = enabled
             }
             if (updates.isNotEmpty()) {
-                plugin.setConfigValues(player, updates, "Updated ${updates.size} world-mob setting(s).")
+                plugin.setConfigValues(player, updates, Msg.text("admin.bedrock.world-updated", "count" to updates.size))
             }
         })
     }
@@ -194,26 +198,26 @@ object BedrockAdminForms {
         val traders = plugin.traders
         val saved = traders.saved.toList()
         val buttons = mutableListOf<BedrockForms.Button>()
-        buttons += BedrockForms.Button("§a+ Create new trader", "Build a custom villager or wandering trader") {
+        buttons += BedrockForms.Button("§a${t("admin.bedrock.trader-create")}", t("admin.bedrock.trader-create-about")) {
             onPlayer(plugin, player) { openNewTraderForm(plugin, player, back) }
         }
         saved.forEach { trader ->
-            buttons += BedrockForms.Button(trader.key, "${traders.describeKind(trader)} · ${trader.trades.size} trade(s)") {
+            buttons += BedrockForms.Button(trader.key, t("admin.bedrock.trader-entry", "kind" to traders.describeKind(trader), "trades" to trader.trades.size)) {
                 onPlayer(plugin, player) { openTraderActions(plugin, player, trader, back) }
             }
         }
-        if (back != null) buttons += BedrockForms.Button("§e◀ Back to menu") { onPlayer(plugin, player) { back() } }
-        val content = if (saved.isEmpty()) "§7No traders saved yet. Tap Create new trader to build one."
-        else "§7Saved traders (${saved.size}). Tap one to spawn, edit, apply, or delete."
-        BedrockForms.simple(player, "FemMobs • Traders", content, buttons)
+        if (back != null) buttons += BedrockForms.Button("§e◀ ${t("admin.menu.back-to-menu")}") { onPlayer(plugin, player) { back() } }
+        val content = if (saved.isEmpty()) "§7${t("admin.bedrock.traders-none")}"
+        else "§7${t("admin.bedrock.traders-tap", "count" to saved.size)}"
+        BedrockForms.simple(player, t("admin.menu.sub-title", "title" to t("admin.menu.traders.name")), content, buttons)
     }
 
     private fun openNewTraderForm(plugin: FemMobsPlugin, player: Player, back: (() -> Unit)?) {
         BedrockForms.custom(
             player = player,
-            title = "New Trader",
-            content = "§7Use letters, numbers, underscores or hyphens (max 32 chars).",
-            fields = listOf(BedrockForms.Field.Text("name", Component.text("Trader ID"), "", "e.g. blacksmith")),
+            title = t("admin.bedrock.new-trader"),
+            content = "§7${t("admin.bedrock.new-trader-about")}",
+            fields = listOf(BedrockForms.Field.Text("name", Component.text(t("admin.bedrock.trader-id")), "", t("admin.bedrock.trader-id-example"))),
             onSubmit = { values ->
                 val name = values["name"]?.trim().orEmpty()
                 if (name.isEmpty()) onPlayer(plugin, player) { openTraderList(plugin, player, back) }
@@ -226,26 +230,26 @@ object BedrockAdminForms {
     private fun openTraderActions(plugin: FemMobsPlugin, player: Player, spec: TraderSpec, back: (() -> Unit)?) {
         val traders = plugin.traders
         val content = buildString {
-            append("§7Type: §f${traders.describeKind(spec)}")
-            append("\n§7Display name: §f${traders.displayName(spec)}")
-            append("\n§7Trades (${spec.trades.size}):")
-            spec.trades.take(6).forEachIndexed { i, t -> append("\n§7  #${i + 1} §f${traders.tradeText(t)}") }
-            if (spec.trades.size > 6) append("\n§7  ...and ${spec.trades.size - 6} more")
+            append("§7${t("admin.menu.trader.type")}: §f${traders.describeKind(spec)}")
+            append("\n§7${t("admin.bedrock.display-name")}: §f${traders.displayName(spec)}")
+            append("\n§7${t("admin.bedrock.trades-count", "count" to spec.trades.size)}")
+            spec.trades.take(6).forEachIndexed { i, trade -> append("\n§7  #${i + 1} §f${traders.tradeText(trade)}") }
+            if (spec.trades.size > 6) append("\n§7${t("admin.bedrock.more-trades", "count" to spec.trades.size - 6)}")
         }
-        BedrockForms.simple(player, "Trader • ${spec.key}", content, listOf(
-            BedrockForms.Button("§aSpawn in front of you") { onPlayer(plugin, player) { traders.spawnSaved(player, spec.key) } },
-            BedrockForms.Button("Edit in builder") { onPlayer(plugin, player) { traders.edit(player, spec.key) } },
-            BedrockForms.Button("Apply trades to target", "Look at a villager or wandering trader within 8 blocks") {
+        BedrockForms.simple(player, t("admin.bedrock.trader-title", "trader" to spec.key), content, listOf(
+            BedrockForms.Button("§a${t("admin.bedrock.spawn-in-front")}") { onPlayer(plugin, player) { traders.spawnSaved(player, spec.key) } },
+            BedrockForms.Button(t("admin.bedrock.edit-in-builder")) { onPlayer(plugin, player) { traders.edit(player, spec.key) } },
+            BedrockForms.Button(t("admin.bedrock.apply"), t("admin.bedrock.apply-about")) {
                 onPlayer(plugin, player) { traders.applyToTarget(player, spec.key) }
             },
-            BedrockForms.Button("§cDelete trader") {
+            BedrockForms.Button("§c${t("admin.bedrock.delete")}") {
                 onPlayer(plugin, player) {
                     BedrockForms.modal(
                         player = player,
-                        title = "Delete '${spec.key}'?",
-                        content = "Delete saved trader '${spec.key}'? Already spawned traders keep their trades.",
-                        yesLabel = "§cDelete",
-                        noLabel = "Cancel",
+                        title = t("admin.bedrock.delete-title", "trader" to spec.key),
+                        content = t("admin.bedrock.delete-about", "trader" to spec.key),
+                        yesLabel = "§c${t("admin.bedrock.delete-yes")}",
+                        noLabel = t("admin.bedrock.cancel"),
                         onYes = {
                             onPlayer(plugin, player) {
                                 traders.delete(player, spec.key)
@@ -256,7 +260,7 @@ object BedrockAdminForms {
                     )
                 }
             },
-            BedrockForms.Button("§e◀ Back to traders") { onPlayer(plugin, player) { openTraderList(plugin, player, back) } },
+            BedrockForms.Button("§e◀ ${t("admin.bedrock.back-to-traders")}") { onPlayer(plugin, player) { openTraderList(plugin, player, back) } },
         ))
     }
 
@@ -264,53 +268,53 @@ object BedrockAdminForms {
         val traders = plugin.traders
         val spec = draft.spec
         val flags = listOfNotNull(
-            "stays in place".takeIf { spec.stayInPlace },
-            "can't be hurt".takeIf { spec.invulnerable },
-            "silent".takeIf { spec.silent },
-            "never despawns".takeIf { spec.neverDespawn },
-        ).joinToString(", ").ifEmpty { "none" }
+            t("admin.bedrock.flag-stay").takeIf { spec.stayInPlace },
+            t("admin.bedrock.flag-invulnerable").takeIf { spec.invulnerable },
+            t("admin.bedrock.flag-silent").takeIf { spec.silent },
+            t("admin.bedrock.flag-despawn").takeIf { spec.neverDespawn },
+        ).joinToString(", ").ifEmpty { t("admin.bedrock.none") }
         val incomplete = spec.trades.count { !it.complete }
         val content = buildString {
             if (!notice.isNullOrBlank()) append("§c$notice\n\n")
-            append("§7Type: §f${traders.describeKind(spec)}")
-            append("\n§7Name: §f${spec.name?.let { MiniText.plain(it) } ?: "none"}")
-            append("\n§7Behavior: §f$flags")
-            append("\n§7Trades: §f${spec.trades.size}" + if (incomplete > 0) " §c($incomplete incomplete)" else "")
+            append("§7${t("admin.menu.trader.type")}: §f${traders.describeKind(spec)}")
+            append("\n§7${t("admin.bedrock.name")}: §f${spec.name?.let { MiniText.plain(it) } ?: t("admin.bedrock.none")}")
+            append("\n§7${t("admin.bedrock.behavior")}: §f$flags")
+            append("\n§7${t("admin.menu.trader.trades")}: §f${spec.trades.size}" + if (incomplete > 0) " §c${t("admin.bedrock.incomplete-count", "count" to incomplete)}" else "")
         }
-        BedrockForms.simple(player, "Trader Builder • ${spec.key}", content, listOf(
-            BedrockForms.Button("Type & Appearance", traders.describeKind(spec)) {
+        BedrockForms.simple(player, t("admin.bedrock.builder-title", "trader" to spec.key), content, listOf(
+            BedrockForms.Button(t("admin.bedrock.appearance"), traders.describeKind(spec)) {
                 onPlayer(plugin, player) { openTraderAppearanceForm(plugin, player, draft) }
             },
-            BedrockForms.Button("Name & Behavior", "${spec.name?.let { MiniText.plain(it) } ?: "No name"} · $flags") {
+            BedrockForms.Button(t("admin.bedrock.name-behavior"), "${spec.name?.let { MiniText.plain(it) } ?: t("admin.bedrock.no-name")} · $flags") {
                 onPlayer(plugin, player) { openTraderBehaviorForm(plugin, player, draft) }
             },
             BedrockForms.Button(
-                "Trades (${spec.trades.size})",
-                if (incomplete > 0) "§c$incomplete incomplete · tap to add or edit" else "Add, reorder, or edit trades",
+                t("admin.bedrock.trades-button", "count" to spec.trades.size),
+                if (incomplete > 0) "§c${t("admin.bedrock.trades-incomplete", "count" to incomplete)}" else t("admin.bedrock.trades-about"),
             ) {
                 onPlayer(plugin, player) { openTraderTradesList(plugin, player, draft) }
             },
-            BedrockForms.Button("Spawn preview", "Test-spawn this draft without saving") {
+            BedrockForms.Button(t("admin.bedrock.preview"), t("admin.bedrock.preview-about")) {
                 onPlayer(plugin, player) {
                     traders.spawnDraft(player, spec)
                     openTraderBuilder(plugin, player, draft)
                 }
             },
-            BedrockForms.Button("§aSave trader", "Write to traders.yml") {
+            BedrockForms.Button("§a${t("admin.bedrock.save")}", t("admin.bedrock.save-about")) {
                 onPlayer(plugin, player) {
                     val error = traders.saveDraft(player, draft)
                     if (error != null) openTraderBuilder(plugin, player, draft, error)
                     else openTraderSavedForm(plugin, player, spec.key)
                 }
             },
-            BedrockForms.Button("§cDiscard changes") {
+            BedrockForms.Button("§c${t("admin.bedrock.discard")}") {
                 onPlayer(plugin, player) {
                     BedrockForms.modal(
                         player = player,
-                        title = "Discard '${spec.key}'?",
-                        content = "Throw away your unsaved changes to '${spec.key}'?",
-                        yesLabel = "§cDiscard",
-                        noLabel = "Keep editing",
+                        title = t("admin.bedrock.discard-title", "trader" to spec.key),
+                        content = t("admin.bedrock.discard-about", "trader" to spec.key),
+                        yesLabel = "§c${t("admin.bedrock.discard-yes")}",
+                        noLabel = t("admin.bedrock.keep-editing"),
                         onYes = { onPlayer(plugin, player) { traders.discardDraft(player) } },
                         onNo = { onPlayer(plugin, player) { openTraderBuilder(plugin, player, draft) } },
                     )
@@ -320,10 +324,10 @@ object BedrockAdminForms {
     }
 
     private fun openTraderSavedForm(plugin: FemMobsPlugin, player: Player, key: String) {
-        BedrockForms.simple(player, "Saved '$key'", "§aSaved trader '$key' to traders.yml.", listOf(
-            BedrockForms.Button("§aSpawn now", "Spawn in front of you") { onPlayer(plugin, player) { plugin.traders.spawnSaved(player, key) } },
-            BedrockForms.Button("Edit again") { onPlayer(plugin, player) { plugin.traders.edit(player, key) } },
-            BedrockForms.Button("Done") {},
+        BedrockForms.simple(player, t("admin.bedrock.saved-title", "trader" to key), "§a${t("admin.bedrock.saved-about", "trader" to key)}", listOf(
+            BedrockForms.Button("§a${t("admin.bedrock.spawn-now")}", t("admin.bedrock.spawn-now-about")) { onPlayer(plugin, player) { plugin.traders.spawnSaved(player, key) } },
+            BedrockForms.Button(t("admin.bedrock.edit-again")) { onPlayer(plugin, player) { plugin.traders.edit(player, key) } },
+            BedrockForms.Button(t("admin.bedrock.done")) {},
         ))
     }
 
@@ -331,18 +335,18 @@ object BedrockAdminForms {
         val spec = draft.spec
         val professions = TraderSpec.professions()
         val biomes = TraderSpec.biomes()
-        val kindOptions = listOf("villager" to Component.text("Villager"), "wandering" to Component.text("Wandering trader"))
+        val kindOptions = listOf("villager" to Component.text(t("admin.traders.villager")), "wandering" to Component.text(t("admin.traders.wandering")))
         val profOptions = professions.map { it.toString() to Component.text(prettyKey(it)) }
         val biomeOptions = biomes.map { it.toString() to Component.text(prettyKey(it)) }
         BedrockForms.custom(
             player = player,
-            title = "Type & Appearance • ${spec.key}",
-            content = "§7Profession, biome look, and level apply when Kind is Villager.",
+            title = t("admin.bedrock.appearance-title", "trader" to spec.key),
+            content = "§7${t("admin.bedrock.appearance-about")}",
             fields = listOf(
-                BedrockForms.Field.Select("kind", Component.text("Kind"), kindOptions, if (spec.kind == TraderKind.WANDERING_TRADER) 1 else 0),
-                BedrockForms.Field.Select("profession", Component.text("Profession"), profOptions, professions.indexOf(spec.profession).coerceAtLeast(0)),
-                BedrockForms.Field.Select("biome", Component.text("Biome look"), biomeOptions, biomes.indexOf(spec.biome).coerceAtLeast(0)),
-                BedrockForms.Field.Slider("level", Component.text("Level badge (1–5)"), 1f, 5f, 1f, spec.level.toFloat()),
+                BedrockForms.Field.Select("kind", Component.text(t("admin.bedrock.kind")), kindOptions, if (spec.kind == TraderKind.WANDERING_TRADER) 1 else 0),
+                BedrockForms.Field.Select("profession", Component.text(t("admin.bedrock.profession")), profOptions, professions.indexOf(spec.profession).coerceAtLeast(0)),
+                BedrockForms.Field.Select("biome", Component.text(t("admin.bedrock.biome")), biomeOptions, biomes.indexOf(spec.biome).coerceAtLeast(0)),
+                BedrockForms.Field.Slider("level", Component.text(t("admin.bedrock.level")), 1f, 5f, 1f, spec.level.toFloat()),
             ),
             onSubmit = { values ->
                 onPlayer(plugin, player) {
@@ -361,14 +365,14 @@ object BedrockAdminForms {
         val spec = draft.spec
         BedrockForms.custom(
             player = player,
-            title = "Name & Behavior • ${spec.key}",
-            content = "§7MiniMessage colors work in the name (e.g. <gold>Bob). Leave blank for no name.",
+            title = t("admin.bedrock.behavior-title", "trader" to spec.key),
+            content = "§7${t("admin.bedrock.behavior-about", "example" to "<gold>Bob")}",
             fields = listOf(
-                BedrockForms.Field.Text("name", Component.text("Display name"), spec.name ?: "", "<gold>Bob"),
-                BedrockForms.Field.Toggle("stay", Component.text("Stay in place (no AI)"), spec.stayInPlace),
-                BedrockForms.Field.Toggle("invulnerable", Component.text("Can't be hurt"), spec.invulnerable),
-                BedrockForms.Field.Toggle("silent", Component.text("Silent"), spec.silent),
-                BedrockForms.Field.Toggle("despawn", Component.text("Never despawns"), spec.neverDespawn),
+                BedrockForms.Field.Text("name", Component.text(t("admin.bedrock.display-name")), spec.name ?: "", "<gold>Bob"),
+                BedrockForms.Field.Toggle("stay", Component.text(t("admin.bedrock.stay")), spec.stayInPlace),
+                BedrockForms.Field.Toggle("invulnerable", Component.text(t("admin.bedrock.invulnerable")), spec.invulnerable),
+                BedrockForms.Field.Toggle("silent", Component.text(t("admin.bedrock.silent")), spec.silent),
+                BedrockForms.Field.Toggle("despawn", Component.text(t("admin.bedrock.despawn")), spec.neverDespawn),
             ),
             onSubmit = { values ->
                 onPlayer(plugin, player) {
@@ -388,24 +392,24 @@ object BedrockAdminForms {
         val traders = plugin.traders
         val spec = draft.spec
         val buttons = mutableListOf<BedrockForms.Button>()
-        buttons += BedrockForms.Button("§a+ Add trade", "Create a new trade using held items") {
+        buttons += BedrockForms.Button("§a${t("admin.bedrock.add-trade")}", t("admin.bedrock.add-trade-about")) {
             onPlayer(plugin, player) {
                 spec.trades += TradeSpec()
                 openTradeEditor(plugin, player, draft, spec.trades.lastIndex)
             }
         }
         spec.trades.forEachIndexed { index, trade ->
-            val uses = if (trade.maxUses == TradeSpec.UNLIMITED) "unlimited" else "${trade.maxUses} uses"
-            val sub = if (trade.complete) "$uses · ${if (trade.fixedPrice) "fixed price" else "dynamic price"}"
-            else "§cIncomplete (needs Cost 1 and Result)"
+            val uses = if (trade.maxUses == TradeSpec.UNLIMITED) t("admin.bedrock.unlimited") else t("admin.bedrock.uses-count", "uses" to trade.maxUses)
+            val sub = if (trade.complete) "$uses · ${t(if (trade.fixedPrice) "admin.bedrock.fixed-price" else "admin.bedrock.dynamic-price")}"
+            else "§c${t("admin.bedrock.incomplete")}"
             buttons += BedrockForms.Button("#${index + 1} ${traders.tradeText(trade)}", sub) {
                 onPlayer(plugin, player) { openTradeEditor(plugin, player, draft, index) }
             }
         }
-        buttons += BedrockForms.Button("§e◀ Back to builder") { onPlayer(plugin, player) { openTraderBuilder(plugin, player, draft) } }
-        val content = if (spec.trades.isEmpty()) "§7No trades yet. Hold an item and add a trade."
-        else "§7Tap a trade to edit it, reorder it, or remove it."
-        BedrockForms.simple(player, "Trades • ${spec.key}", content, buttons)
+        buttons += BedrockForms.Button("§e◀ ${t("admin.bedrock.back-to-builder")}") { onPlayer(plugin, player) { openTraderBuilder(plugin, player, draft) } }
+        val content = if (spec.trades.isEmpty()) "§7${t("admin.bedrock.trades-none")}"
+        else "§7${t("admin.bedrock.trades-tap")}"
+        BedrockForms.simple(player, t("admin.bedrock.trades-title", "trader" to spec.key), content, buttons)
     }
 
     private fun openTradeEditor(plugin: FemMobsPlugin, player: Player, draft: TraderFeature.Draft, index: Int, notice: String? = null) {
@@ -415,34 +419,35 @@ object BedrockAdminForms {
         fun itemDesc(stack: ItemStack?, empty: String) = stack?.let {
             "${it.amount}x ${PlainTextComponentSerializer.plainText().serialize(it.effectiveName())}"
         } ?: empty
-        val uses = if (trade.maxUses == TradeSpec.UNLIMITED) "unlimited" else "${trade.maxUses}"
+        val uses = if (trade.maxUses == TradeSpec.UNLIMITED) t("admin.bedrock.unlimited") else "${trade.maxUses}"
         val content = buildString {
             if (!notice.isNullOrBlank()) append("§c$notice\n\n")
-            append("§7Hold an item in your main hand and tap a slot to copy its exact stack.\n")
-            append("\n§7Cost 1: §f${itemDesc(trade.cost1, "§cnot set")}")
-            append("\n§7Cost 2: §f${itemDesc(trade.cost2, "§8none")}")
-            append("\n§7Result: §f${itemDesc(trade.result, "§cnot set")}")
-            append("\n§7Uses: §b$uses §7· XP: §b${trade.villagerXp} §7· Fixed price: §f${if (trade.fixedPrice) "ON" else "OFF"}")
+            append("§7${t("admin.bedrock.trade-hold")}\n")
+            append("\n§7${t("admin.bedrock.cost1")}: §f${itemDesc(trade.cost1, "§c" + t("admin.bedrock.not-set"))}")
+            append("\n§7${t("admin.bedrock.cost2")}: §f${itemDesc(trade.cost2, "§8" + t("admin.bedrock.none"))}")
+            append("\n§7${t("admin.bedrock.result")}: §f${itemDesc(trade.result, "§c" + t("admin.bedrock.not-set"))}")
+            append("\n§7${t("admin.bedrock.uses")}: §b$uses §7· ${t("admin.bedrock.xp")}: §b${trade.villagerXp} §7· " +
+                "${t("admin.bedrock.fixed-price-label")}: §f${t(if (trade.fixedPrice) "admin.tag-on" else "admin.tag-off")}")
         }
         fun setFromHand(setter: (ItemStack) -> Unit) = onPlayer(plugin, player) {
             val held = player.inventory.itemInMainHand.takeUnless { it.type.isAir }?.clone()
-            if (held == null) openTradeEditor(plugin, player, draft, index, "Hold an item in your main hand first.")
+            if (held == null) openTradeEditor(plugin, player, draft, index, t("admin.bedrock.hold-item"))
             else { setter(held); openTradeEditor(plugin, player, draft, index) }
         }
         val buttons = mutableListOf<BedrockForms.Button>()
-        buttons += BedrockForms.Button("Set Cost 1 from hand", itemDesc(trade.cost1, "Not set")) { setFromHand { trade.cost1 = it } }
-        buttons += BedrockForms.Button("Set Cost 2 from hand", itemDesc(trade.cost2, "Optional")) { setFromHand { trade.cost2 = it } }
+        buttons += BedrockForms.Button(t("admin.bedrock.set-cost1"), itemDesc(trade.cost1, t("admin.bedrock.not-set-button"))) { setFromHand { trade.cost1 = it } }
+        buttons += BedrockForms.Button(t("admin.bedrock.set-cost2"), itemDesc(trade.cost2, t("admin.bedrock.optional"))) { setFromHand { trade.cost2 = it } }
         if (trade.cost2 != null) {
-            buttons += BedrockForms.Button("Clear Cost 2") {
+            buttons += BedrockForms.Button(t("admin.bedrock.clear-cost2")) {
                 onPlayer(plugin, player) { trade.cost2 = null; openTradeEditor(plugin, player, draft, index) }
             }
         }
-        buttons += BedrockForms.Button("Set Result from hand", itemDesc(trade.result, "Not set")) { setFromHand { trade.result = it } }
-        buttons += BedrockForms.Button("Uses, XP & Fixed price", "Uses: $uses · XP: ${trade.villagerXp}") {
+        buttons += BedrockForms.Button(t("admin.bedrock.set-result"), itemDesc(trade.result, t("admin.bedrock.not-set-button"))) { setFromHand { trade.result = it } }
+        buttons += BedrockForms.Button(t("admin.bedrock.trade-settings"), "${t("admin.bedrock.uses")}: $uses · ${t("admin.bedrock.xp")}: ${trade.villagerXp}") {
             onPlayer(plugin, player) { openTradeSettingsForm(plugin, player, draft, index) }
         }
         if (index > 0) {
-            buttons += BedrockForms.Button("Move up") {
+            buttons += BedrockForms.Button(t("admin.bedrock.move-up")) {
                 onPlayer(plugin, player) {
                     spec.trades.add(index - 1, spec.trades.removeAt(index))
                     openTradeEditor(plugin, player, draft, index - 1)
@@ -450,23 +455,23 @@ object BedrockAdminForms {
             }
         }
         if (index < spec.trades.lastIndex) {
-            buttons += BedrockForms.Button("Move down") {
+            buttons += BedrockForms.Button(t("admin.bedrock.move-down")) {
                 onPlayer(plugin, player) {
                     spec.trades.add(index + 1, spec.trades.removeAt(index))
                     openTradeEditor(plugin, player, draft, index + 1)
                 }
             }
         }
-        buttons += BedrockForms.Button("§cRemove trade") {
+        buttons += BedrockForms.Button("§c${t("admin.bedrock.remove-trade")}") {
             onPlayer(plugin, player) {
                 spec.trades.removeAt(index)
                 openTraderTradesList(plugin, player, draft)
             }
         }
-        buttons += BedrockForms.Button("§e◀ Back to trades") {
+        buttons += BedrockForms.Button("§e◀ ${t("admin.bedrock.back-to-trades")}") {
             onPlayer(plugin, player) { openTraderTradesList(plugin, player, draft) }
         }
-        BedrockForms.simple(player, "Trade #$n • ${spec.key}", content, buttons)
+        BedrockForms.simple(player, t("admin.bedrock.trade-title", "number" to n, "trader" to spec.key), content, buttons)
     }
 
     private fun openTradeSettingsForm(plugin: FemMobsPlugin, player: Player, draft: TraderFeature.Draft, index: Int) {
@@ -475,12 +480,12 @@ object BedrockAdminForms {
         val currentUses = if (unlimited) "16" else trade.maxUses.toString()
         BedrockForms.custom(
             player = player,
-            title = "Trade #${index + 1} Settings",
+            title = t("admin.bedrock.settings-title", "number" to index + 1),
             fields = listOf(
-                BedrockForms.Field.Toggle("unlimited", Component.text("Unlimited uses (recommended)"), unlimited),
-                BedrockForms.Field.Text("uses", Component.text("Max uses (if not unlimited)"), currentUses, "16"),
-                BedrockForms.Field.Text("xp", Component.text("Villager XP"), trade.villagerXp.toString(), "0"),
-                BedrockForms.Field.Toggle("fixed", Component.text("Fixed price (no discounts/demand)"), trade.fixedPrice),
+                BedrockForms.Field.Toggle("unlimited", Component.text(t("admin.bedrock.settings-unlimited")), unlimited),
+                BedrockForms.Field.Text("uses", Component.text(t("admin.bedrock.settings-uses")), currentUses, "16"),
+                BedrockForms.Field.Text("xp", Component.text(t("admin.bedrock.settings-xp")), trade.villagerXp.toString(), "0"),
+                BedrockForms.Field.Toggle("fixed", Component.text(t("admin.bedrock.settings-fixed")), trade.fixedPrice),
             ),
             onSubmit = { values ->
                 onPlayer(plugin, player) {
@@ -489,10 +494,10 @@ object BedrockAdminForms {
                         trade.maxUses = TradeSpec.UNLIMITED
                     } else {
                         val parsed = values["uses"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }
-                        if (parsed != null) trade.maxUses = parsed else error = "Uses must be a number above 0."
+                        if (parsed != null) trade.maxUses = parsed else error = t("admin.traders.bad-uses")
                     }
                     val xp = values["xp"]?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
-                    if (xp != null) trade.villagerXp = xp else error = error ?: "XP must be 0 or more."
+                    if (xp != null) trade.villagerXp = xp else error = error ?: t("admin.bedrock.bad-xp")
                     trade.fixedPrice = values["fixed"].toBoolean()
                     openTradeEditor(plugin, player, draft, index, error)
                 }
@@ -501,6 +506,8 @@ object BedrockAdminForms {
         )
     }
 
-    private fun onOff(on: Boolean) = if (on) "on" else "off"
+    /** "Hard invasion", "Boss battle". */
+    private fun eventKind(spec: EventSpec) =
+        t(if (spec.difficulty == Difficulty.BOSS) "admin.menu.event.boss-battle" else "admin.menu.event.invasion", "difficulty" to spec.difficulty.label)
     private fun prettyKey(key: NamespacedKey) = key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 }

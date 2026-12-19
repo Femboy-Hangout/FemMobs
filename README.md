@@ -117,7 +117,7 @@ The console can run every command.
 | `mobs/*.yml` | Mob profiles and bosses, one file per theme (any file names) |
 | `events/*.yml` | Invasions and boss battles (any file names) |
 | `instances.yml` | Arenas, dungeons and mazes |
-| `messages.yml` | Every player-facing message, in MiniMessage |
+| `messages.yml` | Every text players and staff see (announcements, replies, menus, forms), in MiniMessage; see [Configuration](docs/configuration.md#messagesyml) |
 | `npcs.yml` | NPCs (edit in game with `/npc`) |
 | `dialogs/*.yml` | NPC conversations (`examples.yml` documents every option) |
 | `traders.yml` | Saved traders (edit in game with `/villager`) |

@@ -289,8 +289,8 @@ object BedrockForms {
     private fun chest(player: Player, title: Component, text: List<Component>, answers: List<Answer>, values: Map<String, String>) {
         val plugin = Bedrock.plugin() ?: return
         val rows = (1 + (answers.size + 8) / 9).coerceIn(2, 6)
-        val menu = Menu(rows, PlainTextComponentSerializer.plainText().serialize(title).ifBlank { "Dialog" }.take(32))
-        val lines = text.ifEmpty { listOf(Component.text("...", NamedTextColor.GRAY)) }
+        val menu = Menu(rows, PlainTextComponentSerializer.plainText().serialize(title).ifBlank { Texts.plain("dialogs.chest-title") }.take(32))
+        val lines = text.ifEmpty { listOf(Texts.parse("dialogs.chest-no-text")) }
         menu.set(4, item(Material.WRITABLE_BOOK, lines.first(), lines.drop(1)))
         answers.take((rows - 1) * 9).forEachIndexed { i, answer ->
             menu.set(9 + i, item(Material.PAPER, answer.label, listOfNotNull(answer.subtext))) { p, _ ->

@@ -517,26 +517,26 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             .then(Commands.literal("here").executes { ctx -> importQuests(ctx.sender, true) })))
 
     private fun help(sender: CommandSender) {
-        sender.sendMessage(Msg.line("NPCs (${npcs.size})", Msg.Tone.INFO))
+        sender.sendMessage(Msg.text("admin.npcs.title", "count" to npcs.size, tone = Msg.Tone.INFO))
         listOf(
-            "/npc create <id> [name]" to "an NPC where you stand, with your skin",
-            "/npc set <id> <option> <value>" to "name, skin, type, dialog, quest, glowing, ...",
-            "/npc equip <id> <slot>" to "give it the item in your hand (empty hand clears)",
-            "/npc action <id> add <action>" to "message, command, console, sound, dialog, quest, set",
-            "/npc movehere <id>" to "move it to where you stand",
-            "/npc info <id>" to "all its settings",
-            "/npc list" to "every NPC",
-            "/npc copy <id> <new id>" to "duplicate an NPC where you stand",
-            "/npc remove <id>" to "delete an NPC",
-            "/npc import quests [here]" to "place every unplaced quest NPC at its known spot (or around you)",
-            "/npc skins" to "skin images in plugins/FemMobs/skins and whether they're uploaded",
-            "/npc debug <player>" to "which NPCs that player should see, for when someone can't see one",
-        ).forEach { (c, d) -> sender.sendMessage(Msg.command(c, d)) }
-        if (!quests.available) sender.sendMessage(Msg.detail("FemQuests isn't running, so 'quest' does nothing yet."))
+            "/npc create <id> [name]" to "admin.npcs.help-create",
+            "/npc set <id> <option> <value>" to "admin.npcs.help-set",
+            "/npc equip <id> <slot>" to "admin.npcs.help-equip",
+            "/npc action <id> add <action>" to "admin.npcs.help-action",
+            "/npc movehere <id>" to "admin.npcs.help-movehere",
+            "/npc info <id>" to "admin.npcs.help-info",
+            "/npc list" to "admin.npcs.help-list",
+            "/npc copy <id> <new id>" to "admin.npcs.help-copy",
+            "/npc remove <id>" to "admin.npcs.help-remove",
+            "/npc import quests [here]" to "admin.npcs.help-import",
+            "/npc skins" to "admin.npcs.help-skins",
+            "/npc debug <player>" to "admin.npcs.help-debug",
+        ).forEach { (c, key) -> sender.sendMessage(Msg.commandText(c, key)) }
+        if (!quests.available) sender.sendMessage(Msg.detailText("admin.npcs.no-femquests-help"))
     }
 
     private fun find(sender: CommandSender, id: String): NpcSpec? =
-        npcs[id] ?: npcs.values.firstOrNull { it.id.equals(id, true) } ?: run { sender.say("Unknown NPC '$id'."); null }
+        npcs[id] ?: npcs.values.firstOrNull { it.id.equals(id, true) } ?: run { sender.reply("admin.npcs.unknown", "npc" to id); null }
 
     /** Uses a Bedrock admin's active skin texture property (if present) instead of their prefixed Floodgate name. */
     private fun defaultSkinOf(player: Player): String? {
@@ -546,13 +546,13 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     }
 
     private fun create(sender: CommandSender, id: String, name: String?): Int {
-        if (sender !is Player) { sender.say("Only a player can create an NPC where they stand."); return 0 }
-        if (!ID.matches(id)) { sender.say("NPC ids can only use a-z, 0-9, _ and -."); return 0 }
-        if (npcs.keys.any { it.equals(id, true) }) { sender.say("An NPC called '$id' already exists."); return 0 }
+        if (sender !is Player) { sender.reply("admin.npcs.create-only-players"); return 0 }
+        if (!ID.matches(id)) { sender.reply("admin.npcs.bad-id"); return 0 }
+        if (npcs.keys.any { it.equals(id, true) }) { sender.reply("admin.npcs.exists", "npc" to id); return 0 }
         val npc = NpcSpec(id = id.lowercase(), name = name ?: id, skin = defaultSkinOf(sender), world = "", x = 0.0, y = 0.0, z = 0.0, yaw = 0f, pitch = 0f)
             .at(sender.location)
         put(npc)
-        sender.say("Spawned NPC '${npc.id}'. Change it with /npc set ${npc.id} <option> <value>.")
+        sender.reply("admin.npcs.created", "npc" to npc.id, "command" to "/npc set ${npc.id} <option> <value>")
         return 1
     }
 
@@ -561,63 +561,66 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         npcs = LinkedHashMap(npcs).apply { remove(npc.id) }
         despawn(npc.id)
         save()
-        sender.say("Deleted NPC '${npc.id}'.")
+        sender.reply("admin.npcs.deleted", "npc" to npc.id)
         return 1
     }
 
     private fun list(sender: CommandSender): Int {
-        if (npcs.isEmpty()) { sender.say("No NPCs yet. Make one with /npc create <id>."); return 1 }
-        sender.sendMessage(Msg.line("NPCs (${npcs.size})", Msg.Tone.INFO))
+        if (npcs.isEmpty()) { sender.reply("admin.npcs.none", "command" to "/npc create <id>"); return 1 }
+        sender.sendMessage(Msg.text("admin.npcs.title", "count" to npcs.size, tone = Msg.Tone.INFO))
         npcs.values.sortedBy { it.id }.forEach { n ->
-            val does = listOfNotNull(n.dialog?.let { "dialog $it" }, n.quest?.let { "quest $it" },
-                n.actions.size.takeIf { it > 0 }?.let { "$it action(s)" }).joinToString(", ").ifEmpty { "does nothing yet" }
-            val where = if (n.placed) "${n.world} ${n.x.toInt()} ${n.y.toInt()} ${n.z.toInt()}" else "not placed"
+            val does = listOfNotNull(n.dialog?.let { t("admin.npcs.does-dialog", "dialog" to it) }, n.quest?.let { t("admin.npcs.does-quest", "quest" to it) },
+                n.actions.size.takeIf { it > 0 }?.let { t("admin.npcs.does-actions", "count" to it) }).joinToString(", ").ifEmpty { t("admin.npcs.does-nothing") }
+            val where = if (n.placed) "${n.world} ${n.x.toInt()} ${n.y.toInt()} ${n.z.toInt()}" else t("admin.npcs.not-placed")
             val viewers = views.values.count { n.id in it.shown }
             val (tag, color) = when {
-                !n.placed -> "not placed" to Msg.ERROR_COLOR
-                built[n.id] == null -> "world not loaded" to Msg.ERROR_COLOR
-                viewers > 0 -> "seen by $viewers" to Msg.SUCCESS_COLOR
-                else -> "placed" to Msg.SUCCESS_COLOR
+                !n.placed -> t("admin.npcs.not-placed") to Msg.ERROR_COLOR
+                built[n.id] == null -> t("admin.npcs.world-not-loaded") to Msg.ERROR_COLOR
+                viewers > 0 -> t("admin.npcs.seen-by", "count" to viewers) to Msg.SUCCESS_COLOR
+                else -> t("admin.npcs.placed") to Msg.SUCCESS_COLOR
             }
             sender.sendMessage(Msg.entry(n.id, "${plain(n.name)} · $where · $does",
                 if (n.placed) "/npc info ${n.id}" else "/npc movehere ${n.id}", run = true,
-                hover = if (n.placed) "Click for details" else "Click to place it where you stand", tag = tag, tagColor = color))
+                hover = t(if (n.placed) "admin.npcs.click-details" else "admin.npcs.click-place"), tag = tag, tagColor = color))
         }
         return 1
     }
 
     private fun info(sender: CommandSender, id: String): Int {
         val n = find(sender, id) ?: return 0
-        sender.sendMessage(Msg.line("NPC ${n.id}", Msg.Tone.INFO))
+        sender.sendMessage(Msg.text("admin.npcs.info-title", "npc" to n.id, tone = Msg.Tone.INFO))
+        val none = t("admin.bedrock.none")
+        // The labels are the option names of /npc set, so they stay as they are.
         listOf(
-            "name" to n.name, "type" to n.type.name.lowercase(), "skin" to (n.skin ?: "default") + if (n.slim) " (slim)" else "",
-            "location" to if (!n.placed) "not placed (/npc movehere ${n.id})"
+            "name" to n.name, "type" to n.type.name.lowercase(), "skin" to (n.skin ?: t("admin.npcs.skin-default")) + if (n.slim) t("admin.npcs.skin-slim") else "",
+            "location" to if (!n.placed) t("admin.npcs.info-not-placed", "command" to "/npc movehere ${n.id}")
                 else "${n.world} ${"%.1f".format(n.x)} ${"%.1f".format(n.y)} ${"%.1f".format(n.z)}",
-            "show-name" to "${n.showName}", "description" to (n.description ?: "none"),
-            "look-at-players" to "${n.lookAtPlayers} (${n.lookDistance} blocks)",
+            "show-name" to "${n.showName}", "description" to (n.description ?: none),
+            "look-at-players" to t("admin.npcs.info-look", "on" to n.lookAtPlayers, "distance" to n.lookDistance),
             "glowing" to "${n.glowing}${n.glowColor?.let { " ($it)" } ?: ""}", "scale" to "${n.scale}",
-            "pose" to (n.pose?.name?.lowercase() ?: "standing"), "collidable" to "${n.collidable}",
-            "equipment" to n.equipment.entries.joinToString { (slot, item) -> "${NpcStore.slotName(slot)}: ${item.type.name.lowercase()}" }.ifEmpty { "none" },
-            "dialog" to (n.dialog ?: "none"), "quest" to (n.quest ?: "none"),
-            "actions" to if (n.actions.isEmpty()) "none (opens its dialog, else its quest)" else n.actions.joinToString(" | "),
-            "cooldown" to "${n.cooldownMs / 1000.0}s", "permission" to (n.permission ?: "none"),
+            "pose" to (n.pose?.name?.lowercase() ?: t("admin.npcs.pose-standing")), "collidable" to "${n.collidable}",
+            "equipment" to n.equipment.entries.joinToString { (slot, item) -> "${NpcStore.slotName(slot)}: ${item.type.name.lowercase()}" }.ifEmpty { none },
+            "dialog" to (n.dialog ?: none), "quest" to (n.quest ?: none),
+            "actions" to if (n.actions.isEmpty()) t("admin.npcs.info-no-actions") else n.actions.joinToString(" | "),
+            "cooldown" to "${n.cooldownMs / 1000.0}s", "permission" to (n.permission ?: none),
         ).forEach { (k, v) -> sender.sendMessage(Msg.detail("$k: $v")) }
         return 1
     }
 
     private fun moveHere(sender: CommandSender, id: String): Int {
-        if (sender !is Player) { sender.say("Only a player can do that."); return 0 }
+        if (sender !is Player) { sender.reply("admin.traders.only-players"); return 0 }
         val n = find(sender, id) ?: return 0
         put(n.at(sender.location))
-        sender.say("Moved NPC '${n.id}' to you.")
+        sender.reply("admin.npcs.moved", "npc" to n.id)
         return 1
     }
 
     private fun teleport(sender: CommandSender, id: String): Int {
-        if (sender !is Player) { sender.say("Only a player can do that."); return 0 }
+        if (sender !is Player) { sender.reply("admin.traders.only-players"); return 0 }
         val n = find(sender, id) ?: return 0
         val loc = n.location() ?: run {
-            sender.say(if (!n.placed) "NPC '${n.id}' isn't placed yet. Use /npc movehere ${n.id}." else "NPC '${n.id}' is in world '${n.world}', which isn't loaded.")
+            if (!n.placed) sender.reply("admin.npcs.tp-not-placed", "npc" to n.id, "command" to "/npc movehere ${n.id}")
+            else sender.reply("admin.npcs.tp-world-not-loaded", "npc" to n.id, "world" to n.world)
             return 0
         }
         sender.teleportAsync(loc)
@@ -625,11 +628,11 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     }
 
     private fun copy(sender: CommandSender, id: String, newId: String): Int {
-        if (sender !is Player) { sender.say("Only a player can do that."); return 0 }
+        if (sender !is Player) { sender.reply("admin.traders.only-players"); return 0 }
         val n = find(sender, id) ?: return 0
-        if (!ID.matches(newId) || npcs.keys.any { it.equals(newId, true) }) { sender.say("Can't use '$newId' as an id: taken or invalid."); return 0 }
+        if (!ID.matches(newId) || npcs.keys.any { it.equals(newId, true) }) { sender.reply("admin.npcs.copy-bad-id", "npc" to newId); return 0 }
         put(n.copy(id = newId.lowercase()).at(sender.location))
-        sender.say("Spawned NPC '${newId.lowercase()}', a copy of '${n.id}'.")
+        sender.reply("admin.npcs.copied", "npc" to newId.lowercase(), "from" to n.id)
         return 1
     }
 
@@ -653,25 +656,25 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 "scale" -> n.copy(scale = value.toDouble().coerceIn(0.0625, 16.0))
                 "pose" -> n.copy(pose = if (none) null else Pose.valueOf(value.uppercase()))
                 "collidable" -> n.copy(collidable = bool())
-                "dialog" -> n.copy(dialog = if (none) null else value).also { if (!none && !dialogs.has(value)) sender.say("Note: there's no dialog '$value' in plugins/FemMobs/dialogs/ yet.") }
+                "dialog" -> n.copy(dialog = if (none) null else value).also { if (!none && !dialogs.has(value)) sender.reply("admin.npcs.note-no-dialog", "dialog" to value) }
                 "quest" -> n.copy(quest = if (none) null else value).also {
-                    if (!none && quests.available && quests.questlines().none { q -> q.equals(value, true) }) sender.say("Note: FemQuests has no questline '$value'.")
+                    if (!none && quests.available && quests.questlines().none { q -> q.equals(value, true) }) sender.reply("admin.npcs.note-no-questline", "quest" to value)
                 }
                 "cooldown" -> n.copy(cooldownMs = (value.removeSuffix("s").toDouble() * 1000).toLong().coerceAtLeast(0))
                 "permission" -> n.copy(permission = if (none) null else value)
-                else -> { sender.say("Unknown option '$option'. Options: ${OPTIONS.keys.joinToString(", ")}"); return 0 }
+                else -> { sender.reply("admin.npcs.unknown-option", "option" to option, "options" to OPTIONS.keys.joinToString(", ")); return 0 }
             }
         } catch (e: Exception) {
-            sender.say("Can't set $option to '$value': ${e.message ?: "invalid value"}.")
+            sender.reply("admin.npcs.bad-value", "option" to option, "value" to value, "error" to (e.message ?: t("admin.npcs.invalid-value")))
             return 0
         }
         put(updated)
-        sender.say("Saved: ${n.id} $option = ${value.ifEmpty { "none" }}.")
+        sender.reply("admin.npcs.set", "npc" to n.id, "option" to option, "value" to value.ifEmpty { t("admin.bedrock.none") })
         return 1
     }
 
     private fun equip(sender: CommandSender, id: String, slotName: String): Int {
-        if (sender !is Player) { sender.say("Only a player can do that."); return 0 }
+        if (sender !is Player) { sender.reply("admin.traders.only-players"); return 0 }
         val n = find(sender, id) ?: return 0
         val slot = when (slotName.lowercase()) {
             "hand", "main_hand", "mainhand" -> EquipmentSlot.HAND
@@ -680,27 +683,28 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "chest", "chestplate" -> EquipmentSlot.CHEST
             "legs", "leggings" -> EquipmentSlot.LEGS
             "feet", "boots" -> EquipmentSlot.FEET
-            else -> { sender.say("Unknown slot '$slotName'. Slots: hand, off_hand, head, chest, legs, feet."); return 0 }
+            else -> { sender.reply("admin.npcs.unknown-slot", "slot" to slotName, "slots" to "hand, off_hand, head, chest, legs, feet"); return 0 }
         }
         sender.scheduler.run(plugin, task@{
             val item = sender.inventory.itemInMainHand
             // The NPC as it is now (it may have changed since the command was typed); gone if it was removed meanwhile.
-            val current = npcs[n.id] ?: run { sender.say("NPC '${n.id}' no longer exists."); return@task }
+            val current = npcs[n.id] ?: run { sender.reply("admin.npcs.gone", "npc" to n.id); return@task }
             val equipment = LinkedHashMap(current.equipment)
             if (item.type.isAir) equipment.remove(slot) else equipment[slot] = item.clone()
             put(current.copy(equipment = equipment))
-            sender.say(if (item.type.isAir) "Cleared ${n.id}'s ${slotName.lowercase()} slot." else "Saved: ${n.id} now has that item in ${slotName.lowercase()}.")
+            if (item.type.isAir) sender.reply("admin.npcs.slot-cleared", "npc" to n.id, "slot" to slotName.lowercase())
+            else sender.reply("admin.npcs.slot-set", "npc" to n.id, "slot" to slotName.lowercase())
         }, null)
         return 1
     }
 
     private fun listActions(sender: CommandSender, id: String): Int {
         val n = find(sender, id) ?: return 0
-        sender.sendMessage(Msg.line("Actions of ${n.id}", Msg.Tone.INFO))
-        if (n.actions.isEmpty()) sender.sendMessage(Msg.detail("none: a right-click opens ${n.dialog?.let { "dialog $it" } ?: n.quest?.let { "quest $it" } ?: "nothing"}"))
+        sender.sendMessage(Msg.text("admin.npcs.actions-title", "npc" to n.id, tone = Msg.Tone.INFO))
+        if (n.actions.isEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.actions-none", "opens" to (n.dialog?.let { t("admin.npcs.does-dialog", "dialog" to it) }
+            ?: n.quest?.let { t("admin.npcs.does-quest", "quest" to it) } ?: t("admin.events.nothing"))))
         n.actions.forEachIndexed { i, a -> sender.sendMessage(Msg.detail("${i + 1}. $a")) }
-        sender.sendMessage(Msg.command("/npc action ${n.id} add <action>", "message, command, console, sound, dialog, quest, close",
-            fill = "/npc action ${n.id} add"))
+        sender.sendMessage(Msg.commandText("/npc action ${n.id} add <action>", "admin.npcs.actions-add", fill = "/npc action ${n.id} add"))
         return 1
     }
 
@@ -719,15 +723,15 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
      * the player. Placed NPCs are never moved.
      */
     private fun importQuests(sender: CommandSender, here: Boolean): Int {
-        if (!quests.available) { sender.say("FemQuests isn't running, so there are no questlines to import."); return 0 }
+        if (!quests.available) { sender.reply("admin.npcs.import-no-femquests"); return 0 }
         val player = sender as? Player
-        if (here && player == null) { sender.say("Only a player can place NPCs around themselves."); return 0 }
+        if (here && player == null) { sender.reply("admin.npcs.import-only-players"); return 0 }
         val world = player?.world ?: Bukkit.getWorlds().first()
         val all = quests.questNpcs()
         val ownNpc = { line: String -> npcs.values.firstOrNull { it.quest.equals(line, ignoreCase = true) } }
         val alreadyPlaced = all.mapNotNull { it["questline"] as? String }.filter { ownNpc(it)?.placed == true }
         val wanted = all.filter { q -> (q["questline"] as? String)?.let { ownNpc(it)?.placed != true } == true }
-        if (wanted.isEmpty()) { sender.say("Every questline's NPC is already placed (${alreadyPlaced.size}). Nothing to do."); return 1 }
+        if (wanted.isEmpty()) { sender.reply("admin.npcs.import-all-placed", "count" to alreadyPlaced.size); return 1 }
         val taken = npcs.keys.toMutableSet()
         val changed = mutableListOf<NpcSpec>()
         val moved = mutableListOf<String>()
@@ -771,14 +775,14 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             ).at(location)
         }
         putAll(changed)
-        sender.say("Placed ${changed.size} quest NPC(s)" + (if (changed.isEmpty()) "." else ": ${changed.joinToString(", ") { it.id }}."))
-        if (made.isNotEmpty()) sender.sendMessage(Msg.detail("New (the questline had no FemMobs NPC): ${made.joinToString(", ")}."))
-        if (!here && changed.isNotEmpty()) sender.sendMessage(Msg.detail("$fromFancy at their FancyNpcs NPC, ${changed.size - fromFancy} at the quest file's npc.location. " +
-            "Players within 48 blocks see them right away."))
-        if (fromFancy > 0) sender.sendMessage(Msg.detail("The FancyNpcs NPCs still stand there too: remove them in FancyNpcs (/npc remove <name>) once these look right."))
-        if (skipped.isNotEmpty()) sender.sendMessage(Msg.detail("No known spot, left unplaced: ${skipped.joinToString(", ")} " +
-            "(stand where each should be and /npc movehere <id>, or /npc import quests here)."))
-        if (alreadyPlaced.isNotEmpty()) sender.sendMessage(Msg.detail("${alreadyPlaced.size} already placed, left where they are."))
+        if (changed.isEmpty()) sender.reply("admin.npcs.import-placed-none")
+        else sender.reply("admin.npcs.import-placed", "count" to changed.size, "npcs" to changed.joinToString(", ") { it.id })
+        if (made.isNotEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.import-new", "npcs" to made.joinToString(", ")))
+        if (!here && changed.isNotEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.import-where", "fancy" to fromFancy, "file" to changed.size - fromFancy))
+        if (fromFancy > 0) sender.sendMessage(Msg.detailText("admin.npcs.import-fancy-left", "command" to "/npc remove <name>"))
+        if (skipped.isNotEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.import-skipped", "npcs" to skipped.joinToString(", "),
+            "movehere" to "/npc movehere <id>", "here" to "/npc import quests here"))
+        if (alreadyPlaced.isNotEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.import-already", "count" to alreadyPlaced.size))
         return 1
     }
 
@@ -799,12 +803,12 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     /** What the server thinks [name] has on screen: for working out why someone can't see an NPC. */
     private fun debug(sender: CommandSender, name: String): Int {
         val player = Bukkit.getPlayerExact(name) ?: Bukkit.getOnlinePlayers().firstOrNull { it.name.equals(name, true) }
-            ?: run { sender.say("'$name' isn't online."); return 0 }
+            ?: run { sender.reply("admin.npcs.not-online", "player" to name); return 0 }
         val view = views[player.uniqueId]
         val loc = player.location
-        sender.sendMessage(Msg.line("NPCs for ${player.name}", Msg.Tone.INFO))
-        sender.sendMessage(Msg.detail("client: ${Bedrock.describe(player)}"))
-        if (view == null) sender.sendMessage(Msg.detail("No NPC view at all (they won't see any NPC until they rejoin). Please report this."))
+        sender.sendMessage(Msg.text("admin.npcs.debug-title", "player" to player.name, tone = Msg.Tone.INFO))
+        sender.sendMessage(Msg.detailText("admin.npcs.debug-client", "client" to Bedrock.describe(player)))
+        if (view == null) sender.sendMessage(Msg.detailText("admin.npcs.debug-no-view"))
         else {
             val now = System.currentTimeMillis()
             sender.sendMessage(Msg.detail("view: ${if (view.task?.isCancelled == true) "STOPPED" else "running"}, showing ${view.shown.size}, " +
@@ -814,7 +818,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val near = built.entries.filter { (_, n) -> n.world == loc.world.name }
             .map { (id, n) -> Triple(id, n, Math.sqrt((n.x - loc.x) * (n.x - loc.x) + (n.y - loc.y) * (n.y - loc.y) + (n.z - loc.z) * (n.z - loc.z))) }
             .filter { it.third <= VIEW_DISTANCE + 16 }.sortedBy { it.third }
-        if (near.isEmpty()) sender.sendMessage(Msg.detail("No NPCs within ${(VIEW_DISTANCE + 16).toInt()} blocks."))
+        if (near.isEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.debug-none-near", "radius" to (VIEW_DISTANCE + 16).toInt()))
         near.forEach { (id, n, distance) ->
             val shown = view?.shown?.get(id)
             val state = when {
@@ -829,15 +833,15 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     private fun listSkins(sender: CommandSender): Int {
         val files = skins.files()
-        sender.sendMessage(Msg.line("Skin images (${files.size}) in plugins/FemMobs/skins/", Msg.Tone.INFO))
-        if (files.isEmpty()) sender.sendMessage(Msg.detail("None. Drop a 64x64 skin .png there, then /npc set <id> skin <file>.png"))
+        sender.sendMessage(Msg.text("admin.npcs.skins-title", "count" to files.size, tone = Msg.Tone.INFO))
+        if (files.isEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.skins-none", "command" to "/npc set <id> skin <file>.png"))
         files.forEach { f ->
             val users = npcs.values.filter { it.skin.equals(f, true) || it.skin.equals("file:$f", true) }
-            sender.sendMessage(Msg.detail(if (users.isEmpty()) "$f: not used"
-                else "$f: " + users.joinToString(", ") { "${it.id} (${skins.status(it.skin!!, it.slim)})" }))
+            sender.sendMessage(if (users.isEmpty()) Msg.detailText("admin.npcs.skin-unused", "file" to f)
+                else Msg.detail("$f: " + users.joinToString(", ") { "${it.id} (${skins.status(it.skin!!, it.slim)})" }))
         }
         npcs.values.filter { n -> n.skin?.let { skins.isImage(it) && it.removePrefix("file:") !in files && !it.startsWith("http", true) } == true }
-            .forEach { sender.sendMessage(Msg.detail("${it.id}: ${it.skin} is missing from the folder")) }
+            .forEach { sender.sendMessage(Msg.detailText("admin.npcs.skin-missing", "npc" to it.id, "file" to it.skin)) }
         return 1
     }
 

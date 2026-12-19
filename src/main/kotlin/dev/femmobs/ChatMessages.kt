@@ -1,8 +1,5 @@
 package dev.femmobs
 
-import org.bukkit.configuration.file.YamlConfiguration
-import java.io.File
-
 /** Everything from messages.yml: the chat prefix, the difficulty labels, event announcements, and boss kills. */
 class ChatMessages(
     val prefix: String,
@@ -26,16 +23,9 @@ class ChatMessages(
     fun label(difficulty: Difficulty): String = labels[difficulty] ?: "[${difficulty.label}]"
 
     companion object {
-        /** Reads [file]; any message missing there falls back to the bundled messages.yml. */
-        fun load(file: File, bundled: YamlConfiguration): ChatMessages {
-            val yaml = YamlConfiguration.loadConfiguration(file)
-            // Texts still at an old default get the new one (a text the server changed is kept).
-            var upgraded = false
-            for ((path, old) in OLD_DEFAULTS) {
-                if (yaml.getString(path) == old) { yaml.set(path, bundled.getString(path)); upgraded = true }
-            }
-            if (upgraded) runCatching { yaml.save(file) }
-            fun text(path: String): String = yaml.getString(path) ?: bundled.getString(path)
+        /** From [Texts] (messages.yml, loaded just before); any message missing there uses the jar's. */
+        fun load(): ChatMessages {
+            fun text(path: String): String = Texts.server.getString(path) ?: Texts.bundled.getString(path)
                 ?: throw IllegalArgumentException("messages.yml is missing '$path'")
             return ChatMessages(
                 prefix = text("prefix"),
@@ -70,12 +60,6 @@ class ChatMessages(
                 stackName = text("stacking.name"),
             )
         }
-
-        /** Message path to its previous bundled text. */
-        private val OLD_DEFAULTS = mapOf(
-            // 2.2.1: the reminders say where the event is.
-            "events.warning" to "<difficulty> <gold>⚔ <event></gold> <gray>· <yellow><time> left</yellow> · <white><mobs></white> mobs</gray>",
-        )
 
         /** Start, warning and end lines always carry the label, even when a custom text leaves it out. */
         fun labeled(template: String): String = if ("<difficulty>" in template) template else "<difficulty> $template"

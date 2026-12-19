@@ -1,5 +1,6 @@
 package dev.femmobs
 
+import net.kyori.adventure.text.Component
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -272,8 +273,8 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
             val type = s.byStructure[site.structure] ?: continue
             // Creative and spectator players don't bring mobs; say so once, so it doesn't look broken.
             if (watching) {
-                if (creativeTold.add("${site.id}|${player.uniqueId}")) player.sendMessage(Msg.line(
-                    "You're in a ${type.name}, but in ${player.gameMode.name.lowercase()} mode: its mobs only come for players in survival or adventure.", Msg.Tone.MUTED))
+                if (creativeTold.add("${site.id}|${player.uniqueId}")) player.sendMessage(Msg.text("structures.creative-mode",
+                    "structure" to type.name, "mode" to player.gameMode.name.lowercase(), tone = Msg.Tone.MUTED))
                 continue
             }
             val readyAt = cooldowns[site.id]
@@ -533,14 +534,13 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
     fun toggle(sender: CommandSender, typeKey: String?) {
         val s = settings
         if (typeKey == null) {
-            plugin.setConfigValue(sender, "structures.enabled", !s.enabled, "Structure respawns are now ${if (!s.enabled) "on" else "off"}.")
+            plugin.setConfigValue(sender, "structures.enabled", !s.enabled, Msg.text("admin.structures.turned", "state" to onOffText(!s.enabled)))
             return
         }
         val type = s.types[typeKey.lowercase()]
-        if (type == null) { plugin.tell(sender, "Unknown structure type '$typeKey'. Types: ${s.types.keys.joinToString(", ")}"); return }
-        plugin.setConfigValue(sender, "structures.types.${type.key}.enabled", !type.enabled,
-            "${type.name} respawns are now ${if (!type.enabled) "on" else "off"}." +
-                if (!s.enabled) " (Structure respawns as a whole are still off.)" else "")
+        if (type == null) { plugin.tellText(sender, "admin.structures.unknown-type", "type" to typeKey, "types" to s.types.keys.joinToString(", ")); return }
+        plugin.setConfigValue(sender, "structures.types.${type.key}.enabled", !type.enabled, Msg.text("admin.structures.type-turned",
+            "type" to type.name, "state" to onOffText(!type.enabled), "note" to if (!s.enabled) Texts.parse("admin.structures.still-off") else Component.empty()))
     }
 
     /** Where [loc] is: the configured structure it's inside, or null. */
@@ -555,12 +555,13 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         val run = active[site.id]
         val now = System.currentTimeMillis()
         return when {
-            readyAt != null && readyAt > now -> "$name at ${site.centerText}: cleared, mobs return in ${EventFeature.humanTime(roundUpToMinute((readyAt - now) / 1000))}"
+            readyAt != null && readyAt > now -> t("admin.structures.site-resting", "structure" to name, "at" to site.centerText,
+                "time" to EventFeature.humanTime(roundUpToMinute((readyAt - now) / 1000)))
             run != null -> synchronized(run) {
                 val type = s.types[run.type]
-                "$name at ${site.centerText}: ${run.alive} alive, ${run.kills}/${type?.killsToClear ?: "?"} kills to clear"
+                t("admin.structures.site-active", "structure" to name, "at" to site.centerText, "alive" to run.alive, "kills" to run.kills, "needed" to (type?.killsToClear ?: "?"))
             }
-            else -> "$name at ${site.centerText}: ready, mobs come within ${s.checkIntervalSeconds} seconds"
+            else -> t("admin.structures.site-ready", "structure" to name, "at" to site.centerText, "seconds" to s.checkIntervalSeconds)
         }
     }
 
@@ -572,24 +573,24 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
     /** Runs on the player's thread when [here] is set, so the lines arrive in order. */
     private fun sendStatus(sender: CommandSender, here: Location?) {
         val s = settings
-        sender.sendMessage(Msg.line("Structure respawns are ${if (s.enabled) "on" else "off"}", if (s.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
+        sender.sendMessage(Msg.text("admin.structures.title", "state" to onOffText(s.enabled), tone = if (s.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
         if (here != null && sender is Player) {
             val site = siteAt(here)
-            sender.sendMessage(Msg.detail(if (site == null) "You're not inside a structure that has respawns." else "You're in: " + describe(site)))
+            sender.sendMessage(if (site == null) Msg.detailText("admin.structures.not-inside") else Msg.detailText("admin.structures.inside", "site" to describe(site)))
             if (site != null && (sender.gameMode == GameMode.CREATIVE || sender.gameMode == GameMode.SPECTATOR)) {
-                sender.sendMessage(Msg.line("You're in ${sender.gameMode.name.lowercase()} mode: structure mobs only come for players in survival or adventure.", Msg.Tone.ERROR))
+                sender.sendMessage(Msg.text("admin.structures.creative-mode", "mode" to sender.gameMode.name.lowercase(), tone = Msg.Tone.ERROR))
             }
         }
-        sender.sendMessage(Msg.detail("Right now: $activeCount structure(s) with mobs, $aliveTotal of max ${s.maxMobsTotal} mobs alive, $restingCount resting after a clear"))
-        sender.sendMessage(Msg.detail("Types (click one to turn it on or off):"))
+        sender.sendMessage(Msg.detailText("admin.structures.right-now", "active" to activeCount, "alive" to aliveTotal, "max" to s.maxMobsTotal, "resting" to restingCount))
+        sender.sendMessage(Msg.detailText("admin.structures.types"))
         s.types.values.forEach { type ->
-            sender.sendMessage(Msg.entry(type.name, "${type.mobsPerClear} mobs per clear, up to ${type.maxAlive} at once, rests ${type.cooldownMinutes} min",
+            sender.sendMessage(Msg.entry(type.name, t("admin.structures.type-details", "per-clear" to type.mobsPerClear, "at-once" to type.maxAlive, "minutes" to type.cooldownMinutes),
                 "/structure toggle ${type.key}", run = true,
-                hover = "Click to turn ${type.name} ${if (type.enabled) "off" else "on"}",
-                tag = if (type.enabled) "ON" else "OFF", tagColor = if (type.enabled) Msg.SUCCESS_COLOR else Msg.MUTED_COLOR))
+                hover = t("admin.structures.type-hover", "type" to type.name, "state" to onOffText(!type.enabled)),
+                tag = t(if (type.enabled) "admin.tag-on" else "admin.tag-off"), tagColor = if (type.enabled) Msg.SUCCESS_COLOR else Msg.MUTED_COLOR))
         }
-        sender.sendMessage(Msg.command("/structure toggle", "turn all structure respawns on or off"))
-        sender.sendMessage(Msg.command("/structure reset", "bring back the mobs in the structure you're in, or the nearest one"))
+        sender.sendMessage(Msg.commandText("/structure toggle", "admin.structures.toggle"))
+        sender.sendMessage(Msg.commandText("/structure reset", "admin.structures.reset"))
     }
 
     /**
@@ -619,11 +620,11 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
     }
 
     private fun reset(sender: CommandSender) {
-        if (sender !is Player) { sender.say("Only a player can reset a structure (the one they're in or the nearest one)."); return }
+        if (sender !is Player) { sender.reply("admin.structures.reset-only-players"); return }
         sender.scheduler.run(plugin, {
-            if (!settings.enabled) { sender.say("Structure respawns are off. Turn them on with /structure toggle."); return@run }
+            if (!settings.enabled) { sender.reply("admin.structures.reset-off"); return@run }
             val nearest = nearestSite(sender.location)
-            if (nearest == null) { sender.say("There's no structure with respawns within ${RESET_RADIUS.toInt()} blocks of you."); return@run }
+            if (nearest == null) { sender.reply("admin.structures.reset-none-near", "radius" to RESET_RADIUS.toInt()); return@run }
             val (site, distance) = nearest
             cooldowns.remove(site.id)
             notified.remove(site.id)
@@ -633,14 +634,14 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
             save()
             val name = settings.byStructure[site.structure]?.name ?: site.structure.key
             if (distance > 0) {
-                sender.say("Reset the $name at ${site.centerText} (${distance.toInt()} blocks away). Walk in and its mobs come.")
+                sender.reply("admin.structures.reset-nearby", "structure" to name, "at" to site.centerText, "distance" to distance.toInt())
                 return@run
             }
             if (sender.gameMode == GameMode.CREATIVE || sender.gameMode == GameMode.SPECTATOR) {
-                sender.say("Reset this $name. You're in ${sender.gameMode.name.lowercase()} mode, though: switch to survival and its mobs come.")
+                sender.reply("admin.structures.reset-creative", "structure" to name, "mode" to sender.gameMode.name.lowercase())
                 return@run
             }
-            sender.say("Reset this $name: its mobs are coming now.")
+            sender.reply("admin.structures.reset-here", "structure" to name)
             visit(sender, settings, lowTps = false)
         }, null)
     }
@@ -651,21 +652,22 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         val sender: CommandSender = if (requester is Player) requester else Bukkit.getConsoleSender()
         val world = (sender as? Player)?.world ?: Bukkit.getWorlds().first()
         world.getChunkAtAsync(x shr 4, z shr 4).whenComplete { _, error ->
-            if (error != null) { plugin.tell(sender, "Couldn't load that chunk: ${error.message}"); return@whenComplete }
+            if (error != null) { plugin.tellText(sender, "admin.structures.check-chunk-failed", "error" to error.message); return@whenComplete }
             Bukkit.getRegionScheduler().execute(plugin, world, x shr 4, z shr 4) {
                 val all = runCatching { world.getStructures(x shr 4, z shr 4).toList() }.getOrElse {
-                    plugin.tell(sender, "Structure lookup failed: ${it.message}"); return@execute
+                    plugin.tellText(sender, "admin.structures.check-failed", "error" to it.message); return@execute
                 }
-                val lines = mutableListOf("At X $x, Y $y, Z $z in ${world.name}: ${all.size} structure(s) touch this chunk.")
+                val lines = mutableListOf(t("admin.structures.check-header", "x" to x, "y" to y, "z" to z, "world" to world.name, "count" to all.size))
                 all.forEach { generated ->
                     @Suppress("DEPRECATION") val key = generated.structure.key
                     val type = settings.byStructure[key]
                     val box = generated.boundingBox
-                    lines += "$key (${type?.name ?: "no respawns for it"}): box X ${box.minX.toInt()}..${box.maxX.toInt()}, " +
-                        "Y ${box.minY.toInt()}..${box.maxY.toInt()}, Z ${box.minZ.toInt()}..${box.maxZ.toInt()}, ${generated.pieces.size} rooms"
+                    lines += t("admin.structures.check-structure", "key" to key, "type" to (type?.name ?: t("admin.structures.check-no-respawns")),
+                        "box" to "X ${box.minX.toInt()}..${box.maxX.toInt()}, Y ${box.minY.toInt()}..${box.maxY.toInt()}, Z ${box.minZ.toInt()}..${box.maxZ.toInt()}",
+                        "rooms" to generated.pieces.size)
                 }
                 val site = siteAt(Location(world, x + 0.5, y + 0.5, z + 0.5))
-                lines += if (site == null) "That spot is not inside a structure with respawns." else "Inside: " + describe(site)
+                lines += if (site == null) t("admin.structures.check-outside") else t("admin.structures.check-inside", "site" to describe(site))
                 lines.forEach { line -> sender.sendMessage(Msg.detail(line)) }
             }
         }

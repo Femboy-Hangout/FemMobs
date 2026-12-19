@@ -97,7 +97,7 @@ missing-texture cubes. A worn texture has its trim painted in, so `trim:` is ski
 
 ## Messages (messages.yml)
 
-`plugins/FemMobs/messages.yml` holds every message players see, in MiniMessage format: the `[FemMobs]` prefix, the difficulty labels (`[Easy]`, `[Medium]`, `[Hard]`, `[☠ Boss]`), all event announcements (start, 1-minute warning, the single end line and its leaderboard, rewards and drop-cleanup parts, the boss bar), and the default boss kill announcement. Edit it and run `/femmobs reload`. The start, warning and end lines always begin with the difficulty label: if a custom text leaves `<difficulty>` out, it's added in front. A single event can still use its own text with `messages:` in its file in `events/`; anything it doesn't set comes from messages.yml. Replies to admin commands use the prefix from messages.yml with built-in wording.
+`plugins/FemMobs/messages.yml` holds every message players see, in MiniMessage format: the `[FemMobs]` prefix, the difficulty labels (`[Easy]`, `[Medium]`, `[Hard]`, `[☠ Boss]`), all event announcements (start, 1-minute warning, the single end line and its leaderboard, rewards and drop-cleanup parts, the boss bar), and the default boss kill announcement. Edit it and run `/femmobs reload`. The start, warning and end lines always begin with the difficulty label: if a custom text leaves `<difficulty>` out, it's added in front. A single event can still use its own text with `messages:` in its file in `events/`; anything it doesn't set comes from messages.yml. Replies to staff commands, the menus and the Bedrock forms are in messages.yml too, under `admin:` (see [Configuration](configuration.md#messagesyml)).
 
 ## General settings
 

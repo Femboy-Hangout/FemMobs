@@ -453,7 +453,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                     "quest" -> {
                         val line = value.ifBlank { ctx.npc?.quest ?: "" }
                         if (line.isBlank()) plugin.logger.warning("'quest' action without a questline (NPC ${ctx.npc?.id ?: "-"})")
-                        else if (!quests.open(player, line)) player.sendMessage(Msg.line("Quests aren't available right now.", Msg.Tone.ERROR))
+                        else if (!quests.open(player, line)) player.reply("dialogs.quests-unavailable", tone = Msg.Tone.ERROR)
                     }
                     "set", "remember" -> memory.set(player.uniqueId, fill(value, player, ctx, false))
                     "unset", "forget" -> memory.unset(player.uniqueId, fill(value, player, ctx, false))
@@ -656,48 +656,50 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             .then(Commands.literal("clear").executes { ctx -> memoryEdit(ctx.sender, ctx.str("player")) { memory.clear(it) } })))
 
     private fun help(sender: CommandSender) {
-        sender.sendMessage(Msg.line("Dialogs (${dialogs.size}) in plugins/FemMobs/dialogs/", Msg.Tone.INFO))
+        sender.sendMessage(Msg.text("admin.dialogs.title", "count" to dialogs.size, tone = Msg.Tone.INFO))
         listOf(
-            "/dialog list" to "every dialog; click one to try it",
-            "/dialog open <dialog> [player]" to "open a dialog for you or someone else",
-            "/dialog memory <player> [set|unset|clear]" to "what conversations remember about a player",
-            "/dialog import" to "turn FancyDialogs .json dialogs into dialogs/fancydialogs.yml",
-            "/femmobs reload" to "after editing the files",
-        ).forEach { (c, d) -> sender.sendMessage(Msg.command(c, d)) }
+            "/dialog list" to "admin.dialogs.help-list",
+            "/dialog open <dialog> [player]" to "admin.dialogs.help-open",
+            "/dialog memory <player> [set|unset|clear]" to "admin.dialogs.help-memory",
+            "/dialog import" to "admin.dialogs.help-import",
+            "/femmobs reload" to "admin.dialogs.help-reload",
+        ).forEach { (c, key) -> sender.sendMessage(Msg.commandText(c, key)) }
     }
 
     private fun list(sender: CommandSender): Int {
-        if (dialogs.isEmpty()) { sender.say("No dialogs yet. Add them to plugins/FemMobs/dialogs/*.yml, then /femmobs reload."); return 1 }
+        if (dialogs.isEmpty()) { sender.reply("admin.dialogs.none"); return 1 }
         val sorted = dialogs.values.sortedWith(compareBy({ it.file }, { it.id }))
         if (sender is Player && Bedrock.isBedrock(sender)) {
             val buttons = sorted.map { d ->
-                val meta = "${d.file} · ${(d.style ?: settings.style).name.lowercase()} · ${d.buttons.size} button(s)" +
-                    if (d.inputs.isNotEmpty()) " · ${d.inputs.size} field(s)" else ""
+                val meta = meta(d)
                 BedrockForms.Button(d.id, meta) {
                     sender.scheduler.run(plugin, { open(sender, d.id, Context(null)) }, null)
                 }
             }
-            BedrockForms.simple(sender, "Dialogs (${dialogs.size})", "Tap a dialog to preview it.", buttons)
+            BedrockForms.simple(sender, t("admin.dialogs.list-title", "count" to dialogs.size), t("admin.dialogs.tap"), buttons)
             return 1
         }
-        sender.sendMessage(Msg.line("Dialogs (${dialogs.size})", Msg.Tone.INFO))
+        sender.sendMessage(Msg.text("admin.dialogs.list-title", "count" to dialogs.size, tone = Msg.Tone.INFO))
         sorted.forEach { d ->
-            sender.sendMessage(Msg.entry(d.id, "${d.file} · ${(d.style ?: settings.style).name.lowercase()} · ${d.buttons.size} button(s)" +
-                (if (d.inputs.isNotEmpty()) " · ${d.inputs.size} field(s)" else ""),
-                "/dialog open ${d.id}", run = true, hover = "Click to try it"))
+            sender.sendMessage(Msg.entry(d.id, meta(d), "/dialog open ${d.id}", run = true, hover = t("admin.dialogs.click-try")))
         }
         return 1
     }
+
+    /** "examples.yml · chat · 3 button(s)" */
+    private fun meta(d: DialogSpec): String =
+        "${d.file} · ${(d.style ?: settings.style).name.lowercase()} · " + t("admin.dialogs.buttons", "count" to d.buttons.size) +
+            if (d.inputs.isNotEmpty()) " · " + t("admin.dialogs.fields", "count" to d.inputs.size) else ""
 
     private fun findOnlinePlayer(name: String): Player? =
         Bukkit.getPlayerExact(name) ?: Bukkit.getOnlinePlayers().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     private fun openCommand(sender: CommandSender, id: String, playerName: String?): Int {
-        if (id !in dialogs) { sender.say("Unknown dialog '$id'. See /dialog list."); return 0 }
+        if (id !in dialogs) { sender.reply("admin.dialogs.unknown", "dialog" to id); return 0 }
         val target = if (playerName != null) {
-            findOnlinePlayer(playerName) ?: run { sender.say("Player '$playerName' isn't online."); return 0 }
+            findOnlinePlayer(playerName) ?: run { sender.reply("admin.dialogs.player-offline", "player" to playerName); return 0 }
         } else {
-            sender as? Player ?: run { sender.say("Name an online player."); return 0 }
+            sender as? Player ?: run { sender.reply("admin.dialogs.name-a-player"); return 0 }
         }
         target.scheduler.run(plugin, { open(target, id, Context(null)) }, null)
         return 1
@@ -707,13 +709,13 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     private fun offline(sender: CommandSender, name: String): UUID? =
         runCatching { UUID.fromString(name) }.getOrNull()
             ?: (findOnlinePlayer(name) ?: Bukkit.getOfflinePlayerIfCached(name))?.uniqueId
-            ?: run { sender.say("Unknown player '$name' (never joined). A UUID works too."); null }
+            ?: run { sender.reply("admin.dialogs.unknown-player", "player" to name); null }
 
     private fun memoryShow(sender: CommandSender, name: String): Int {
         val uuid = offline(sender, name) ?: return 0
         val flags = memory.all(uuid)
-        sender.sendMessage(Msg.line("$name remembers (${flags.size})", Msg.Tone.INFO))
-        sender.sendMessage(Msg.detail(if (flags.isEmpty()) "nothing yet" else flags.joinToString(", ")))
+        sender.sendMessage(Msg.text("admin.dialogs.memory-title", "player" to name, "count" to flags.size, tone = Msg.Tone.INFO))
+        sender.sendMessage(if (flags.isEmpty()) Msg.detailText("admin.dialogs.memory-empty") else Msg.detail(flags.joinToString(", ")))
         return 1
     }
 
@@ -734,7 +736,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             val sources = listOf(File(plugin.dataFolder.parentFile, "FancyDialogs/data/dialogs"), File(folder, "import"))
             val files = sources.flatMap { dir -> dir.listFiles { f -> f.extension.equals("json", true) }?.toList() ?: emptyList() }
             if (files.isEmpty()) {
-                plugin.tell(sender, "No FancyDialogs .json files found. Put them in plugins/FemMobs/dialogs/import/ (or keep FancyDialogs installed) and try again.")
+                plugin.tellText(sender, "admin.dialogs.import-none")
                 return@runNow
             }
             val target = File(folder, "fancydialogs.yml")
@@ -753,9 +755,10 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                 yaml.options().setHeader(listOf("Converted from FancyDialogs by /dialog import. Edit freely; see README.md (Dialogs)."))
                 target.writeText(yaml.saveToString())
             }
-            plugin.tell(sender, "Imported ${added.size} dialog(s) into dialogs/fancydialogs.yml${if (added.isEmpty()) "" else ": " + added.joinToString(", ")}." +
-                (if (skipped.isEmpty()) "" else " Skipped (already there or unreadable): ${skipped.joinToString(", ")}.") +
-                (if (added.isEmpty()) "" else " Run /femmobs reload to use them."))
+            plugin.tellText(sender, "admin.dialogs.imported", "count" to added.size,
+                "list" to if (added.isEmpty()) "" else ": " + added.joinToString(", "),
+                "skipped" to if (skipped.isEmpty()) Component.empty() else Texts.parse("admin.dialogs.import-skipped", "list" to skipped.joinToString(", ")),
+                "reload" to if (added.isEmpty()) Component.empty() else Texts.parse("admin.dialogs.import-reload"))
         }
         return 1
     }

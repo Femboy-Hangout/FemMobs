@@ -68,8 +68,11 @@ class Menu(rows: Int, title: String) : InventoryHolder {
         /** A colored tag line such as "★ Boss battle". */
         fun tag(text: String, color: TextColor): Component = Component.text(text, color).decorate(TextDecoration.BOLD)
 
+        /** Gray lines from one messages.yml text, split where it has a line break. */
+        fun lines(key: String, vararg placeholders: Pair<String, Any?>): List<Component> = t(key, *placeholders).split('\n').map { line(it) }
+
         fun back(label: String): ItemStack = icon(Material.ARROW, label, NamedTextColor.YELLOW)
-        fun previous(): ItemStack = icon(Material.SPECTRAL_ARROW, "Previous page", NamedTextColor.YELLOW)
-        fun next(): ItemStack = icon(Material.SPECTRAL_ARROW, "Next page", NamedTextColor.YELLOW)
+        fun previous(): ItemStack = icon(Material.SPECTRAL_ARROW, t("admin.menu.previous-page"), NamedTextColor.YELLOW)
+        fun next(): ItemStack = icon(Material.SPECTRAL_ARROW, t("admin.menu.next-page"), NamedTextColor.YELLOW)
     }
 }

@@ -120,7 +120,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         Commands.argument("kit", StringArgumentType.word()).suggests(suggest { kits })
             .executes { ctx ->
                 val sender = ctx.source.sender
-                if (sender !is Player) { sender.say("From the console, add coordinates: ... <kit> <x> <y> <z>"); return@executes 0 }
+                if (sender !is Player) { sender.reply("admin.simulate.console-coords", "syntax" to "... <kit> <x> <y> <z>"); return@executes 0 }
                 sender.scheduler.run(plugin, {
                     val ahead = sender.location.clone().add(sender.location.direction.setY(0).normalize().multiply(20.0))
                     run(sender, ahead, StringArgumentType.getString(ctx, nameArg), StringArgumentType.getString(ctx, "kit"))
@@ -157,12 +157,12 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         "gear" -> listOf(Weapon.IRON, Weapon.DIAMOND, Weapon.SHARPNESS)
         "both" -> listOf(Weapon.SHARPNESS, Weapon.SMITE)
         "all" -> Weapon.entries.toList()
-        else -> { plugin.tell(sender, "Kit must be sharpness, smite, diamond, iron, gear (iron, diamond and netherite), both (sharpness and smite) or all, with -<players> for a group and -tactics to play carefully (e.g. gear-tactics, sharpness-2-tactics)."); null }
+        else -> { plugin.tellText(sender, "admin.simulate.bad-kit", "players" to "-<players>"); null }
     }
 
     private fun startBosses(sender: CommandSender, at: Location, bossArg: String, kitArg: String) {
         val keys = if (bossArg.equals("all", true)) bossKeys() else listOfNotNull(bossKeys().firstOrNull { it.equals(bossArg, true) })
-        if (keys.isEmpty()) { plugin.tell(sender, "Unknown boss '$bossArg'. Bosses: ${bossKeys().joinToString(", ")}, or all."); return }
+        if (keys.isEmpty()) { plugin.tellText(sender, "admin.simulate.unknown-boss", "boss" to bossArg, "bosses" to bossKeys().joinToString(", ")); return }
         val weapons = kitsFor(sender, kitArg) ?: return
         val players = playersIn(kitArg)
         val tactics = tacticsIn(kitArg)
@@ -172,13 +172,13 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
             val profile = plugin.profileFor(key)!!
             launch(row(at, index++), "${profile.name} vs ${group(players)}${weapon.label}${style(tactics)}", weapon, isEvent = false, batch, players, tactics) { listOf(profile) to profile }
         }
-        plugin.tell(sender, "Started $index simulated fight(s). Each result comes as it ends (at most 5 minutes), then a summary; the arenas are removed afterwards.")
+        plugin.tellText(sender, "admin.simulate.started-fights", "count" to index)
     }
 
     private fun startEvents(sender: CommandSender, at: Location, eventArg: String, kitArg: String) {
         val specs = if (eventArg.equals("all", true)) plugin.eventSpecs.values.toList()
             else listOfNotNull(plugin.eventSpecs[eventArg.lowercase()])
-        if (specs.isEmpty()) { plugin.tell(sender, "Unknown event '$eventArg'. Events: ${plugin.eventSpecs.keys.joinToString(", ")}, or all."); return }
+        if (specs.isEmpty()) { plugin.tellText(sender, "admin.simulate.unknown-event", "event" to eventArg, "events" to plugin.eventSpecs.keys.joinToString(", ")); return }
         val weapons = kitsFor(sender, kitArg) ?: return
         val players = playersIn(kitArg)
         val tactics = tacticsIn(kitArg)
@@ -194,7 +194,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
                 (roster + List(extra.coerceAtLeast(0)) { roster[random.nextInt(roster.size)] } + listOfNotNull(spec.boss)) to spec.boss
             }
         }
-        plugin.tell(sender, "Started $index simulated event(s), each with its whole roster at once. Each result comes as it ends, then a summary; the arenas are removed afterwards.")
+        plugin.tellText(sender, "admin.simulate.started-events", "count" to index)
     }
 
     private fun group(players: Int) = if (players > 1) "$players players, " else ""
@@ -432,7 +432,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
             batch.results.sorted().map { "  $it" }
         lines.forEach { plugin.logger.info(it) }
         if (batch.sender is Player) {
-            batch.sender.sendMessage(Msg.line("All ${batch.total} simulated fight(s) are done; the arenas are removed.", Msg.Tone.SUCCESS))
+            batch.sender.sendMessage(Msg.text("admin.simulate.done", "count" to batch.total, tone = Msg.Tone.SUCCESS))
             batch.results.sorted().forEach { batch.sender.sendMessage(Msg.detail(it)) }
         }
         saveResults(batch)
@@ -461,7 +461,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
                 .onSuccess { plugin.logger.info("[simulate] Results saved to plugins/FemMobs/simulations/$name") }
                 .onFailure { plugin.logger.warning("[simulate] Couldn't save results to $name: ${it.message}") }
             if (batch.sender is Player) batch.sender.scheduler.run(plugin, {
-                batch.sender.sendMessage(Msg.detail("Saved to plugins/FemMobs/simulations/$name"))
+                batch.sender.sendMessage(Msg.detailText("admin.simulate.saved", "file" to "plugins/FemMobs/simulations/$name"))
             }, null)
         }
     }

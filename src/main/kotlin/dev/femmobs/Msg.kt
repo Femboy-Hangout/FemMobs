@@ -49,7 +49,7 @@ object Msg {
         "cleanup removed", "discarded",
     )
 
-    private fun toneOf(text: String): Tone {
+    internal fun toneOf(text: String): Tone {
         val lower = text.lowercase()
         return when {
             mutedWords.any { it in lower } -> Tone.MUTED
@@ -59,19 +59,33 @@ object Msg {
         }
     }
 
+    /** A prefixed line from messages.yml: [key]'s text with [placeholders]; [tone] defaults to the one its wording gives. */
+    fun text(key: String, vararg placeholders: Pair<String, Any?>, tone: Tone? = null): Component =
+        mm.deserialize("$prefix<color:${(tone ?: Texts.tone(key)).color}><text></color>", Placeholder.component("text", Texts.parse(key, *placeholders)))
+
+    /** A detail line ([detail]) from messages.yml. */
+    fun detailText(key: String, vararg placeholders: Pair<String, Any?>): Component = detail(Texts.parse(key, *placeholders))
+
+    /** A clickable help line ([command]) whose description is [key] in messages.yml. The syntax stays in code. */
+    fun commandText(command: String, key: String, fill: String = command.substringBefore(" <").substringBefore(" [")): Component =
+        command(command, Texts.parse(key), fill)
+
     /** `  ✦ text` detail line under a header (no prefix), in the FemItems layout. */
-    fun detail(text: String): Component =
-        mm.deserialize("<color:$PINK>  ✦</color> <color:$MUTED><text></color>", Placeholder.unparsed("text", text))
+    fun detail(text: String): Component = detail(Component.text(text))
+    fun detail(text: Component): Component =
+        mm.deserialize("<color:$PINK>  ✦</color> <color:$MUTED><text></color>", Placeholder.component("text", text))
 
     /** A clickable `  ▸ /command — description` line that fills the command into chat. */
     fun command(command: String, description: String, fill: String = command.substringBefore(" <").substringBefore(" [")): Component =
+        command(command, Component.text(description), fill)
+    fun command(command: String, description: Component, fill: String = command.substringBefore(" <").substringBefore(" [")): Component =
         mm.deserialize(
             "<color:$PINK>  ▸</color> <color:$LAVENDER><command></color> <color:$MUTED>— <description></color>",
             Placeholder.unparsed("command", command),
-            Placeholder.unparsed("description", description),
+            Placeholder.component("description", description),
         )
             .clickEvent(ClickEvent.suggestCommand("$fill "))
-            .hoverEvent(HoverEvent.showText(Component.text("Click to fill in $fill")))
+            .hoverEvent(HoverEvent.showText(Texts.parse("admin.click-to-fill", "command" to fill)))
 
     /** A clickable list entry: `  ▸ name — details`, running or filling [command] on click. */
     fun entry(
@@ -91,3 +105,7 @@ object Msg {
 
 /** Sends a styled `[FemMobs]` line; the tone (success, error, info) is picked from the wording. */
 fun CommandSender.say(text: String) = sendMessage(Msg.auto(text))
+
+/** Sends [key] from messages.yml as a `[FemMobs]` line (see [Msg.text]). */
+fun CommandSender.reply(key: String, vararg placeholders: Pair<String, Any?>, tone: Msg.Tone? = null) =
+    sendMessage(Msg.text(key, *placeholders, tone = tone))

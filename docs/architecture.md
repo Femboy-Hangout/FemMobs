@@ -25,7 +25,7 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + mobs/ + events
    └─ SimulationFeature Simulation.kt     /femmobs simulate balance tests
 ```
 
-Shared pieces: `MobProfile.kt` (a mob profile and how it's applied to an entity, including custom looks), `ChatMessages.kt` (`messages.yml`), `Msg.kt` (chat formatting), `Menu.kt` (chest menus with click handlers), `BedrockForms.kt` (optional Geyser-Spigot + Floodgate detection and Cumulus form builders, isolated so neither bridge is required at runtime; a form that throws while being built falls back to the chest menu, and `BedrockForms.usable()` sends the admin menus to their chest versions when Cumulus can't be reached), `BedrockAdminForms.kt` (Bedrock forms for `/femmobs gui` and the `/villager` trader builder).
+Shared pieces: `MobProfile.kt` (a mob profile and how it's applied to an entity, including custom looks), `Texts.kt` (`messages.yml`: one snapshot of the server's copy and the jar's, looked up by key), `ChatMessages.kt` (the event and boss texts from it), `Msg.kt` (chat formatting), `Menu.kt` (chest menus with click handlers), `BedrockForms.kt` (optional Geyser-Spigot + Floodgate detection and Cumulus form builders, isolated so neither bridge is required at runtime; a form that throws while being built falls back to the chest menu, and `BedrockForms.usable()` sends the admin menus to their chest versions when Cumulus can't be reached), `BedrockAdminForms.kt` (Bedrock forms for `/femmobs gui` and the `/villager` trader builder).
 
 ## Threads (Folia)
 
@@ -67,7 +67,9 @@ Damage handlers record fight stats, keep FemMobs mobs from hurting each other or
 
 To change a default: edit the bundled file, bump `CONFIG_VERSION`, and add an `if (oldVersion in 1 until <new>)` block that moves old defaults to the new ones. For a mob profile or event, change it through `mobFolder.edit(id) { section -> ... }` / `eventFolder.edit(...)`, which finds the file the id is in (any file name) and does nothing when the server deleted it. Don't add new bundled mobs or events to existing servers: a server that removed content must not get it back. `edit` saves the whole file through Bukkit, which writes flow-style rows (`- { profile: grunt, weight: 60 }`) out in full; keep content upgrades rare. A name in the settings or content that doesn't exist throws `MissingContent` (not a plain `IllegalArgumentException`), and `loadSettings` leaves just that thing out with a warning (`loadWarnings`, summed up on `/femmobs reload`); other mistakes still fail the load, and at start-up FemMobs then loads without its content (`loadSettings(withoutContent = true)`).
 
-`messages.yml` isn't upgraded; a message missing from the server's file falls back to the bundled one (`ChatMessages.load`).
+`messages.yml` isn't upgraded; a message missing from the server's file falls back to the bundled one (`Texts.raw`, loaded once per reload by `Texts.load`, which `ChatMessages` and the instance texts read too).
+
+**Text in code.** No sentence is hardcoded: every text is a key in `messages.yml` (staff ones under `admin.`). Send it with `Msg.text(key, "name" to value, ...)` / `sender.reply(...)` / `plugin.tellText(...)` (a prefixed line), `Msg.detailText` (a `✦` line), `Msg.commandText("/syntax", key)` (a help line; the syntax stays in code), `Texts.parse` (a Component) or `t(key, ...)` (plain words for menus, item names and Bedrock forms, which colour them in code). Values always go in as placeholders, never concatenated into the template, so they're never parsed as tags. A reply's colour comes from the wording of the jar's text for that key (`Texts.tone`), or pass `tone =` explicitly. Pass key literals, not built strings: `MessageKeysTest` finds every key the code names and fails if the bundled `messages.yml` doesn't have it; `MessageTextTest` checks a few lines still read exactly as before.
 
 ## Tests
 

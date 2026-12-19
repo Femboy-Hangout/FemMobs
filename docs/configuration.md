@@ -7,7 +7,7 @@ FemMobs splits **settings** (how things behave) from **content** (which mobs, ev
 | Path | What it is | Kind |
 | --- | --- | --- |
 | `config.yml` | How things behave: limits, scaling, the event schedule, boss loot, structures, stacking, NPC and dialog settings | settings |
-| `messages.yml` | Text players see | settings |
+| `messages.yml` | Every text players and staff see | settings |
 | `mobs/` | Mob profiles and bosses: every `.yml` file in the folder (sub-folders too) | content |
 | `events/` | Invasions and boss battles: every `.yml` file in the folder (sub-folders too) | content |
 | `instances.yml` | Arenas, dungeons and mazes | content |
@@ -21,13 +21,24 @@ In `mobs/` and `events/`, file names don't matter. FemMobs ships one file per th
 - **After that,** a folder or file that exists is used exactly as it is, even when it's empty. Delete a mob, an event or a whole file and it stays gone, also after updates. Settings you leave out of `config.yml` use their built-in default; FemMobs doesn't quietly fill them in from the bundled file.
 - A **missing** folder or file counts as a first start again. To run without any content of one kind, keep the folder (or file) and leave it empty instead of deleting it.
 
+## messages.yml
+
+Every word FemMobs shows is in `messages.yml`, in [MiniMessage](https://docs.advntr.dev/minimessage/format.html) format, with its placeholders (`<player>`, `<count>`, ...) listed above it. Change any of them, translate them, or set a player-facing one to `""` to turn it off where its comment says so, then `/femmobs reload`.
+
+- **Player texts** are at the top: the prefix, difficulty labels, event announcements (`events:`, including `location` for how an event's place is shown), boss loot, structures, stacking, NPC conversations (`dialogs:`) and instances.
+- **Staff texts** are under one `admin:` section at the bottom: replies to every command, the `/femmobs gui` menu, the Bedrock forms and the trader builder. Most servers never touch them. Write them as plain words: FemMobs adds the `[FemMobs]` prefix and the colour itself (green when something worked, red for a problem, gray for details), and the colour comes from what the line means, so a reworded or translated line keeps it. Command syntax (`/event start <event> <radius>`) stays in the plugin; only the descriptions are in the file.
+- **Placeholders are values, not formatting**: a player or NPC name with `<` in it is shown as it is.
+- **Nothing is written back.** Your file keeps only what's in it; a text it doesn't have comes from the jar's copy. Updates add new texts to the jar, not to your file, so to change one that isn't in your file yet, copy its line (with the section it's under) from the [bundled messages.yml](../src/main/resources/messages.yml).
+- What stays as it is: the console log, `/npc debug` diagnostics and the balance reports of `/femmobs simulate` and `/femmobs fights` (also saved as files).
+
 ## Making a different server (for example a skyblock)
 
 1. Start the server once with FemMobs so it writes its files, then stop it.
 2. Empty `mobs/` and `events/` (keep the folders) and put your own files in them. Use the bundled files as examples: [mob profiles](mob-profiles.md), [bosses](bosses.md), [events](events.md).
 3. Go through `config.yml`: the event schedule and structure types name mobs and events, so point them at yours (or turn them off). Anything that names a mob or event that doesn't exist is left out with a warning (a schedule chance, a structure's mob, an event's roster entry, a boss's summon), and `/femmobs reload` tells you how many and which ones.
 4. Replace or empty `instances.yml`, `npcs.yml`, `dialogs/` and `traders.yml` the same way.
-5. `/femmobs reload` and check the log.
+5. Reword `messages.yml` if the server should sound different (see above).
+6. `/femmobs reload` and check the log.
 
 A `config.yml` written from scratch doesn't need a `config-version`: FemMobs adds it on the first start and doesn't run any of the old upgrades on it.
 

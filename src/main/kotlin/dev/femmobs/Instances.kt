@@ -555,10 +555,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         if (!file.exists()) plugin.saveResource("instances.yml", false)
         val bundled = YamlConfiguration()
         plugin.getResource("instances.yml")!!.bufferedReader().use { bundled.load(it) }
-        val bundledMessages = YamlConfiguration()
-        plugin.getResource("messages.yml")!!.bufferedReader().use { bundledMessages.load(it) }
-        val messages = YamlConfiguration.loadConfiguration(File(dataFolder, "messages.yml"))
-        settings = loadInstanceSettings(YamlConfiguration.loadConfiguration(file), bundled, messages, bundledMessages, profiles)
+        settings = loadInstanceSettings(YamlConfiguration.loadConfiguration(file), bundled, Texts.server, Texts.bundled, profiles)
     }
 
     fun start() {
@@ -792,10 +789,12 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
     fun scheduledStatus(): List<String> {
         val now = System.currentTimeMillis()
         return lobbies.values.filter { it.scheduled }.map { l ->
-            "${l.type.name} (${l.type.rewards.boss?.name ?: "boss arena"}): open to join, ${l.joined.size} joined, starts in ${((l.startsAt - now) / 1000).coerceAtLeast(0)}s"
+            t("admin.instances.arena-waiting", "type" to l.type.name, "boss" to (l.type.rewards.boss?.name ?: t("admin.instances.boss-arena")),
+                "joined" to l.joined.size, "seconds" to ((l.startsAt - now) / 1000).coerceAtLeast(0))
         } + runs.values.filter { it.scheduled && it.state == State.RUNNING }.map { r ->
-            val left = if (r.endsAt == Long.MAX_VALUE) "no time limit" else "${duration(((r.endsAt - now) / 1000).coerceAtLeast(0))} left"
-            "${r.type.name}: ${r.active().size} player(s) fighting, ${if (r.bossSpawned) "boss is out" else "wave ${r.wave}"}, ${r.alive()} mobs, $left"
+            val left = if (r.endsAt == Long.MAX_VALUE) t("admin.instances.no-time-limit") else t("admin.instances.time-left", "time" to duration(((r.endsAt - now) / 1000).coerceAtLeast(0)))
+            t("admin.instances.arena-fighting", "type" to r.type.name, "players" to r.active().size,
+                "progress" to if (r.bossSpawned) t("admin.instances.boss-out") else t("admin.instances.wave", "wave" to r.wave), "mobs" to r.alive(), "left" to left)
         }
     }
 
@@ -1722,20 +1721,20 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
                 .then(Commands.literal("reset").then(Commands.argument("type", StringArgumentType.word()).suggests(cooldownSuggestions)
                     .executes { ctx ->
                         val key = StringArgumentType.getString(ctx, "type").lowercase()
-                        if (key == "all") { val n = cooldowns.size; cooldowns.clear(); saveData(); plugin.tell(ctx.source.sender, "Reset $n cooldown(s)."); return@executes 1 }
-                        if (cooldowns.remove(key) == null) plugin.tell(ctx.source.sender, "'$key' has no cooldown running.")
-                        else { saveData(); plugin.tell(ctx.source.sender, "Cooldown of '$key' reset.") }
+                        if (key == "all") { val n = cooldowns.size; cooldowns.clear(); saveData(); plugin.tellText(ctx.source.sender, "admin.instances.cooldowns-reset", "count" to n); return@executes 1 }
+                        if (cooldowns.remove(key) == null) plugin.tellText(ctx.source.sender, "admin.instances.no-cooldown-for", "type" to key)
+                        else { saveData(); plugin.tellText(ctx.source.sender, "admin.instances.cooldown-reset", "type" to key) }
                         1
                     })))
     }
 
     private fun startCommand(sender: CommandSender, typeKey: String, levelKey: String?, player: Player?): Int {
-        if (!available) { plugin.tell(sender, if (folia) "Instances can't run on Folia (it can't create worlds while running)." else "Instances are off (enabled: false in instances.yml)."); return 0 }
+        if (!available) { plugin.tellText(sender, if (folia) "admin.instances.folia" else "admin.instances.off"); return 0 }
         val s = settings!!
-        val type = s.types[typeKey.lowercase()] ?: run { plugin.tell(sender, "Unknown instance type '$typeKey'. Types: ${s.types.keys.joinToString(", ")}"); return 0 }
+        val type = s.types[typeKey.lowercase()] ?: run { plugin.tellText(sender, "admin.instances.unknown-type", "type" to typeKey, "types" to s.types.keys.joinToString(", ")); return 0 }
         val level = (levelKey?.lowercase() ?: type.difficulties.first()).let { key ->
             s.difficulties[key]?.takeIf { key in type.difficulties }
-                ?: run { plugin.tell(sender, "${type.name} can't be played at '$key'. Difficulties: ${type.difficulties.joinToString(", ")}"); return 0 }
+                ?: run { plugin.tellText(sender, "admin.instances.bad-difficulty", "type" to type.name, "difficulty" to key, "difficulties" to type.difficulties.joinToString(", ")); return 0 }
         }
         if (player == null) {
             // From the console without a player: a dry run that builds the structure in its world, logs what it made,
@@ -1744,59 +1743,64 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
             val started = System.currentTimeMillis()
             build(freeId(), rolled ?: type, level) { result ->
                 val run = result.getOrElse { failure ->
-                    plugin.logger.log(Level.SEVERE, "Preview of ${type.name} failed", failure); plugin.tell(sender, "Building ${type.name} failed: ${failure.message}")
+                    plugin.logger.log(Level.SEVERE, "Preview of ${type.name} failed", failure); plugin.tellText(sender, "admin.instances.preview-failed", "type" to type.name, "error" to failure.message)
                     return@build
                 }
                 run.cooldownType = type
                 run.preview = true
                 runs[run.id] = run
                 val b = run.layout.bounds
-                plugin.tell(sender, "Preview #${run.id}: built ${run.type.name}${if (run.type != type) " (rolled by ${type.name})" else ""} (${level.key}) in ${run.world.name}: ${run.layout.blocks.size} blocks, " +
-                    "${b.maxX - b.minX + 1}x${b.maxZ - b.minZ + 1}, ${run.layout.spawns.size} spawn spots, ${run.layout.chests.size} chests, " +
-                    "${run.layout.rooms.size} rooms, in ${(System.currentTimeMillis() - started) / 1000.0} s. It ends in about 10 s (nobody inside).")
+                plugin.tellText(sender, "admin.instances.preview-built", "id" to run.id, "type" to run.type.name,
+                    "rolled" to if (run.type != type) Texts.parse("admin.instances.preview-rolled", "pool" to type.name) else Component.empty(),
+                    "difficulty" to level.key, "world" to run.world.name, "blocks" to run.layout.blocks.size, "size" to "${b.maxX - b.minX + 1}x${b.maxZ - b.minZ + 1}",
+                    "spawns" to run.layout.spawns.size, "chests" to run.layout.chests.size, "rooms" to run.layout.rooms.size,
+                    "seconds" to (System.currentTimeMillis() - started) / 1000.0)
             }
-            plugin.tell(sender, "Building a preview of ${type.name} (${level.key})...")
+            plugin.tellText(sender, "admin.instances.preview-building", "type" to type.name, "difficulty" to level.key)
             return 1
         }
         // A key they're still picking a difficulty for goes back: the admin's start replaces it.
         choices.values.filter { it.player == player.uniqueId }.forEach { choices.remove(it.id); player.scheduler.run(plugin, { _ -> give(player, it.refund) }, null) }
         if (problem(player, type, ignoreCooldown = true)) return 0
         openLobby(player, type, level, null)
-        plugin.tell(sender, "Starting a ${type.name} run (${level.key}) for ${player.name}.")
+        plugin.tellText(sender, "admin.instances.starting", "type" to type.name, "difficulty" to level.key, "player" to player.name)
         return 1
     }
 
     private fun keyCommand(sender: CommandSender, player: Player?, typeKey: String, levelKey: String, amount: Int): Int {
         val s = settings ?: return 0
-        val type = s.types[typeKey.lowercase()] ?: run { plugin.tell(sender, "Unknown instance type '$typeKey'. Types: ${s.types.keys.joinToString(", ")}"); return 0 }
+        val type = s.types[typeKey.lowercase()] ?: run { plugin.tellText(sender, "admin.instances.unknown-type", "type" to typeKey, "types" to s.types.keys.joinToString(", ")); return 0 }
         val level = s.difficulties[levelKey.lowercase()]?.takeIf { it.key in type.difficulties }
-            ?: run { plugin.tell(sender, "${type.name} can't be played at '$levelKey'. Difficulties: ${type.difficulties.joinToString(", ")}"); return 0 }
-        if (player == null) { plugin.tell(sender, "Unknown player."); return 0 }
+            ?: run { plugin.tellText(sender, "admin.instances.bad-difficulty", "type" to type.name, "difficulty" to levelKey, "difficulties" to type.difficulties.joinToString(", ")); return 0 }
+        if (player == null) { plugin.tellText(sender, "admin.instances.unknown-player"); return 0 }
         giveKey(player, type, level, amount)
-        plugin.tell(sender, "Gave ${player.name} $amount ${type.name} key(s) (${level.key}).")
+        plugin.tellText(sender, "admin.instances.gave-keys", "player" to player.name, "amount" to amount, "type" to type.name, "difficulty" to level.key)
         return 1
     }
 
     private fun list(sender: CommandSender) {
         val now = System.currentTimeMillis()
-        if (runs.isEmpty() && lobbies.isEmpty()) sender.sendMessage(Msg.line("No runs or lobbies right now.", Msg.Tone.MUTED))
-        else sender.sendMessage(Msg.line("Runs (${runs.size}) and lobbies (${lobbies.size}) · click one to stop it", Msg.Tone.INFO))
+        if (runs.isEmpty() && lobbies.isEmpty()) sender.sendMessage(Msg.text("admin.instances.list-empty", tone = Msg.Tone.MUTED))
+        else sender.sendMessage(Msg.text("admin.instances.list-title", "runs" to runs.size, "lobbies" to lobbies.size, tone = Msg.Tone.INFO))
         runs.values.sortedBy { it.id }.forEach { run ->
-            val players = run.active().joinToString(", ") { it.second.name }.ifEmpty { "nobody inside" }
-            val left = if (run.endsAt == Long.MAX_VALUE) "no limit" else "${duration(((run.endsAt - now) / 1000).coerceAtLeast(0))} left"
+            val players = run.active().joinToString(", ") { it.second.name }.ifEmpty { t("admin.instances.nobody-inside") }
+            val left = if (run.endsAt == Long.MAX_VALUE) t("admin.instances.no-limit") else t("admin.instances.time-left", "time" to duration(((run.endsAt - now) / 1000).coerceAtLeast(0)))
             val progress = when (run.type.kind) {
-                InstanceKind.ARENA -> if (run.bossSpawned) "boss" else "wave ${run.wave}/${run.waveCount()}"
-                InstanceKind.DUNGEON -> "${run.activeRooms.size}/${run.layout.rooms.size} rooms"
-                InstanceKind.MAZE -> "maze"
+                InstanceKind.ARENA -> if (run.bossSpawned) t("admin.instances.progress-boss") else t("admin.instances.progress-wave", "wave" to run.wave, "waves" to run.waveCount())
+                InstanceKind.DUNGEON -> t("admin.instances.progress-rooms", "rooms" to run.activeRooms.size, "total" to run.layout.rooms.size)
+                InstanceKind.MAZE -> t("admin.instances.progress-maze")
             }
-            val tags = listOfNotNull("scheduled".takeIf { run.scheduled }, "preview".takeIf { run.preview }).joinToString(", ")
+            val tags = listOfNotNull(t("admin.instances.tag-scheduled").takeIf { run.scheduled }, t("admin.instances.tag-preview").takeIf { run.preview }).joinToString(", ")
             sender.sendMessage(Msg.entry("#${run.id} ${run.type.name}", "${run.difficulty.key}${if (tags.isNotEmpty()) " ($tags)" else ""} · ${run.state.name.lowercase()} · " +
-                "$players · $progress · ${run.alive()} mobs · $left", "/instance stop ${run.id}", hover = "Click to fill in /instance stop ${run.id}"))
+                t("admin.instances.run-details", "players" to players, "progress" to progress, "mobs" to run.alive(), "left" to left),
+                "/instance stop ${run.id}", hover = t("admin.click-to-fill", "command" to "/instance stop ${run.id}")))
         }
         lobbies.values.sortedBy { it.id }.forEach { l ->
-            val who = (listOfNotNull(l.leader?.let { Bukkit.getPlayer(it)?.name }) + l.joined.mapNotNull { Bukkit.getPlayer(it)?.name }).joinToString(", ").ifEmpty { "nobody yet" }
-            sender.sendMessage(Msg.entry("#${l.id} ${l.type.name}", "${l.difficulty.key}${if (l.scheduled) " (scheduled)" else ""} · waiting · $who · starts in ${((l.startsAt - now) / 1000).coerceAtLeast(0)}s",
-                "/instance stop ${l.id}", hover = "Click to fill in /instance stop ${l.id}"))
+            val who = (listOfNotNull(l.leader?.let { Bukkit.getPlayer(it)?.name }) + l.joined.mapNotNull { Bukkit.getPlayer(it)?.name }).joinToString(", ")
+                .ifEmpty { t("admin.instances.nobody-yet") }
+            sender.sendMessage(Msg.entry("#${l.id} ${l.type.name}", "${l.difficulty.key}${if (l.scheduled) " (${t("admin.instances.tag-scheduled")})" else ""} · " +
+                t("admin.instances.lobby-details", "players" to who, "seconds" to ((l.startsAt - now) / 1000).coerceAtLeast(0)),
+                "/instance stop ${l.id}", hover = t("admin.click-to-fill", "command" to "/instance stop ${l.id}")))
         }
         cooldownList(sender, quietWhenNone = true)
     }
@@ -1804,24 +1808,26 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
     private fun cooldownList(sender: CommandSender, quietWhenNone: Boolean = false) {
         val now = System.currentTimeMillis()
         val running = cooldowns.filterValues { it > now }
-        if (running.isEmpty()) { if (!quietWhenNone) sender.sendMessage(Msg.line("No cooldowns running.", Msg.Tone.MUTED)); return }
-        sender.sendMessage(Msg.line("Cooldowns", Msg.Tone.INFO))
+        if (running.isEmpty()) { if (!quietWhenNone) sender.sendMessage(Msg.text("admin.instances.no-cooldowns", tone = Msg.Tone.MUTED)); return }
+        sender.sendMessage(Msg.text("admin.instances.cooldowns", tone = Msg.Tone.INFO))
         running.entries.sortedBy { it.value }.forEach { (key, until) ->
-            sender.sendMessage(Msg.entry(settings?.types?.get(key)?.name ?: key, "${duration((until - now) / 1000)} left", "/instance cooldown reset $key",
-                hover = "Click to fill in /instance cooldown reset $key"))
+            sender.sendMessage(Msg.entry(settings?.types?.get(key)?.name ?: key, t("admin.instances.time-left", "time" to duration((until - now) / 1000)),
+                "/instance cooldown reset $key", hover = t("admin.click-to-fill", "command" to "/instance cooldown reset $key")))
         }
     }
 
     private fun types(sender: CommandSender) {
-        val s = settings ?: run { plugin.tell(sender, "instances.yml didn't load."); return }
+        val s = settings ?: run { plugin.tellText(sender, "admin.instances.not-loaded"); return }
         val now = System.currentTimeMillis()
-        sender.sendMessage(Msg.line("Instance types (${s.types.size}) · click one to fill in its start command", Msg.Tone.INFO))
-        s.types.values.sortedWith(compareBy({ it.kind.ordinal }, { it.key })).forEach { t ->
-            val cooldown = (cooldowns[t.key] ?: 0).takeIf { it > now }?.let { "recharging ${duration((it - now) / 1000)}" }
-                ?: if (t.cooldownMinutes > 0) "${t.cooldownMinutes} min cooldown" else "no cooldown"
-            val boss = t.rewards.boss?.let { " · boss ${it.name}" } ?: if (t.pool.isNotEmpty()) " · rolls ${t.pool.size} arenas" else ""
-            sender.sendMessage(Msg.entry(t.key, "${t.name}${if (t.enabled) "" else " (off)"} · ${t.kind.name.lowercase()}$boss · ${t.difficulties.joinToString("/")} · $cooldown",
-                "/instance start ${t.key} ${t.difficulties.first()}", hover = "Click to fill in /instance start ${t.key}"))
+        sender.sendMessage(Msg.text("admin.instances.types-title", "count" to s.types.size, tone = Msg.Tone.INFO))
+        s.types.values.sortedWith(compareBy({ it.kind.ordinal }, { it.key })).forEach { type ->
+            val cooldown = (cooldowns[type.key] ?: 0).takeIf { it > now }?.let { t("admin.instances.recharging", "time" to duration((it - now) / 1000)) }
+                ?: if (type.cooldownMinutes > 0) t("admin.instances.cooldown-minutes", "minutes" to type.cooldownMinutes) else t("admin.instances.no-cooldown")
+            val boss = type.rewards.boss?.let { t("admin.instances.type-boss", "boss" to it.name) }
+                ?: if (type.pool.isNotEmpty()) t("admin.instances.type-pool", "count" to type.pool.size) else ""
+            sender.sendMessage(Msg.entry(type.key, "${type.name}${if (type.enabled) "" else t("admin.instances.type-off")} · ${type.kind.name.lowercase()}$boss · " +
+                "${type.difficulties.joinToString("/")} · $cooldown",
+                "/instance start ${type.key} ${type.difficulties.first()}", hover = t("admin.click-to-fill", "command" to "/instance start ${type.key}")))
         }
     }
 
@@ -1831,7 +1837,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         val pick = open.singleOrNull() ?: open.filter { it.scheduled }.maxByOrNull { it.id }
         if (pick == null) {
             if (open.isEmpty()) say(player, "no-lobby")
-            else player.sendMessage(Msg.line("Several runs are open: /instance join <id> (${open.joinToString(", ") { "#${it.id} ${it.type.name}" }}).", Msg.Tone.MUTED))
+            else player.reply("instances.several-open", "command" to "/instance join <id>", "runs" to open.joinToString(", ") { "#${it.id} ${it.type.name}" }, tone = Msg.Tone.MUTED)
             return
         }
         join(player, pick.id)
@@ -1850,18 +1856,19 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         val key = which.lowercase()
         val ids = runs.values.filter { it.state == State.RUNNING && (it.type.key == key || it.cooldownType.key == key) }.map { it.id } +
             lobbies.values.filter { it.type.key == key }.map { it.id }
-        if (ids.isEmpty()) { plugin.tell(sender, "Nothing called '$which' is running. /instance list shows what is."); return }
+        if (ids.isEmpty()) { plugin.tellText(sender, "admin.instances.nothing-called", "what" to which); return }
         ids.forEach { stopOne(sender, it) }
     }
 
     private fun stopOne(sender: CommandSender, id: Int) {
-        runs[id]?.let { run -> fail(run, "fail-stopped"); plugin.tell(sender, "Stopping #${run.id} ${run.type.name}; players go back."); return }
+        runs[id]?.let { run -> fail(run, "fail-stopped"); plugin.tellText(sender, "admin.instances.stopping", "id" to run.id, "type" to run.type.name); return }
         lobbies[id]?.let { l ->
             cancelLobby(l, refund = true)
-            plugin.tell(sender, "Cancelled #${l.id} ${l.type.name} before it started${if (l.refund != null) "; the key went back" else ""}.")
+            plugin.tellText(sender, "admin.instances.cancelled", "id" to l.id, "type" to l.type.name,
+                "key" to if (l.refund != null) Texts.parse("admin.instances.key-back") else Component.empty())
             return
         }
-        plugin.tell(sender, "No run or lobby #$id. /instance list shows them.")
+        plugin.tellText(sender, "admin.instances.no-such", "id" to id)
     }
 
     private fun stopAll(sender: CommandSender) {
@@ -1869,7 +1876,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         val l = lobbies.values.toList()
         r.forEach { fail(it, "fail-stopped") }
         l.forEach { cancelLobby(it, refund = true) }
-        plugin.tell(sender, "Stopped ${r.size} run(s) and cancelled ${l.size} lobby(s).")
+        plugin.tellText(sender, "admin.instances.stopped-all", "runs" to r.size, "lobbies" to l.size)
     }
 
     private val lobbySuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
@@ -1888,17 +1895,17 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
     }
 
     private fun help(sender: CommandSender, admin: Boolean) {
-        sender.sendMessage(Msg.line("Instances: arenas, dungeons and mazes", Msg.Tone.INFO))
-        sender.sendMessage(Msg.command("/instance join [id]", "join a run that's about to start (the only open one if left out)", fill = "/instance join"))
-        sender.sendMessage(Msg.command("/instance leave", "give up and go back", fill = "/instance leave"))
+        sender.sendMessage(Msg.text("instances.help-title", tone = Msg.Tone.INFO))
+        sender.sendMessage(Msg.commandText("/instance join [id]", "instances.help-join", fill = "/instance join"))
+        sender.sendMessage(Msg.commandText("/instance leave", "instances.help-leave", fill = "/instance leave"))
         if (!admin) return
-        sender.sendMessage(Msg.command("/instance list", "running runs, open lobbies, cooldowns", fill = "/instance list"))
-        sender.sendMessage(Msg.command("/instance types", "every type with its kind, difficulties and cooldown", fill = "/instance types"))
-        sender.sendMessage(Msg.command("/instance start <type> [difficulty] [player]", "open a run without a key (ignores the cooldown); console without a player = dry run"))
-        sender.sendMessage(Msg.command("/instance key <player> <type> <difficulty> [amount]", "give keys"))
-        sender.sendMessage(Msg.command("/instance stop <id|all>", "end runs (players go back) and cancel lobbies", fill = "/instance stop "))
-        sender.sendMessage(Msg.command("/instance cooldown [list|reset <type|all>]", "cooldowns", fill = "/instance cooldown"))
-        sender.sendMessage(Msg.detail("Scheduled boss arenas also stop with /event stop."))
+        sender.sendMessage(Msg.commandText("/instance list", "admin.instances.help-list", fill = "/instance list"))
+        sender.sendMessage(Msg.commandText("/instance types", "admin.instances.help-types", fill = "/instance types"))
+        sender.sendMessage(Msg.commandText("/instance start <type> [difficulty] [player]", "admin.instances.help-start"))
+        sender.sendMessage(Msg.commandText("/instance key <player> <type> <difficulty> [amount]", "admin.instances.help-key"))
+        sender.sendMessage(Msg.commandText("/instance stop <id|all>", "admin.instances.help-stop", fill = "/instance stop "))
+        sender.sendMessage(Msg.commandText("/instance cooldown [list|reset <type|all>]", "admin.instances.help-cooldown", fill = "/instance cooldown"))
+        sender.sendMessage(Msg.detailText("admin.instances.help-arenas"))
     }
 
     companion object {

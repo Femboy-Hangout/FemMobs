@@ -254,7 +254,7 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
     fun onName(event: PlayerNameEntityEvent) {
         if (sizeOf(event.entity) > 1) {
             event.isCancelled = true
-            event.player.sendMessage(Msg.line("You can't name a stack of mobs. Kill it down to one first.", Msg.Tone.ERROR))
+            event.player.reply("stacking.rename-refused", tone = Msg.Tone.ERROR)
         }
     }
 
@@ -354,18 +354,17 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
 
     fun toggle(sender: CommandSender) {
         val on = !settings.enabled
-        plugin.setConfigValue(sender, "mob-stacking.enabled", on,
-            if (on) "Mob stacking is now on." else "Mob stacking is now off. Existing stacks keep their count until killed.")
+        plugin.setConfigValue(sender, "mob-stacking.enabled", on, Msg.text(if (on) "admin.stacking.turned-on" else "admin.stacking.turned-off"))
     }
 
     private fun status(sender: CommandSender) {
         val s = settings
-        sender.sendMessage(Msg.line("Mob stacking: ${if (s.enabled) "on" else "off"}", if (s.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
-        sender.sendMessage(Msg.detail("Within ${s.mergeRadius} blocks · biggest stack: natural ${s.max(StackSource.NATURAL)}, " +
-            "spawners ${s.max(StackSource.SPAWNER)}, structures ${s.max(StackSource.STRUCTURE)}"))
-        sender.sendMessage(Msg.detail(if (s.checkIntervalSeconds > 0) "Merges nearby mobs every ${s.checkIntervalSeconds}s, and new mobs as they spawn"
-            else "Only merges new mobs as they spawn"))
-        sender.sendMessage(Msg.command("/stacking toggle", "turn mob stacking on or off"))
+        sender.sendMessage(Msg.text("admin.stacking.title", "state" to onOffText(s.enabled), tone = if (s.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
+        sender.sendMessage(Msg.detailText("admin.stacking.limits", "radius" to s.mergeRadius, "natural" to s.max(StackSource.NATURAL),
+            "spawners" to s.max(StackSource.SPAWNER), "structures" to s.max(StackSource.STRUCTURE)))
+        sender.sendMessage(if (s.checkIntervalSeconds > 0) Msg.detailText("admin.stacking.merges-every", "seconds" to s.checkIntervalSeconds)
+            else Msg.detailText("admin.stacking.merges-new-only"))
+        sender.sendMessage(Msg.commandText("/stacking toggle", "admin.stacking.toggle"))
     }
 
     private companion object {

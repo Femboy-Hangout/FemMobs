@@ -102,7 +102,9 @@ class TraderSpec(
     companion object {
         /** Traders with this tag never change job or gain random trades. */
         const val TRADER_TAG = "femmobs.trader"
-        val LEVEL_NAMES = listOf("Novice", "Apprentice", "Journeyman", "Expert", "Master")
+        /** The level badges' names, from messages.yml (admin.traders.levels). */
+        val LEVEL_NAMES: List<String> get() = listOf(
+            t("admin.traders.level-1"), t("admin.traders.level-2"), t("admin.traders.level-3"), t("admin.traders.level-4"), t("admin.traders.level-5"))
         /** Minimum villager XP for each level (vanilla thresholds). */
         val LEVEL_XP = listOf(0, 10, 70, 150, 250)
 

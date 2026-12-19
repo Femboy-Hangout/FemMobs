@@ -470,7 +470,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             .executes { ctx -> scheduleInfo(ctx.source.sender); 1 }
             .then(Commands.literal("now")
                 .executes { ctx ->
-                    ctx.source.sender.say("Starting a scheduled event now (ignores enabled and min-players)...")
+                    ctx.source.sender.reply("admin.events.schedule-now")
                     launchScheduled(ctx.source.sender, 0)
                     1
                 }
@@ -483,72 +483,71 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 .executes { ctx -> stop(ctx.source.sender, StringArgumentType.getString(ctx, "event")); 1 }))
 
     private fun help(sender: CommandSender) {
-        sender.sendMessage(Msg.line("Server events", Msg.Tone.INFO))
-        sender.sendMessage(Msg.command("/event list", "events, what's running, scheduled boss arenas", fill = "/event list"))
-        sender.sendMessage(Msg.command("/event start <event> [radius]", "start one around you (radius ${DEFAULT_RADIUS} if left out)"))
-        sender.sendMessage(Msg.command("/event stop [event|arena|all]", "stop events and scheduled boss arenas (all if left out)", fill = "/event stop "))
-        sender.sendMessage(Msg.command("/event schedule", "the automatic schedule and its chances", fill = "/event schedule"))
-        sender.sendMessage(Msg.command("/event schedule now [event|arena]", "roll a scheduled one now, or start that one", fill = "/event schedule now "))
+        sender.sendMessage(Msg.text("admin.events.title", tone = Msg.Tone.INFO))
+        sender.sendMessage(Msg.command("/event list", Texts.parse("admin.events.help-list"), fill = "/event list"))
+        sender.sendMessage(Msg.command("/event start <event> [radius]", Texts.parse("admin.events.help-start", "radius" to DEFAULT_RADIUS)))
+        sender.sendMessage(Msg.command("/event stop [event|arena|all]", Texts.parse("admin.events.help-stop"), fill = "/event stop "))
+        sender.sendMessage(Msg.command("/event schedule", Texts.parse("admin.events.help-schedule"), fill = "/event schedule"))
+        sender.sendMessage(Msg.command("/event schedule now [event|arena]", Texts.parse("admin.events.help-schedule-now"), fill = "/event schedule now "))
     }
 
     private fun startCommand(sender: CommandSender, eventKey: String, radius: Int?): Int {
-        if (sender !is Player) { sender.say("Only a player can start an event: it happens around you. (/event schedule now <event> picks a spot by itself.)"); return 0 }
+        if (sender !is Player) { sender.reply("admin.events.only-players", "command" to "/event schedule now <event>"); return 0 }
         start(sender, eventKey, radius ?: DEFAULT_RADIUS.coerceAtMost(plugin.maxEventRadius))
         return 1
     }
 
     private fun list(sender: CommandSender) {
         val specs = plugin.eventSpecs
-        if (specs.isEmpty()) { sender.say("No events are configured. Add one to a .yml file in plugins/FemMobs/events/."); return }
-        sender.sendMessage(Msg.line("Events (${specs.size}) · click one to fill in its start command", Msg.Tone.INFO))
+        if (specs.isEmpty()) { sender.reply("admin.events.none"); return }
+        sender.sendMessage(Msg.text("admin.events.list-title", "count" to specs.size, tone = Msg.Tone.INFO))
         specs.values.sortedBy { it.difficulty.ordinal }.forEach { spec ->
             val run = active[spec.key]
-            val state = if (run == null) "idle" else "RUNNING · ${humanTime(run.secondsLeft)} left · ${run.remainingMobs} mobs"
+            val state = if (run == null) t("admin.events.idle") else t("admin.events.running", "time" to humanTime(run.secondsLeft), "mobs" to run.remainingMobs)
             sender.sendMessage(Msg.entry(spec.key, "${spec.name} · ${describe(spec)} · $state",
-                "/event start ${spec.key} 25", hover = "Click to fill in /event start ${spec.key} 25",
+                "/event start ${spec.key} 25", hover = t("admin.click-to-fill", "command" to "/event start ${spec.key} 25"),
                 tag = spec.difficulty.label, tagColor = spec.difficulty.color))
         }
         val arenas = plugin.instances.scheduledStatus()
         if (arenas.isNotEmpty()) {
-            sender.sendMessage(Msg.line("Scheduled boss arenas", Msg.Tone.INFO))
+            sender.sendMessage(Msg.text("admin.events.arenas-title", tone = Msg.Tone.INFO))
             arenas.forEach { sender.sendMessage(Msg.detail(it)) }
-            sender.sendMessage(Msg.command("/event stop arena", "stop them (players go back)", fill = "/event stop arena"))
+            sender.sendMessage(Msg.command("/event stop arena", Texts.parse("admin.events.help-stop-arena"), fill = "/event stop arena"))
         }
     }
 
     fun describe(spec: EventSpec): String = when (spec.mode) {
-        EventMode.FIXED -> "${spec.mobs} mobs"
-        EventMode.KEEP_POPULATION -> "keeps ${spec.mobs} mobs alive"
-    } + (if (spec.exact) " (exact)" else "") + (spec.boss?.let { " + ${it.name}" } ?: "") + ", ${humanTime(spec.durationSeconds)}"
+        EventMode.FIXED -> t("admin.events.describe-fixed", "mobs" to spec.mobs)
+        EventMode.KEEP_POPULATION -> t("admin.events.describe-keep", "mobs" to spec.mobs)
+    } + (if (spec.exact) t("admin.events.describe-exact") else "") + (spec.boss?.let { " + ${it.name}" } ?: "") + ", ${humanTime(spec.durationSeconds)}"
 
     /** Starts [eventKey] centered on the player. Safe to call from any thread. */
     fun start(player: Player, eventKey: String, radius: Int) {
         val spec = plugin.eventSpecs[eventKey.lowercase()] ?: plugin.eventSpecs.values.firstOrNull { it.key.equals(eventKey, true) }
-        if (spec == null) { plugin.tell(player, "Unknown event '$eventKey'. Events: ${plugin.eventSpecs.keys.joinToString(", ")}"); return }
+        if (spec == null) { plugin.tellText(player, "admin.events.unknown", "event" to eventKey, "events" to plugin.eventSpecs.keys.joinToString(", ")); return }
         val maxRadius = plugin.maxEventRadius
-        if (radius !in MIN_RADIUS..maxRadius) { plugin.tell(player, "Radius must be between $MIN_RADIUS and $maxRadius blocks."); return }
+        if (radius !in MIN_RADIUS..maxRadius) { plugin.tellText(player, "admin.events.bad-radius", "min" to MIN_RADIUS, "max" to maxRadius); return }
         player.scheduler.run(plugin, {
             val center = player.location
             val zones = plugin.noSpawnZones
             if (zones.coversCircle(center.world, center.x, center.z, radius.toDouble())) {
                 val zone = zones.blocking(center.world, center.x, center.z)
-                plugin.tell(player, "Can't start ${spec.name} here: the whole area is inside the no-spawn zone '${zone?.name}'. " +
-                    "Mobs only spawn at least ${zones.buffer} blocks outside it; move away or use a bigger radius.")
+                plugin.tellText(player, "admin.events.inside-zone", "event" to spec.name, "zone" to zone?.name, "buffer" to zones.buffer)
                 return@run
             }
             zones.blocking(center.world, center.x, center.z)?.let { zone ->
-                plugin.tell(player, "You're in the no-spawn zone '${zone.name}', so mobs only spawn in the part of the area outside it.")
+                plugin.tellText(player, "admin.events.partly-in-zone", "zone" to zone.name)
             }
             val biome = runCatching { center.block.biome.key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) } }.getOrDefault("")
             val step = spec.locationRounding
             val roundedX = (center.x / step).roundToInt() * step
             val roundedZ = (center.z / step).roundToInt() * step
-            val locationText = "X $roundedX, Z $roundedZ" + if (biome.isNotEmpty()) " ($biome)" else ""
+            val locationText = placeText(roundedX, roundedZ, biome)
             Bukkit.getGlobalRegionScheduler().execute(plugin) {
                 if (launch(spec, center, radius, locationText, player.uniqueId)) {
-                    plugin.tell(player, "Started ${spec.name} with a radius of $radius blocks around you.")
+                    plugin.tellText(player, "admin.events.started", "event" to spec.name, "radius" to radius)
                 } else {
-                    plugin.tell(player, "${spec.name} is already running. Stop it first with /event stop ${spec.key}.")
+                    plugin.tellText(player, "admin.events.already-running", "event" to spec.name, "command" to "/event stop ${spec.key}")
                 }
             }
         }, null)
@@ -609,17 +608,19 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         val schedule = plugin.schedule
         val total = (schedule.weights.values.sum() + (schedule.bossArenas?.chance ?: 0)).coerceAtLeast(1)
         val minutes = ((nextScheduledAt - System.currentTimeMillis()) / 60_000).coerceAtLeast(0)
-        sender.sendMessage(Msg.line("Automatic events: ${if (schedule.enabled) "enabled" else "disabled (set event-schedule.enabled: true)"}",
-            if (schedule.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
-        sender.sendMessage(Msg.detail("Every ${schedule.everyMinutes} min (±${schedule.randomMinutes}) · next in about $minutes min · needs ${schedule.minPlayers}+ players"))
-        sender.sendMessage(Msg.detail("${schedule.minDistance}-${schedule.maxDistance} blocks from X ${schedule.centerX.roundToInt()}, Z ${schedule.centerZ.roundToInt()} in '${schedule.world}' · radius ${schedule.radius}"))
-        sender.sendMessage(Msg.detail("Chances: " + schedule.weights.entries.joinToString(", ") { (key, weight) -> "${plugin.eventSpecs[key]?.name ?: key} ${percent(weight, total)}" }))
+        sender.sendMessage(Msg.text("admin.events.schedule-title", "state" to Texts.parse(if (schedule.enabled) "admin.events.schedule-enabled" else "admin.events.schedule-disabled"),
+            tone = if (schedule.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
+        sender.sendMessage(Msg.detailText("admin.events.schedule-timing", "every" to schedule.everyMinutes, "random" to schedule.randomMinutes, "next" to minutes, "players" to schedule.minPlayers))
+        sender.sendMessage(Msg.detailText("admin.events.schedule-where", "min" to schedule.minDistance, "max" to schedule.maxDistance, "x" to schedule.centerX.roundToInt(),
+            "z" to schedule.centerZ.roundToInt(), "world" to schedule.world, "radius" to schedule.radius))
+        sender.sendMessage(Msg.detailText("admin.events.schedule-chances",
+            "chances" to schedule.weights.entries.joinToString(", ") { (key, weight) -> "${plugin.eventSpecs[key]?.name ?: key} ${percent(weight, total)}" }))
         schedule.bossArenas?.let { a ->
             val arenaTotal = a.arenas.values.sum().coerceAtLeast(1)
-            sender.sendMessage(Msg.detail("Boss arena ${percent(a.chance, total)} (${a.difficulty}, ${a.joinSeconds} s to join): " +
-                a.arenas.entries.joinToString(", ") { (key, weight) -> "$key ${percent(weight, arenaTotal)}" }))
+            sender.sendMessage(Msg.detailText("admin.events.schedule-arenas", "chance" to percent(a.chance, total), "difficulty" to a.difficulty, "seconds" to a.joinSeconds,
+                "arenas" to a.arenas.entries.joinToString(", ") { (key, weight) -> "$key ${percent(weight, arenaTotal)}" }))
         }
-        sender.sendMessage(Msg.command("/event schedule now", "start a scheduled event right away", fill = "/event schedule now"))
+        sender.sendMessage(Msg.command("/event schedule now", Texts.parse("admin.events.help-schedule-now-short"), fill = "/event schedule now"))
     }
 
     /** Picks a weighted random event and open ground at a random spot, then starts it with exact coordinates. */
@@ -634,7 +635,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         if ((forced == null && weights.isEmpty()) || (world == null && (forced != null || weights.keys != setOf(BOSS_ARENA_ROLL)))) {
             val reason = if (world == null) "world '${schedule.world}' isn't loaded" else "event-schedule.events has no events"
             plugin.logger.warning("Scheduled event skipped: $reason.")
-            requester?.let { plugin.tell(it, "Can't start a scheduled event: $reason.") }
+            requester?.let { plugin.tellText(it, "admin.events.schedule-cant", "reason" to reason) }
             return
         }
         val key = forced ?: run {
@@ -648,12 +649,12 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 val problem = plugin.instances.openScheduled(arena, arenas.difficulty, arenas.joinSeconds)
                 if (problem == null) {
                     plugin.logger.info("Scheduled boss arena $arena opened (${arenas.joinSeconds} s to join).")
-                    requester?.let { plugin.tell(it, "Opened the boss arena $arena for everyone (${arenas.joinSeconds} s to join).") }
+                    requester?.let { plugin.tellText(it, "admin.events.arena-opened", "arena" to arena, "seconds" to arenas.joinSeconds) }
                     return@execute
                 }
                 // No arena now (instances off, the server's runs are full, ...): an event instead.
                 plugin.logger.warning("Scheduled boss arena $arena skipped ($problem); rolling an event instead.")
-                requester?.let { plugin.tell(it, "Couldn't open the boss arena $arena ($problem); rolling an event instead.") }
+                requester?.let { plugin.tellText(it, "admin.events.arena-failed", "arena" to arena, "problem" to problem) }
                 if (schedule.weights.isEmpty() || world == null) return@execute
                 arenaFailed = true
                 launchScheduled(requester, 0)
@@ -677,11 +678,12 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 if (!canStandOn(world, x, y, z)) { retryScheduled(requester, attempt, "no open ground (water or lava)", forced); return@execute }
                 val center = Location(world, x + 0.5, y + 1.0, z + 0.5)
                 val biome = runCatching { center.block.biome.key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) } }.getOrDefault("")
-                val locationText = "X $x, Z $z" + if (biome.isNotEmpty()) " ($biome)" else ""
+                val locationText = placeText(x, z, biome)
                 Bukkit.getGlobalRegionScheduler().execute(plugin) {
                     val started = launch(spec, center, schedule.radius, locationText, null)
                     plugin.logger.info(if (started) "Scheduled event ${spec.key} started at $locationText." else "Scheduled event ${spec.key} was already running.")
-                    requester?.let { plugin.tell(it, if (started) "Started ${spec.name} at $locationText." else "${spec.name} is already running.") }
+                    requester?.let { if (started) plugin.tellText(it, "admin.events.scheduled-started", "event" to spec.name, "location" to locationText)
+                        else plugin.tellText(it, "admin.events.scheduled-running", "event" to spec.name) }
                 }
             }
         }
@@ -690,7 +692,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
     /** /event schedule now <what>: that event at a scheduled spot, or that boss arena opened for everyone. */
     private fun forceScheduled(sender: CommandSender, what: String) {
         if (what in plugin.eventSpecs) {
-            sender.say("Starting ${plugin.eventSpecs.getValue(what).name} at a scheduled spot...")
+            sender.reply("admin.events.starting-scheduled", "event" to plugin.eventSpecs.getValue(what).name)
             launchScheduled(sender, 0, what)
             return
         }
@@ -698,15 +700,15 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         Bukkit.getGlobalRegionScheduler().execute(plugin) {
             val join = arenas?.joinSeconds ?: 120
             val problem = plugin.instances.openScheduled(what, arenas?.difficulty ?: "normal", join)
-            plugin.tell(sender, if (problem == null) "Opened the boss arena $what for everyone ($join s to join)."
-                else "Can't start '$what': it's no event, and as a boss arena: $problem.")
+            if (problem == null) plugin.tellText(sender, "admin.events.arena-opened", "arena" to what, "seconds" to join)
+            else plugin.tellText(sender, "admin.events.not-event-or-arena", "what" to what, "problem" to problem)
         }
     }
 
     private fun retryScheduled(requester: CommandSender?, attempt: Int, reason: String, forced: String? = null) {
         if (attempt < 12) { launchScheduled(requester, attempt + 1, forced); return }
         plugin.logger.warning("Scheduled event skipped: couldn't find open ground after 12 tries ($reason).")
-        requester?.let { plugin.tell(it, "Couldn't find open ground for a scheduled event after 12 tries.") }
+        requester?.let { plugin.tellText(it, "admin.events.no-ground-scheduled", "tries" to 12) }
     }
 
     /**
@@ -729,17 +731,23 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             }
             val names = targets.map { it.spec.name } + arenas
             if (names.isEmpty()) {
-                plugin.tell(sender, when (key) {
-                    null -> "No events or scheduled boss arenas are running."
-                    "arena", "arenas" -> "No scheduled boss arenas are running."
-                    else -> "'$eventKey' isn't running. Running: ${(active.keys + plugin.instances.scheduledKeys()).joinToString(", ").ifEmpty { "nothing" }}."
-                })
+                when (key) {
+                    null -> plugin.tellText(sender, "admin.events.nothing-running")
+                    "arena", "arenas" -> plugin.tellText(sender, "admin.events.no-arenas-running")
+                    else -> plugin.tellText(sender, "admin.events.not-running", "event" to eventKey,
+                        "running" to (active.keys + plugin.instances.scheduledKeys()).joinToString(", ").ifEmpty { t("admin.events.nothing") })
+                }
                 return@execute
             }
-            plugin.tell(sender, "Stopped ${names.joinToString(", ")}." + (if (targets.isNotEmpty()) " Their mobs are removed." else "") +
-                (if (arenas.isNotEmpty()) " Players in a boss arena are sent back." else ""))
+            plugin.tellText(sender, "admin.events.stopped", "names" to names.joinToString(", "),
+                "mobs" to if (targets.isNotEmpty()) Texts.parse("admin.events.stopped-mobs") else Component.empty(),
+                "arenas" to if (arenas.isNotEmpty()) Texts.parse("admin.events.stopped-arenas") else Component.empty())
         }
     }
+
+    /** "X 120, Z -40 (Plains)" for <location> in the announcements (messages.yml events.location). */
+    private fun placeText(x: Int, z: Int, biome: String): String =
+        if (biome.isEmpty()) t("events.location", "x" to x, "z" to z) else t("events.location-biome", "x" to x, "z" to z, "biome" to biome)
 
     /** Ends every event, e.g. before a reload. */
     fun stopAll() = active.values.toList().forEach { end(it, EndReason.STOPPED) }
@@ -998,7 +1006,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             EndReason.STOPPED, EndReason.FAILED -> messages.endStopped
         }), event.resolver())
         if (reason == EndReason.FAILED) {
-            event.starter?.let(Bukkit::getPlayer)?.let { plugin.tell(it, "${event.spec.name} couldn't find any ground to spawn on within ${event.radius} blocks. Try somewhere more open or a bigger radius.") }
+            event.starter?.let(Bukkit::getPlayer)?.let { plugin.tellText(it, "admin.events.no-ground", "event" to event.spec.name, "radius" to event.radius) }
         } else {
             leaderboard(event)?.let { line = line.append(it) }
         }
@@ -1052,7 +1060,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         if (event.spec.leaderboardSize <= 0 || event.kills.isEmpty()) return null
         val top = event.kills.entries.sortedByDescending { it.value.get() }.take(event.spec.leaderboardSize)
         val entries = Component.join(
-            net.kyori.adventure.text.JoinConfiguration.separator(Component.text(" · ", NamedTextColor.DARK_GRAY)),
+            net.kyori.adventure.text.JoinConfiguration.separator(Texts.parse("events.leaderboard-separator")),
             top.map { (id, kills) ->
                 mini.deserialize(event.spec.messages.leaderboardEntry, TagResolver.resolver(
                     Placeholder.unparsed("player", event.killerNames[id] ?: "?"),
