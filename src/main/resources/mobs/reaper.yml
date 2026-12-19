@@ -1,0 +1,158 @@
+# Mob profiles. Every .yml file in plugins/FemMobs/mobs/ is loaded (any file names; sub-folders too), so
+# you can group mobs however you like or replace the whole folder. Each id must be unique across all files.
+# Any profile can be used in events, structures, instances and boss summons, and spawned with /mob <mob>.
+# Every option is explained in docs/mob-profiles.md. After editing, run /femmobs reload.
+
+# Reaper: a scythe-wielding skeleton that withers and drains the fight out of players.
+hollow_reaper:
+  entity-type: SKELETON
+  body: femmobs:entity/body/hollow_reaper
+  name: "The Hollow Reaper"
+  name-color: dark_gray
+  name-visible: true
+  persistent: true
+  xp: 250
+  smite-resistance: 0.5
+  glowing: true
+  glow-color: dark_gray
+  scoreboard-tags: [forsaken.hollow_reaper]
+  attributes:
+    max-health: 980.0
+    attack-damage: 19.0
+    movement-speed: 0.27
+    knockback-resistance: 0.5
+    armor: 8.0
+    scale: 1.5
+  health: 860.0
+  equipment:
+    main-hand:
+      material: NETHERITE_HOE
+      model: custom:reapers_scythe
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:reaper_hood
+      worn: none
+      color: '#141414'
+      trim: { material: netherite, pattern: silence }
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: custom:gravebound
+      color: '#141414'
+      trim: { material: netherite, pattern: silence }
+      drop-chance: 0.0
+    leggings:
+      material: LEATHER_LEGGINGS
+      worn: custom:gravebound
+      color: '#141414'
+      drop-chance: 0.0
+    boots:
+      material: LEATHER_BOOTS
+      worn: custom:gravebound
+      color: '#141414'
+      drop-chance: 0.0
+  effects: []
+  boss:
+    health-bar: WHITE
+    particle: SOUL
+    particle-count: 3
+    death-message: "<gray>☠ <yellow><killer></yellow> sent <bold><mob></bold> back to the grave!"
+    abilities:
+      - { type: aura, cooldown: 10, radius: 5, effect: wither, level: 1, duration: 4, particle: SOUL, message: "<gray><mob> drains the life around it..." }
+      - { type: aura, cooldown: 20, radius: 8, effect: darkness, duration: 4, particle: SCULK_SOUL }
+      - { type: slam, cooldown: 12, radius: 4, damage: 7, power: 0.4, effect: slowness, level: 2, duration: 3, particle: SOUL_FIRE_FLAME }
+      - { type: summon, at-health: [75], summon: lost_soul, count: 2, radius: 3, message: "<gray>Lost souls answer <mob>'s call!" }
+      - { type: summon, at-health: [50], summon: restless_dead, count: 2, radius: 4, message: "<gray>The dead claw their way up around <mob>!" }
+      - { type: summon, at-health: [25], summon: lost_soul, count: 3, radius: 3, message: "<gray>Lost souls answer <mob>'s call!" }
+
+lost_soul:
+  entity-type: VEX
+  body: femmobs:entity/body/lost_soul
+  body-slim: true
+  body-scale: 0.7
+  name: "Lost Soul"
+  name-color: gray
+  name-visible: false
+  persistent: true
+  glowing: true
+  glow-color: gray
+  xp: 5
+  scoreboard-tags: [forsaken.lost_soul]
+  attributes:
+    max-health: 14.0
+    attack-damage: 4.0
+  health: 14.0
+  effects: []
+
+# Hollow Reaper's escort: the restless dead and grave archers.
+restless_dead:
+  entity-type: ZOMBIE
+  body: femmobs:entity/body/restless_dead
+  name: "Restless Dead"
+  name-color: gray
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: gray
+  xp: 10
+  scoreboard-tags: [forsaken.restless_dead]
+  attributes:
+    max-health: 34.0
+    attack-damage: 2.0
+    spawn-reinforcements: 0.0
+    movement-speed: 0.24
+  health: 34.0
+  equipment:
+    main-hand:
+      material: STONE_SWORD
+      model: femmobs:grave_sword
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:grave_hood
+      worn: none
+      color: '#141414'
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:grave
+      color: '#141414'
+      drop-chance: 0.0
+  effects: []
+
+grave_archer:
+  entity-type: SKELETON
+  body: femmobs:entity/body/grave_archer
+  body-slim: true
+  name: "Grave Archer"
+  name-color: dark_gray
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: dark_gray
+  xp: 10
+  scoreboard-tags: [forsaken.grave_archer]
+  attributes:
+    max-health: 26.0
+    movement-speed: 0.24
+  health: 26.0
+  equipment:
+    main-hand:
+      material: BOW
+      model: femmobs:grave_bow
+      enchantments: { power: 1 }
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:grave_hood
+      worn: none
+      color: '#141414'
+      trim: { material: netherite, pattern: silence }
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:grave
+      color: '#141414'
+      drop-chance: 0.0
+  effects: []

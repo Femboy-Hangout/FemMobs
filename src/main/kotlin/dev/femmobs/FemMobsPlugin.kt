@@ -117,10 +117,27 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         if (!instances.adopt(boss, minion)) events.adopt(boss, minion)
     }
 
+    /** Mob profiles: every .yml file in plugins/FemMobs/mobs/. */
+    internal val mobFolder = ContentFolder(this, "mobs", BUNDLED_MOB_FILES, lowercaseIds = false)
+    /** Events: every .yml file in plugins/FemMobs/events/. */
+    internal val eventFolder = ContentFolder(this, "events", BUNDLED_EVENT_FILES, lowercaseIds = true)
+
+    /**
+     * Bukkit fills in any key missing from config.yml from the jar's copy. FemMobs doesn't want that: a server that
+     * leaves a section out (to make a different server) must not get the bundled one back without seeing it. Every
+     * setting has its default in code instead.
+     */
+    override fun reloadConfig() {
+        super.reloadConfig()
+        config.setDefaults(YamlConfiguration())
+    }
+
     override fun onEnable() {
         saveDefaultConfig()
         if (!File(dataFolder, "messages.yml").exists()) saveResource("messages.yml", false)
         migrateConfigIfNeeded()
+        mobFolder.createIfMissing()
+        eventFolder.createIfMissing()
         settings = loadSettings()
         traders = TraderFeature(this, dataFolder)
         traders.load()
@@ -270,6 +287,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             try {
                 reloadConfig()
                 migrateConfigIfNeeded()
+                mobFolder.createIfMissing()
+                eventFolder.createIfMissing()
                 settings = loadSettings()
                 traders.load()
                 dialogs.load()
@@ -277,10 +296,14 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 events.applySchedule()
                 structures.applySettings()
                 stacker.applySettings()
-                instances.load(settings.profiles)
+                // instances.yml is content of its own: a mistake there (say, a mob that's no longer in mobs/) keeps
+                // the instances as they were instead of failing the whole reload, like it turns them off at start-up.
+                val instanceError = try { instances.load(settings.profiles); null } catch (e: Exception) { e.message }
+                instanceError?.let { logger.warning("instances.yml: $it (kept the previous instance settings)") }
                 bodies.applySettings(config.getBoolean("mob-bodies.enabled", false))
                 val note = if (stopped == 0) "" else " Stopped $stopped running event(s) first."
                 tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, ${npcs.count} NPCs, ${dialogs.count} dialogs, messages.yml.$note")
+                instanceError?.let { tell(sender, "instances.yml wasn't reloaded: $it") }
             } catch (e: Exception) {
                 logger.warning("Reload failed: ${e.message}")
                 tell(sender, "Reload failed, keeping the previous config: ${e.message}")
@@ -338,16 +361,22 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private fun migrateConfigIfNeeded() {
         // contains(path, true) ignores the bundled defaults that reloadConfig() attaches.
         var changed = false
+        // A config.yml without a version: an old one if it still has its mobs in it, else one written by hand for
+        // the current layout (a server remaking its config). The old upgrades below would add the bundled content
+        // back, so they only run for configs from before the content moved to folders (version 41).
+        if (!config.contains("config-version", true)) {
+            val old = config.contains("mobs", true) || config.contains("events", true)
+            config.set("config-version", if (old) 0 else CONFIG_VERSION); changed = true
+        }
         val oldVersion = config.getInt("config-version", 0)
-        if (!config.contains("mobs", true)) {
+        val legacy = oldVersion < FOLDERS_VERSION
+        if (legacy && !config.contains("mobs", true) && !mobFolder.dir.exists()) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             copySection(bundled.getConfigurationSection("mobs")!!, config.createSection("mobs")); changed = true
         }
-        if (!config.contains("max-mobs-per-wave", true)) { config.set("max-mobs-per-wave", 100); changed = true }
-        if (!config.contains("spawn-menu.distance", true)) { config.set("spawn-menu.distance", 3.0); changed = true }
-        if (addEventsIfMissing()) changed = true
-        if (addVersion5Content()) changed = true
+        if (legacy && addEventsIfMissing()) changed = true
+        if (legacy && addVersion5Content()) changed = true
         // Version 10: only a 1-minute warning by default (the boss bar shows the time), to keep chat quiet.
         if (oldVersion in 1 until 10) config.getConfigurationSection("events")?.getKeys(false)?.forEach { key ->
             val path = "events.$key.warnings-seconds"
@@ -378,7 +407,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // Version 10 added no-spawn zones, with the server's spawn region as the default.
         if (oldVersion in 1 until 10 && !config.contains("no-spawn-zones", true)) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             copySection(bundled.getConfigurationSection("no-spawn-zones")!!, config.createSection("no-spawn-zones"))
             changed = true
             logger.info("Added no-spawn-zones to config.yml: event mobs stay out of spawn (-100..100) plus 16 blocks.")
@@ -386,7 +415,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // Version 12 added structure respawns and mob stacking.
         if (oldVersion in 1 until 12) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             for (section in listOf("structures", "mob-stacking")) if (!config.contains(section, true)) {
                 copySection(bundled.getConfigurationSection(section)!!, config.createSection(section))
                 config.setComments(section, bundled.getComments(section))
@@ -397,7 +426,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // Version 13 added more structure types and turned temples and ancient cities on.
         if (oldVersion in 1 until 13 && config.contains("structures.types", true)) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             val from = bundled.getConfigurationSection("structures.types")!!
             val to = config.getConfigurationSection("structures.types")!!
             val added = from.getKeys(false).filter { !to.contains(it, true) }
@@ -548,7 +577,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // Version 21: events grow with the number of players fighting them.
         if (oldVersion in 1 until 21 && !config.contains("event-scaling", true)) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             copySection(bundled.getConfigurationSection("event-scaling")!!, config.createSection("event-scaling"))
             config.setComments("event-scaling", bundled.getComments("event-scaling"))
             changed = true
@@ -557,7 +586,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // Version 22: ocean monuments bring their elder guardians back.
         if (oldVersion in 1 until 22 && config.contains("structures.types", true) && !config.contains("structures.types.monument", true)) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             val to = config.getConfigurationSection("structures.types")!!
             copySection(bundled.getConfigurationSection("structures.types.monument")!!, to.createSection("monument"))
             changed = true
@@ -642,7 +671,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (!config.contains("boss-loot", true)) {
                 val bundled = YamlConfiguration()
-                getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+                loadBundledConfig(bundled)
                 copySection(bundled.getConfigurationSection("boss-loot")!!, config.createSection("boss-loot"))
                 config.setComments("boss-loot", bundled.getComments("boss-loot"))
                 notes += "boss loot goes to the top damage dealer (boss-loot)"
@@ -691,7 +720,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // Version 26: fight reports from real events.
         if (oldVersion in 1 until 26 && !config.contains("fight-reports", true)) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             copySection(bundled.getConfigurationSection("fight-reports")!!, config.createSection("fight-reports"))
             config.setComments("fight-reports", bundled.getComments("fight-reports"))
             changed = true
@@ -753,7 +782,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // replaced only while its mobs are still an old default.
         if (oldVersion in 1 until 30 && config.contains("structures.types", true)) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             val from = bundled.getConfigurationSection("structures.types")!!
             val to = config.getConfigurationSection("structures.types")!!
             val oldDefaults = mapOf(
@@ -795,7 +824,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // escort is changed only while it's still the old default; the new minion profiles came in above.
         if (oldVersion in 1 until 31) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             val notes = mutableListOf<String>()
             fun isSummon(row: Map<*, *>) = row["type"]?.toString().equals("summon", true)
             for ((boss, old) in BOSS_SUMMON_V30) {
@@ -824,7 +853,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // it), so a config at 31 gets its version 31 minions, waves and escorts replaced whole.
         if (oldVersion in 1 until 32) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             val notes = mutableListOf<String>()
             if (oldVersion == 31) {
                 for (key in MINIONS_V31) if (config.contains("mobs.$key", true)) {
@@ -901,7 +930,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         // missing-texture cubes.
         if (oldVersion in 1 until 35) {
             val bundled = YamlConfiguration()
-            getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+            loadBundledConfig(bundled)
             val added = mutableListOf<String>()
             bundled.getConfigurationSection("mobs")?.getKeys(false)?.forEach { mob ->
                 bundled.getConfigurationSection("mobs.$mob.equipment")?.getKeys(false)?.forEach { slot ->
@@ -956,7 +985,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             if (config.getDouble("event-scaling.max-boss-health") == 3.0) { config.set("event-scaling.max-boss-health", 3.5); notes += "max-boss-health 3.0 -> 3.5" }
             if (config.contains("boss-loot", true)) {
                 val bundled = YamlConfiguration()
-                getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+                loadBundledConfig(bundled)
                 for (key in listOf("shared-helper-bonus", "no-building-radius")) {
                     if (config.contains("boss-loot.$key", true)) continue
                     config.set("boss-loot.$key", bundled.get("boss-loot.$key"))
@@ -975,14 +1004,34 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             changed = true
             logger.info("Removed the old 'arenas' section from config.yml: arenas were replaced by server events in FemMobs 2.0.0.")
         }
+        // Version 41: mob profiles and events move to the mobs/ and events/ folders, one file per theme, so a server
+        // can swap the content without touching its settings. config.yml is backed up first.
+        if (legacy && (config.contains("mobs", true) || config.contains("events", true))) {
+            val backup = File(dataFolder, "config-before-folders.yml")
+            if (!backup.exists()) runCatching { File(dataFolder, "config.yml").copyTo(backup) }
+            val mobs = config.getConfigurationSection("mobs")?.let { mobFolder.importFrom(it) } ?: 0
+            val events = config.getConfigurationSection("events")?.let { eventFolder.importFrom(it) } ?: 0
+            config.set("mobs", null)
+            config.set("events", null)
+            changed = true
+            logger.info("Moved $mobs mob profiles to mobs/ and $events events to events/ (config version 41). The old config.yml is saved as ${backup.name}.")
+        }
+        if (config.getInt("config-version", 0) < CONFIG_VERSION) { config.set("config-version", CONFIG_VERSION); changed = true }
         if (changed) saveConfigFile()
+    }
+
+    /** The jar's config.yml with the bundled mob profiles and events under `mobs:` and `events:`, as old upgrades expect. */
+    private fun loadBundledConfig(into: YamlConfiguration) {
+        getResource("config.yml")!!.bufferedReader().use { into.load(it) }
+        copySection(mobFolder.bundled(), into.createSection("mobs"))
+        copySection(eventFolder.bundled(), into.createSection("events"))
     }
 
     /** Version 4 added server events; older configs get the bundled example event. Returns true if it changed anything. */
     private fun addEventsIfMissing(): Boolean {
         if (config.contains("events", true)) return false
         val bundled = YamlConfiguration()
-        getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+        loadBundledConfig(bundled)
         if (!config.contains("max-event-radius", true)) config.set("max-event-radius", 200)
         copySection(bundled.getConfigurationSection("events")!!, config.createSection("events"))
         config.set("config-version", 4)
@@ -997,9 +1046,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
      * exists is changed. Runs once per version.
      */
     private fun addVersion5Content(): Boolean {
-        if (config.getInt("config-version", 0) >= CONFIG_VERSION) return false
+        if (config.getInt("config-version", 0) >= FOLDERS_VERSION) return false
         val bundled = YamlConfiguration()
-        getResource("config.yml")!!.bufferedReader().use { bundled.load(it) }
+        loadBundledConfig(bundled)
         val added = mutableListOf<String>()
         for (sectionName in listOf("mobs", "events")) {
             val from = bundled.getConfigurationSection(sectionName) ?: continue
@@ -1081,8 +1130,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 added += "event-schedule.boss-arenas"
             }
         }
-        config.set("config-version", CONFIG_VERSION)
-        logger.info("Updated config to version $CONFIG_VERSION. Added: ${added.joinToString(", ").ifEmpty { "nothing new" }}.")
+        config.set("config-version", FOLDERS_VERSION - 1)
+        logger.info("Updated config to version ${FOLDERS_VERSION - 1}. Added: ${added.joinToString(", ").ifEmpty { "nothing new" }}.")
         return true
     }
 
@@ -1182,18 +1231,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         }
     }
 
-    private fun copySection(from: ConfigurationSection, to: ConfigurationSection) {
-        from.getKeys(false).forEach { key ->
-            when (val value = from.get(key)) {
-                is ConfigurationSection -> copySection(value, to.createSection(key))
-                else -> to.set(key, value)
-            }
-            // Carry the explanations along, so upgraded configs get the same notes as new ones (after the value:
-            // setting a value starts the entry fresh).
-            from.getComments(key).takeIf { it.isNotEmpty() }?.let { to.setComments(key, it) }
-            from.getInlineComments(key).takeIf { it.isNotEmpty() }?.let { to.setInlineComments(key, it) }
-        }
-    }
+    private fun copySection(from: ConfigurationSection, to: ConfigurationSection) = ContentFolder.copySection(from, to)
+
 
     private fun saveConfigFile() = config.save(dataFolder.toPath().resolve("config.yml").toFile())
 
@@ -1203,12 +1242,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val spawnDistance = config.getDouble("spawn-menu.distance", 3.0)
         require(spawnDistance in 1.0..16.0) { "spawn-menu.distance must be between 1 and 16" }
 
-        val mobSection = config.getConfigurationSection("mobs")
-            ?: throw IllegalArgumentException("Missing 'mobs' section in config.yml")
-        val profiles = mobSection.getKeys(false).associateWith { key ->
-            val section = mobSection.getConfigurationSection(key)
-                ?: throw IllegalArgumentException("mobs.$key must be a configuration section")
-            loadMobProfile(key, section)
+        // An empty mobs/ folder is fine: a server can run with no FemMobs mobs at all.
+        val profiles = mobFolder.load().values.associate { entry ->
+            entry.id to runCatching { loadMobProfile(entry.id, entry.section) }
+                .getOrElse { throw IllegalArgumentException("mobs/${entry.file}: ${it.message}", it) }
         }
 
         val bundledMessages = YamlConfiguration()
@@ -1218,12 +1255,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val chat = ChatMessages.load(messagesFile, bundledMessages)
         val maxEventRadius = config.getInt("max-event-radius", 200)
         require(maxEventRadius in EventFeature.MIN_RADIUS..1000) { "max-event-radius must be between ${EventFeature.MIN_RADIUS} and 1000" }
-        val eventSection = config.getConfigurationSection("events")
         val events = LinkedHashMap<String, EventSpec>()
-        eventSection?.getKeys(false)?.forEach { key ->
-            val section = eventSection.getConfigurationSection(key)
-                ?: throw IllegalArgumentException("events.$key must be a configuration section")
-            events[key.lowercase()] = loadEvent(key.lowercase(), section, profiles, maxMobs, chat.events)
+        eventFolder.load().values.forEach { entry ->
+            events[entry.id] = runCatching { loadEvent(entry.id, entry.section, profiles, maxMobs, chat.events) }
+                .getOrElse { throw IllegalArgumentException("events/${entry.file}: ${it.message}", it) }
         }
         profiles.values.forEach { profile ->
             profile.boss?.abilities?.mapNotNull { it.summon }?.forEach { summon ->
@@ -1804,7 +1839,11 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 40
+        const val CONFIG_VERSION = 41
+        /** Version 41 moved `mobs:` and `events:` out of config.yml into the mobs/ and events/ folders. */
+        const val FOLDERS_VERSION = 41
+        val BUNDLED_MOB_FILES = listOf("forsaken.yml", "molten.yml", "cosmic.yml", "reaper.yml", "frost.yml", "storm.yml", "venom.yml")
+        val BUNDLED_EVENT_FILES = listOf("invasions.yml", "battles.yml")
 
         /** Version 37 boss stats: old health, new health, old attack, new attack (max health caps at 1024). */
         val BOSS_STATS_V37 = mapOf(

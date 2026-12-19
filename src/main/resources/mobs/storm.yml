@@ -1,0 +1,117 @@
+# Mob profiles. Every .yml file in plugins/FemMobs/mobs/ is loaded (any file names; sub-folders too), so
+# you can group mobs however you like or replace the whole folder. Each id must be unique across all files.
+# Any profile can be used in events, structures, instances and boss summons, and spawned with /mob <mob>.
+# Every option is explained in docs/mob-profiles.md. After editing, run /femmobs reload.
+
+# Storm: a fast duelist with a blade that calls lightning and dashes behind its target.
+storm_ronin:
+  entity-type: ZOMBIE
+  body: femmobs:entity/body/storm_ronin
+  name: "The Storm Ronin"
+  name-color: yellow
+  name-visible: true
+  persistent: true
+  xp: 250
+  smite-resistance: 0.5
+  glowing: true
+  glow-color: yellow
+  scoreboard-tags: [forsaken.storm_ronin]
+  attributes:
+    max-health: 800.0
+    attack-damage: 12.0
+    movement-speed: 0.33
+    knockback-resistance: 0.3
+    armor: 6.0
+    scale: 1.2
+  health: 720.0
+  equipment:
+    main-hand:
+      material: NETHERITE_SWORD
+      model: custom:storm_katana
+      drop-chance: 0.0
+    helmet:
+      material: LIGHTNING_ROD
+      model: femmobs:storm_kabuto
+      drop-chance: 0.0
+    chestplate:
+      material: CHAINMAIL_CHESTPLATE
+      worn: custom:stormcaller
+      trim: { material: copper, pattern: bolt }
+      drop-chance: 0.0
+    leggings:
+      material: CHAINMAIL_LEGGINGS
+      worn: custom:stormcaller
+      trim: { material: copper, pattern: bolt }
+      drop-chance: 0.0
+    boots:
+      material: CHAINMAIL_BOOTS
+      worn: custom:stormcaller
+      trim: { material: copper, pattern: bolt }
+      drop-chance: 0.0
+  effects: []
+  boss:
+    health-bar: YELLOW
+    particle: ELECTRIC_SPARK
+    particle-count: 5
+    death-message: "<yellow>⚡ <white><killer></white> outdueled <bold><mob></bold>!"
+    abilities:
+      - { type: lightning, cooldown: 6, range: 20, damage: 6 }
+      - { type: teleport, cooldown: 9, range: 14, message: "<yellow><mob> flashes behind you!" }
+      - { type: slam, cooldown: 11, radius: 4, damage: 6, power: 1.4, particle: ELECTRIC_SPARK }
+      - { type: empower, cooldown: 25, below-health: 50, effect: speed, level: 2, duration: 8, particle: ELECTRIC_SPARK, message: "<yellow><mob> crackles with energy!" }
+      - { type: summon, at-health: [75], summon: storm_breeze, count: 2, radius: 4, message: "<yellow>The wind answers <mob>!" }
+      - { type: summon, at-health: [50], summon: storm_disciple, count: 2, radius: 4, message: "<yellow><mob>'s disciples join the duel!" }
+      - { type: summon, at-health: [25], summon: storm_disciple, count: 3, radius: 4, message: "<yellow><mob>'s disciples join the duel!" }
+
+# Storm Ronin's escort and summons: fast disciples and breezes that blast players with wind.
+storm_disciple:
+  entity-type: ZOMBIE
+  body: femmobs:entity/body/storm_disciple
+  name: "Storm Disciple"
+  name-color: yellow
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: yellow
+  xp: 10
+  scoreboard-tags: [forsaken.storm_disciple]
+  attributes:
+    max-health: 34.0
+    attack-damage: 2.0
+    spawn-reinforcements: 0.0
+    movement-speed: 0.29
+  health: 34.0
+  equipment:
+    main-hand:
+      material: IRON_SWORD
+      model: femmobs:squall_sword
+      drop-chance: 0.0
+    helmet:
+      material: CHAINMAIL_HELMET
+      model: femmobs:squall_hat
+      worn: none
+      trim: { material: copper, pattern: bolt }
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:squall
+      color: '#c9a227'
+      trim: { material: copper, pattern: bolt }
+      drop-chance: 0.0
+  effects: []
+
+storm_breeze:
+  entity-type: BREEZE
+  aura: { particles: [electric_spark, cloud], count: 3, spread: 0.5, every-ticks: 4, height: 0.8 }
+  name: "Storm Breeze"
+  name-color: yellow
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: yellow
+  xp: 10
+  scoreboard-tags: [forsaken.storm_breeze]
+  attributes:
+    max-health: 30.0
+  health: 30.0
+  effects: []

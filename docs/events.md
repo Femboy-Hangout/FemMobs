@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-An event spawns mobs around wherever you're standing, tells the whole server roughly where, and removes whatever is left when time runs out. Events are templates in `config.yml` under `events`; the place is chosen when you start one.
+An event spawns mobs around wherever you're standing, tells the whole server roughly where, and removes whatever is left when time runs out. Events are templates in `plugins/FemMobs/events/` (every `.yml` file there; `invasions.yml` and `battles.yml` by default, see [Configuration](configuration.md)); the place is chosen when you start one.
 
 ## Starting an event
 

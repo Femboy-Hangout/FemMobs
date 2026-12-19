@@ -4,7 +4,7 @@
 
 ## Profile fields
 
-Edit `plugins/FemMobs/config.yml`. The bundled file documents all settings and contains the supplied Forsaken roster. A profile contains the entity type, visible name and color, scoreboard tags, attributes, equipment, enchantments, item drop chances, and potion effects.
+Profiles live in `plugins/FemMobs/mobs/`: every `.yml` file there is loaded, one file per theme by default (`forsaken.yml`, `molten.yml`, ...), and you can add, rename or replace files freely (see [Configuration](configuration.md)). The first profile in `forsaken.yml` explains every option in comments. A profile contains the entity type, visible name and color, scoreboard tags, attributes, equipment, enchantments, item drop chances, and potion effects.
 
 | Profile field | Meaning |
 | --- | --- |
@@ -97,7 +97,7 @@ missing-texture cubes. A worn texture has its trim painted in, so `trim:` is ski
 
 ## Messages (messages.yml)
 
-`plugins/FemMobs/messages.yml` holds every message players see, in MiniMessage format: the `[FemMobs]` prefix, the difficulty labels (`[Easy]`, `[Medium]`, `[Hard]`, `[☠ Boss]`), all event announcements (start, 1-minute warning, the single end line and its leaderboard, rewards and drop-cleanup parts, the boss bar), and the default boss kill announcement. Edit it and run `/femmobs reload`. The start, warning and end lines always begin with the difficulty label: if a custom text leaves `<difficulty>` out, it's added in front. A single event can still use its own text with `messages:` in config.yml; anything it doesn't set comes from messages.yml. Replies to admin commands use the prefix from messages.yml with built-in wording.
+`plugins/FemMobs/messages.yml` holds every message players see, in MiniMessage format: the `[FemMobs]` prefix, the difficulty labels (`[Easy]`, `[Medium]`, `[Hard]`, `[☠ Boss]`), all event announcements (start, 1-minute warning, the single end line and its leaderboard, rewards and drop-cleanup parts, the boss bar), and the default boss kill announcement. Edit it and run `/femmobs reload`. The start, warning and end lines always begin with the difficulty label: if a custom text leaves `<difficulty>` out, it's added in front. A single event can still use its own text with `messages:` in its file in `events/`; anything it doesn't set comes from messages.yml. Replies to admin commands use the prefix from messages.yml with built-in wording.
 
 ## General settings
 

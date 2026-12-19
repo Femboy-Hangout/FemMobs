@@ -1,0 +1,150 @@
+# Mob profiles. Every .yml file in plugins/FemMobs/mobs/ is loaded (any file names; sub-folders too), so
+# you can group mobs however you like or replace the whole folder. Each id must be unique across all files.
+# Any profile can be used in events, structures, instances and boss summons, and spawned with /mob <mob>.
+# Every option is explained in docs/mob-profiles.md. After editing, run /femmobs reload.
+
+# ------------------------------------------------------------------ bosses
+# A `boss:` section gives a mob abilities, particles, its own health bar and a death announcement.
+# Ability types: slam, fireball, aura, summon, teleport, lightning, empower (buffs the boss itself). Common options:
+#   cooldown (seconds), below-health (only below this % health; default 100 = always),
+#   range (how far its target may be), radius (area size), damage, power, fire-seconds,
+#   effect + level + duration (seconds), summon (mob profile) + count + max-alive,
+#   at-health (summon only, e.g. [75, 50, 25]: one wave each time the boss drops to that % of its health,
+#   instead of on a cooldown; waves ignore cooldown, below-health and max-alive). Waves come at least
+#   `wave-gap-seconds` apart (in the boss section, default 10), so a fast kill doesn't bring them all at once.
+#   min-range (fireball: only at targets at least this far), message (action bar for nearby players),
+#   particle (slam/aura/empower look), freeze-seconds (powder-snow freezing on hit players).
+# Looks: scale (attribute) makes it bigger; armor can have `trim: { material, pattern }` and leather a
+# `color: '#RRGGBB'`; blocks can be worn as helmets; glow-color colors the glowing outline (Paper only).
+molten_warden:
+  entity-type: HUSK
+  body: femmobs:entity/body/molten_warden
+  name: "The Molten Warden"
+  name-color: gold
+  name-visible: true
+  persistent: true
+  xp: 250
+  smite-resistance: 0.5
+  glowing: true
+  glow-color: gold
+  scoreboard-tags: [forsaken.molten_warden]
+  attributes:
+    max-health: 1000.0
+    attack-damage: 14.5
+    movement-speed: 0.25
+    knockback-resistance: 0.8
+    armor: 8.0
+    scale: 1.5
+  health: 760.0
+  equipment:
+    main-hand:
+      material: MACE
+      model: custom:molten_mace
+      drop-chance: 0.0
+    helmet:
+      material: MAGMA_BLOCK
+      model: femmobs:molten_helm
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: custom:magmaforged
+      color: '#3b2622'
+      trim: { material: gold, pattern: rib }
+      drop-chance: 0.0
+    leggings:
+      material: LEATHER_LEGGINGS
+      worn: custom:magmaforged
+      color: '#3b2622'
+      trim: { material: gold, pattern: rib }
+      drop-chance: 0.0
+    boots:
+      material: LEATHER_BOOTS
+      worn: custom:magmaforged
+      color: '#3b2622'
+      trim: { material: gold, pattern: rib }
+      drop-chance: 0.0
+  effects:
+    - { type: FIRE_RESISTANCE, amplifier: 0, duration-seconds: -1 }
+  boss:
+    health-bar: RED
+    particle: FLAME
+    particle-count: 4
+    death-message: "<gold>🔥 <yellow><killer></yellow> struck the final blow on <bold><mob></bold>!"
+    abilities:
+      - { type: slam, cooldown: 9, radius: 5, damage: 8, power: 1.0, fire-seconds: 4, message: "<gold><mob> slams the ground!" }
+      - { type: fireball, cooldown: 6, range: 20, min-range: 6, count: 3 }
+      - { type: aura, cooldown: 4, below-health: 50, radius: 4, fire-seconds: 3, damage: 2 }
+      - { type: summon, at-health: [75], summon: molten_spawn, count: 3, radius: 4, message: "<gold><mob> calls magma from the ground!" }
+      - { type: summon, at-health: [50], summon: ember_blaze, count: 2, radius: 4, message: "<gold>Blazes rise from <mob>'s flames!" }
+      - { type: summon, at-health: [25], summon: molten_spawn, count: 3, radius: 4, message: "<gold><mob> calls magma from the ground!" }
+
+molten_spawn:
+  entity-type: MAGMA_CUBE
+  # Particles around it all the time: this mob isn't human-shaped, so it can't have a body (mob-bodies).
+  aura: { particles: [lava, smoke], count: 2, spread: 0.35, every-ticks: 6, height: 0.4 }
+  name: "Molten Spawn"
+  name-color: red
+  name-visible: false
+  persistent: true
+  glowing: true
+  glow-color: red
+  xp: 5
+  slime-size: 3
+  scoreboard-tags: [forsaken.molten_spawn]
+  attributes:
+    max-health: 22.0
+    attack-damage: 4.0
+  health: 22.0
+  effects: []
+
+# Molten Warden's escort: fire-proof husks with burning axes, and blazes.
+cinder_thrall:
+  entity-type: HUSK
+  body: femmobs:entity/body/cinder_thrall
+  name: "Cinder Thrall"
+  name-color: red
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: red
+  xp: 10
+  scoreboard-tags: [forsaken.cinder_thrall]
+  attributes:
+    max-health: 34.0
+    attack-damage: 2.0
+    spawn-reinforcements: 0.0
+    movement-speed: 0.25
+  health: 34.0
+  equipment:
+    main-hand:
+      material: GOLDEN_SWORD
+      model: femmobs:cinder_sword
+      drop-chance: 0.0
+    helmet:
+      material: MAGMA_BLOCK
+      model: femmobs:cinder_mask
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:cinder
+      color: '#5a1e0e'
+      trim: { material: gold, pattern: rib }
+      drop-chance: 0.0
+  effects:
+    - { type: FIRE_RESISTANCE, amplifier: 0, duration-seconds: -1 }
+
+ember_blaze:
+  entity-type: BLAZE
+  aura: { particles: [flame, small_flame], count: 3, spread: 0.45, every-ticks: 4, height: 1.0 }
+  name: "Ember Blaze"
+  name-color: gold
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: gold
+  xp: 10
+  scoreboard-tags: [forsaken.ember_blaze]
+  attributes:
+    max-health: 24.0
+  health: 24.0
+  effects: []

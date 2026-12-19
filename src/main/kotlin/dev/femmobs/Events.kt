@@ -132,7 +132,7 @@ class EventSpec(
 
 fun loadEvent(key: String, section: ConfigurationSection, profiles: Map<String, MobProfile>, maxMobs: Int, defaults: EventMessages): EventSpec {
     val path = "events.$key"
-    fun profile(name: String, at: String) = profiles[name] ?: throw IllegalArgumentException("Unknown profile '$name' at $at")
+    fun profile(name: String, at: String) = profiles[name] ?: throw IllegalArgumentException("Unknown mob profile '$name' at $at (no such id in mobs/)")
     val mode = when (val raw = section.getString("mode", "fixed")!!.lowercase().replace('_', '-')) {
         "fixed" -> EventMode.FIXED
         "keep-population" -> EventMode.KEEP_POPULATION
@@ -305,7 +305,7 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
     val path = "event-schedule"
     val weights = LinkedHashMap<String, Int>()
     section?.getConfigurationSection("events")?.getKeys(false)?.forEach { key ->
-        require(key.lowercase() in events) { "$path.events.$key isn't an event under 'events'" }
+        require(key.lowercase() in events) { "$path.events.$key isn't an event in events/" }
         val weight = section.getInt("events.$key")
         require(weight >= 0) { "$path.events.$key must be 0 or more" }
         if (weight > 0) weights[key.lowercase()] = weight
@@ -489,7 +489,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
 
     private fun list(sender: CommandSender) {
         val specs = plugin.eventSpecs
-        if (specs.isEmpty()) { sender.say("No events are configured. Add one under 'events' in config.yml."); return }
+        if (specs.isEmpty()) { sender.say("No events are configured. Add one to a .yml file in plugins/FemMobs/events/."); return }
         sender.sendMessage(Msg.line("Events (${specs.size}) · click one to fill in its start command", Msg.Tone.INFO))
         specs.values.sortedBy { it.difficulty.ordinal }.forEach { spec ->
             val run = active[spec.key]

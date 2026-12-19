@@ -1,0 +1,127 @@
+# Mob profiles. Every .yml file in plugins/FemMobs/mobs/ is loaded (any file names; sub-folders too), so
+# you can group mobs however you like or replace the whole folder. Each id must be unique across all files.
+# Any profile can be used in events, structures, instances and boss summons, and spawned with /mob <mob>.
+# Every option is explained in docs/mob-profiles.md. After editing, run /femmobs reload.
+
+# Frost: a huge, slow stray with an axe that freezes and slows everyone near it.
+frost_jarl:
+  entity-type: STRAY
+  body: femmobs:entity/body/frost_jarl
+  name: "The Frost Jarl"
+  name-color: aqua
+  name-visible: true
+  persistent: true
+  xp: 250
+  smite-resistance: 0.5
+  glowing: true
+  glow-color: aqua
+  scoreboard-tags: [forsaken.frost_jarl]
+  attributes:
+    max-health: 960.0
+    attack-damage: 15.0
+    movement-speed: 0.23
+    knockback-resistance: 0.9
+    armor: 4.0
+    scale: 1.6
+  health: 720.0
+  equipment:
+    main-hand:
+      material: DIAMOND_AXE
+      model: custom:frost_axe
+      drop-chance: 0.0
+    helmet:
+      material: BLUE_ICE
+      model: femmobs:frost_helm
+      drop-chance: 0.0
+    chestplate:
+      material: IRON_CHESTPLATE
+      worn: custom:jarlsplate
+      trim: { material: diamond, pattern: ward }
+      drop-chance: 0.0
+    leggings:
+      material: IRON_LEGGINGS
+      worn: custom:jarlsplate
+      trim: { material: diamond, pattern: ward }
+      drop-chance: 0.0
+    boots:
+      material: IRON_BOOTS
+      worn: custom:jarlsplate
+      trim: { material: diamond, pattern: ward }
+      drop-chance: 0.0
+  effects: []
+  boss:
+    health-bar: BLUE
+    particle: SNOWFLAKE
+    particle-count: 5
+    death-message: "<aqua>❄ <yellow><killer></yellow> shattered <bold><mob></bold>!"
+    abilities:
+      - { type: slam, cooldown: 9, radius: 5, damage: 7, power: 0.8, freeze-seconds: 3, particle: SNOWFLAKE, message: "<aqua><mob> shatters the ground with ice!" }
+      - { type: aura, cooldown: 12, radius: 6, effect: slowness, level: 2, duration: 3, particle: SNOWFLAKE }
+      - { type: aura, cooldown: 18, below-health: 60, radius: 6, effect: mining_fatigue, level: 1, duration: 6, freeze-seconds: 2, particle: ITEM_SNOWBALL, message: "<aqua>A blizzard surrounds <mob>!" }
+      - { type: summon, at-health: [75], summon: frost_wisp, count: 2, radius: 4, message: "<aqua>Frost wisps gather around <mob>!" }
+      - { type: summon, at-health: [50], summon: frozen_thrall, count: 2, radius: 4, message: "<aqua><mob> raises its frozen thralls!" }
+      - { type: summon, at-health: [25], summon: frozen_thrall, count: 3, radius: 4, message: "<aqua><mob> raises its frozen thralls!" }
+
+frost_wisp:
+  entity-type: STRAY
+  body: femmobs:entity/body/frost_wisp
+  body-slim: true
+  name: "Frost Wisp"
+  name-color: aqua
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: aqua
+  xp: 5
+  scoreboard-tags: [forsaken.frost_wisp]
+  attributes:
+    max-health: 20.0
+    movement-speed: 0.26
+  health: 20.0
+  equipment:
+    main-hand:
+      material: BOW
+      model: femmobs:rime_bow
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:rime_crown
+      worn: none
+      color: '#bfe8ff'
+      drop-chance: 0.0
+  effects: []
+
+# Frost Jarl's escort: frozen thralls with axes (the wisps are its archers).
+frozen_thrall:
+  entity-type: ZOMBIE
+  body: femmobs:entity/body/frozen_thrall
+  name: "Frozen Thrall"
+  name-color: aqua
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: aqua
+  xp: 10
+  scoreboard-tags: [forsaken.frozen_thrall]
+  attributes:
+    max-health: 34.0
+    attack-damage: 2.0
+    spawn-reinforcements: 0.0
+    movement-speed: 0.23
+  health: 34.0
+  equipment:
+    main-hand:
+      material: IRON_SWORD
+      model: femmobs:rime_sword
+      drop-chance: 0.0
+    helmet:
+      material: PACKED_ICE
+      model: femmobs:rime_crown
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:rime
+      color: '#bfe8ff'
+      trim: { material: diamond, pattern: ward }
+      drop-chance: 0.0
+  effects: []

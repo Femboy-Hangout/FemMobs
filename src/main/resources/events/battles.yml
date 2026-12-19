@@ -1,0 +1,170 @@
+# Server events (invasions and boss battles). Every .yml file in plugins/FemMobs/events/ is loaded (any file
+# names; sub-folders too). Each id must be unique across all files. Start one with /event start <event>, or
+# let event-schedule in config.yml pick them. Every option is explained in docs/events.md.
+# After editing, run /femmobs reload.
+
+# Miniboss battles: the boss spawns once alongside its escort. Each boss battle's escort is themed after its
+# boss (config version 31), and the boss summons waves of its own minions at 75%, 50% and 25% health.
+# `mobs-per-player` (any event) overrides event-scaling.mobs-per-player: boss battles add 20% escort per extra
+# player instead of 35%, since the boss's waves don't shrink for groups either.
+# A harder invasion led by one Dreadbound (an elite mob, not a boss).
+dreadbound_battle:
+  name: "Dreadbound Assault"
+  icon: WITHER_ROSE
+  difficulty: hard
+  mode: fixed
+  duration-seconds: 720
+  roster:
+    - { profile: grunt, amount: 6 }
+    - { profile: archer, amount: 5 }
+    - { profile: ravager, amount: 1 }
+  boss: dreadbound
+  warnings-seconds: [60]
+  boss-bar-color: RED
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:emerald 6", "give <player> minecraft:diamond 1", "xp add <player> 4 levels"]
+    top: ["give <player> minecraft:diamond 2", "give <player> minecraft:golden_apple 1"]
+  glowing: true
+
+champion_battle:
+  name: "The Forsaken Champion"
+  icon: GOLDEN_HELMET
+  difficulty: boss
+  mode: fixed
+  duration-seconds: 900
+  roster:
+    - { profile: forsaken_guard, amount: 5 }
+    - { profile: archer, amount: 3 }
+  boss: champion
+  mobs-per-player: 0.2
+  warnings-seconds: [60]
+  boss-bar-color: YELLOW
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+    top: ["give <player> minecraft:netherite_scrap 1"]
+  glowing: true
+
+molten_warden_battle:
+  name: "The Molten Warden"
+  icon: MAGMA_BLOCK
+  difficulty: boss
+  mode: fixed
+  duration-seconds: 900
+  roster:
+    - { profile: cinder_thrall, amount: 6 }
+    - { profile: ember_blaze, amount: 1 }
+    - { profile: molten_spawn, amount: 1 }
+  boss: molten_warden
+  mobs-per-player: 0.2
+  warnings-seconds: [60]
+  boss-bar-color: RED
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+    top: ["give <player> minecraft:netherite_scrap 1"]
+  glowing: true
+
+cosmic_wraith_battle:
+  name: "The Cosmic Wraith"
+  icon: END_CRYSTAL
+  difficulty: boss
+  mode: fixed
+  duration-seconds: 900
+  roster:
+    - { profile: cosmic_shade, amount: 4 }
+    - { profile: astral_archer, amount: 4 }
+  boss: cosmic_wraith
+  mobs-per-player: 0.2
+  warnings-seconds: [60]
+  boss-bar-color: PURPLE
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+    top: ["give <player> minecraft:netherite_scrap 1"]
+  glowing: true
+
+reaper_battle:
+  name: "The Hollow Reaper"
+  icon: WITHER_SKELETON_SKULL
+  difficulty: boss
+  mode: fixed
+  duration-seconds: 900
+  roster:
+    - { profile: restless_dead, amount: 5 }
+    - { profile: grave_archer, amount: 2 }
+    - { profile: lost_soul, amount: 1 }
+  boss: hollow_reaper
+  mobs-per-player: 0.2
+  warnings-seconds: [60]
+  boss-bar-color: WHITE
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+    top: ["give <player> minecraft:netherite_scrap 1"]
+  glowing: true
+
+frost_battle:
+  name: "The Frost Jarl"
+  icon: BLUE_ICE
+  difficulty: boss
+  mode: fixed
+  duration-seconds: 900
+  roster:
+    - { profile: frozen_thrall, amount: 4 }
+    - { profile: frost_wisp, amount: 4 }
+  boss: frost_jarl
+  mobs-per-player: 0.2
+  warnings-seconds: [60]
+  boss-bar-color: BLUE
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+    top: ["give <player> minecraft:netherite_scrap 1"]
+  glowing: true
+
+storm_battle:
+  name: "The Storm Ronin"
+  icon: LIGHTNING_ROD
+  difficulty: boss
+  mode: fixed
+  duration-seconds: 900
+  roster:
+    - { profile: storm_disciple, amount: 8 }
+  boss: storm_ronin
+  mobs-per-player: 0.2
+  warnings-seconds: [60]
+  boss-bar-color: YELLOW
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+    top: ["give <player> minecraft:netherite_scrap 1"]
+  glowing: true
+
+venom_battle:
+  name: "The Venom Stalker"
+  icon: FERMENTED_SPIDER_EYE
+  difficulty: boss
+  mode: fixed
+  duration-seconds: 900
+  roster:
+    - { profile: blighted_husk, amount: 6 }
+    - { profile: venom_bogged, amount: 2 }
+  boss: venom_stalker
+  mobs-per-player: 0.2
+  warnings-seconds: [60]
+  boss-bar-color: GREEN
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+    top: ["give <player> minecraft:netherite_scrap 1"]
+  glowing: true

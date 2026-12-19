@@ -1,0 +1,112 @@
+# Server events (invasions and boss battles). Every .yml file in plugins/FemMobs/events/ is loaded (any file
+# names; sub-folders too). Each id must be unique across all files. Start one with /event start <event>, or
+# let event-schedule in config.yml pick them. Every option is explained in docs/events.md.
+# After editing, run /femmobs reload.
+
+invasion:
+  name: "Forsaken Invasion"
+  icon: IRON_SWORD
+  # Shown in the menu and /event list: easy (green), medium (orange), hard (red) or boss.
+  difficulty: medium
+  # fixed: spawn `mobs` once; the event ends early when they are all killed.
+  # keep-population: keep about `mobs` alive, replacing killed ones every `respawn-seconds`.
+  mode: fixed
+  mobs: 16
+  respawn-seconds: 5
+  duration-seconds: 600
+  # Which mob profiles spawn. Two ways (pick one per event):
+  #   weight: each mob is picked at random; weights are relative chances (60/30/10 = 60%, 30%, 10%).
+  #           `mobs` sets how many spawn.
+  #   amount: exact numbers, e.g. always 12 grunts, 6 archers, 2 ravagers. `mobs` is ignored (the total
+  #           is the sum). In keep-population mode each profile is kept at its exact amount.
+  roster:
+    - { profile: grunt, weight: 60 }
+    - { profile: archer, weight: 30 }
+    - { profile: ravager, weight: 10 }
+  # Exact-amount example:
+  # roster:
+  #   - { profile: grunt, amount: 12 }
+  #   - { profile: archer, amount: 6 }
+  #   - { profile: ravager, amount: 2 }
+  # Optional: one extra mob that spawns once at the start. For no boss, remove the line or write: boss: none
+  boss: none
+  # Announce how much time is left at these points (seconds remaining). The boss bar shows it anyway.
+  warnings-seconds: [60]
+  # Boss bar color: PINK, BLUE, RED, GREEN, YELLOW, PURPLE or WHITE.
+  boss-bar-color: RED
+  # How many top killers the end message lists (0 hides it).
+  leaderboard-size: 3
+  # Console commands for everyone who damaged the event's mobs, when the event is won (cleared, or
+  # survived in keep-population mode) and at least min-players took part. <player> = their name.
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:emerald 4", "xp add <player> 3 levels"]
+    top: ["give <player> minecraft:diamond 1"]
+  # Coordinates in messages are rounded to this many blocks, so they give a general area.
+  location-rounding: 50
+  # Event mobs glow (outline visible through blocks) so players can find them. Default true;
+  # set false for an event where the mobs should be hidden.
+  glowing: true
+  # After the event ends, unclaimed drops from regular mobs vanish after this many seconds (0 = keep).
+  # Drops from bosses are never removed.
+  drop-cleanup-seconds: 60
+  # Chat messages for all events are in messages.yml. To give one event its own text, add for example:
+  # messages:
+  #   start: "<difficulty> <gold>⚔ <event> is here!</gold> <yellow>at <location></yellow>"
+
+# The events below use exact amounts. Archer and ravager counts are tuned to feel about as hard as
+# 30 grunts: archers are fragile but shoot from range, ravagers are tanky and hit hard.
+grunt_invasion:
+  name: "Grunt Invasion"
+  icon: ZOMBIE_HEAD
+  difficulty: easy
+  mode: fixed
+  duration-seconds: 600
+  roster:
+    - { profile: grunt, amount: 8 }
+  boss: none
+  warnings-seconds: [60]
+  boss-bar-color: WHITE
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:emerald 2", "xp add <player> 2 levels"]
+    top: ["give <player> minecraft:emerald 4"]
+  glowing: true
+
+archer_invasion:
+  name: "Archer Invasion"
+  icon: BOW
+  difficulty: easy
+  mode: fixed
+  duration-seconds: 600
+  roster:
+    - { profile: archer, amount: 21 }
+  boss: none
+  warnings-seconds: [60]
+  boss-bar-color: GREEN
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:emerald 2", "xp add <player> 2 levels"]
+    top: ["give <player> minecraft:emerald 4"]
+  glowing: true
+
+ravager_invasion:
+  name: "Ravager Invasion"
+  icon: IRON_AXE
+  difficulty: medium
+  mode: fixed
+  duration-seconds: 600
+  roster:
+    - { profile: ravager, amount: 7 }
+    - { profile: grunt, amount: 2 }
+  boss: none
+  warnings-seconds: [60]
+  boss-bar-color: RED
+  leaderboard-size: 3
+  rewards:
+    min-players: 2
+    everyone: ["give <player> minecraft:emerald 4", "xp add <player> 3 levels"]
+    top: ["give <player> minecraft:diamond 1"]
+  glowing: true

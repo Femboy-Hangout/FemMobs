@@ -100,7 +100,7 @@ fun loadStructureSettings(section: ConfigurationSection?, profiles: Map<String, 
             val profile = profiles[mobKey] ?: profiles.values.firstOrNull { it.key.equals(mobKey, true) }
             val entityType = if (profile != null) null else runCatching { EntityType.valueOf(mobKey.uppercase()) }.getOrNull()
                 ?.takeIf { it.isSpawnable && it.entityClass?.let { c -> Mob::class.java.isAssignableFrom(c) } == true }
-                ?: throw IllegalArgumentException("$at.mobs.$mobKey is neither a mob profile under 'mobs' nor a vanilla mob type")
+                ?: throw IllegalArgumentException("$at.mobs.$mobKey is neither a mob profile in mobs/ nor a vanilla mob type")
             StructureMob(mobKey, profile, entityType, weight)
         } ?: emptyList()
         require(mobs.isNotEmpty()) { "$at.mobs needs at least one mob" }

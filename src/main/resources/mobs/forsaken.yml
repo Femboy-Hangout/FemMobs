@@ -1,0 +1,316 @@
+# Mob profiles. Every .yml file in plugins/FemMobs/mobs/ is loaded (any file names; sub-folders too), so
+# you can group mobs however you like or replace the whole folder. Each id must be unique across all files.
+# Any profile can be used in events, structures, instances and boss summons, and spawned with /mob <mob>.
+# Every option is explained in docs/mob-profiles.md. After editing, run /femmobs reload.
+
+grunt:
+  # Bukkit EntityType, for example ZOMBIE, SKELETON, or WITHER_SKELETON.
+  entity-type: ZOMBIE
+  # Its player-style body when mob-bodies is on: a skin texture in the resource pack (body-slim: thin arms,
+  # body-scale: bigger or smaller than the mob).
+  body: femmobs:entity/body/grunt
+  name: "Forsaken Grunt"
+  # Use a named Adventure color (gold, dark_red, gray, etc.) or a hex color such as '#ff8800'.
+  name-color: dark_gray
+  name-visible: true
+  # Optional item shown in the spawn menu. Defaults to the entity's spawn egg.
+  # icon: ZOMBIE_HEAD
+  # true: never despawns naturally and is saved with the chunk. Event mobs never despawn either way.
+  persistent: true
+  # Glowing outline (seen through walls) so players can find every FemMobs mob; glow-color colors it.
+  glowing: true
+  glow-color: gray
+  # Experience dropped on death (vanilla zombies drop 5).
+  xp: 10
+  # Optional: true spawns the baby form for mobs that have one. Defaults to false (always adult).
+  # baby: false
+  # These exact scoreboard tags are read by FemItems for custom drops.
+  scoreboard-tags:
+    - forsaken.grunt
+  # Any attributes supported by this entity can be listed here. Keys are Attribute names
+  # with hyphens or underscores, e.g. max-health, attack-damage, movement-speed,
+  # armor, armor-toughness, follow-range, knockback-resistance, attack-knockback.
+  attributes:
+    max-health: 34.0
+    # Easy events should be winnable in iron (config version 23: was 3, Sharpness II, iron armor).
+    attack-damage: 2.0
+    movement-speed: 0.25
+  # Current health on spawn. Omit this to start at the configured max-health.
+  health: 34.0
+  # Equipment slots can be omitted, set material to AIR, and customized independently.
+  # Enchantment keys are Bukkit enchantment names; levels may exceed normal limits.
+  # drop-chance is 0.0 to 1.0 and controls vanilla equipment drops only.
+  # Custom looks (resource pack): model: <namespace:id> gives an item its own model (item_model), and
+  # worn: <namespace:id> gives armour its own worn texture; worn: none hides the armour layer so a helmet shows
+  # its 3D model (the masks). femmobs: models come from the FemItems content pack made by tools/looks, custom: ones
+  # from the server's FemItems items. A worn texture has its trim painted in, so trim: is skipped while looks are on.
+  # They only show while mob-looks.enabled is true.
+  equipment:
+    main-hand:
+      material: IRON_SWORD
+      model: femmobs:grunt_sword
+      amount: 1
+      drop-chance: 0.0
+    off-hand:
+      material: AIR
+      drop-chance: 0.0
+    helmet:
+      material: CHAINMAIL_HELMET
+      model: femmobs:grunt_helm
+      worn: none
+      drop-chance: 0.0
+    chestplate:
+      material: CHAINMAIL_CHESTPLATE
+      worn: femmobs:forsaken
+      drop-chance: 0.0
+    leggings:
+      material: CHAINMAIL_LEGGINGS
+      worn: femmobs:forsaken
+      drop-chance: 0.0
+    boots:
+      material: CHAINMAIL_BOOTS
+      worn: femmobs:forsaken
+      drop-chance: 0.0
+  effects: []
+
+archer:
+  entity-type: SKELETON
+  body: femmobs:entity/body/archer
+  body-slim: true
+  name: "Forsaken Archer"
+  name-color: green
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: green
+  xp: 10
+  scoreboard-tags: [forsaken.archer]
+  attributes:
+    max-health: 26.0
+    movement-speed: 0.24
+  health: 26.0
+  equipment:
+    main-hand:
+      material: BOW
+      model: femmobs:forsaken_bow
+      enchantments: { power: 2, punch: 1 }
+      drop-chance: 0.0
+    helmet:
+      material: CHAINMAIL_HELMET
+      model: femmobs:archer_hood
+      worn: none
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    chestplate:
+      material: CHAINMAIL_CHESTPLATE
+      worn: femmobs:forsaken_ranger
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    leggings:
+      material: CHAINMAIL_LEGGINGS
+      worn: femmobs:forsaken_ranger
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    boots:
+      material: CHAINMAIL_BOOTS
+      worn: femmobs:forsaken_ranger
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+  effects: []
+
+ravager:
+  entity-type: VINDICATOR
+  body: femmobs:entity/body/ravager
+  name: "Forsaken Ravager"
+  name-color: dark_red
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: red
+  xp: 25
+  scoreboard-tags: [forsaken.ravager]
+  attributes:
+    max-health: 45.0
+    attack-damage: 5.0
+    movement-speed: 0.26
+  health: 45.0
+  equipment:
+    main-hand:
+      material: DIAMOND_AXE
+      model: femmobs:ravager_axe
+      drop-chance: 0.0
+    helmet:
+      material: IRON_HELMET
+      model: femmobs:ravager_mask
+      worn: none
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    chestplate:
+      material: IRON_CHESTPLATE
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    leggings:
+      material: IRON_LEGGINGS
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    boots:
+      material: IRON_BOOTS
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+  effects: []
+
+dreadbound:
+  entity-type: HUSK
+  body: femmobs:entity/body/dreadbound
+  name: "The Dreadbound"
+  name-color: dark_purple
+  name-visible: true
+  persistent: true
+  xp: 80
+  # Glowing outline in its own color, so the leader stands out in its assault.
+  glowing: true
+  glow-color: dark_purple
+  # Cancels this share (0 to 1) of Smite's extra damage. All FemMobs bosses are undead, so Smite
+  # stays the better choice, but at 0.5 it no longer makes them easy. 0 = normal Smite.
+  smite-resistance: 0.5
+  scoreboard-tags: [forsaken.dreadbound]
+  attributes:
+    max-health: 150.0
+    attack-damage: 9.0
+    movement-speed: 0.27
+  health: 94.0
+  equipment:
+    main-hand:
+      material: DIAMOND_SWORD
+      model: femmobs:dreadbound_sword
+      enchantments: { sharpness: 3 }
+      drop-chance: 0.0
+    helmet:
+      material: DIAMOND_HELMET
+      model: femmobs:dreadbound_helm
+      worn: none
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    chestplate:
+      material: DIAMOND_CHESTPLATE
+      worn: femmobs:dreadbound
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    leggings:
+      material: DIAMOND_LEGGINGS
+      worn: femmobs:dreadbound
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+    boots:
+      material: DIAMOND_BOOTS
+      worn: femmobs:dreadbound
+      enchantments: { protection: 2 }
+      drop-chance: 0.0
+  # No Strength since config version 23: with it the Dreadbound out-damaged most bosses.
+  effects: []
+
+# The Forsaken warlord: commands the grunts, bashes and charges, and rallies guards when hurt.
+champion:
+  entity-type: WITHER_SKELETON
+  body: femmobs:entity/body/champion
+  name: "The Forsaken Champion"
+  name-color: gold
+  name-visible: true
+  persistent: true
+  xp: 250
+  smite-resistance: 0.5
+  glowing: true
+  glow-color: gold
+  scoreboard-tags: [forsaken.champion]
+  attributes:
+    max-health: 920.0
+    attack-damage: 16.5
+    movement-speed: 0.28
+    knockback-resistance: 0.6
+    armor: 8.0
+    scale: 1.4
+  health: 780.0
+  equipment:
+    main-hand:
+      material: DIAMOND_SWORD
+      model: custom:champion_greatsword
+      drop-chance: 0.0
+    off-hand:
+      material: SHIELD
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:champion_helm
+      worn: none
+      color: '#3c3a3e'
+      trim: { material: gold, pattern: sentry }
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:championplate
+      color: '#3c3a3e'
+      trim: { material: gold, pattern: sentry }
+      drop-chance: 0.0
+    leggings:
+      material: LEATHER_LEGGINGS
+      worn: femmobs:championplate
+      color: '#3c3a3e'
+      trim: { material: gold, pattern: sentry }
+      drop-chance: 0.0
+    boots:
+      material: LEATHER_BOOTS
+      worn: femmobs:championplate
+      color: '#3c3a3e'
+      trim: { material: gold, pattern: sentry }
+      drop-chance: 0.0
+  effects: []
+  boss:
+    health-bar: YELLOW
+    particle: WAX_ON
+    particle-count: 3
+    death-message: "<gold>⚔ <yellow><killer></yellow> has slain <bold><mob></bold>!"
+    abilities:
+      - { type: slam, cooldown: 10, radius: 4, damage: 6, power: 1.2, particle: CRIT, message: "<gold><mob> bashes with its shield!" }
+      - { type: empower, cooldown: 18, effect: strength, level: 1, duration: 5, particle: WAX_ON, message: "<gold><mob> lets out a war cry!" }
+      - { type: teleport, cooldown: 12, range: 14, message: "<gold><mob> charges!" }
+      - { type: summon, at-health: [75, 50], summon: forsaken_guard, count: 2, radius: 4, message: "<gold><mob> rallies its guard!" }
+      - { type: summon, at-health: [25], summon: forsaken_guard, count: 3, radius: 4, message: "<gold><mob> calls its last guard!" }
+      - { type: aura, cooldown: 15, below-health: 30, radius: 6, effect: weakness, level: 1, duration: 4, particle: WAX_ON, message: "<gold><mob> stands its ground..." }
+
+forsaken_guard:
+  entity-type: ZOMBIE
+  body: femmobs:entity/body/forsaken_guard
+  name: "Forsaken Guard"
+  name-color: gold
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: gold
+  xp: 5
+  scoreboard-tags: [forsaken.forsaken_guard]
+  attributes:
+    max-health: 24.0
+    attack-damage: 2.0
+    spawn-reinforcements: 0.0
+    movement-speed: 0.25
+  health: 24.0
+  equipment:
+    main-hand:
+      material: IRON_SWORD
+      model: femmobs:guard_sword
+      drop-chance: 0.0
+    off-hand:
+      material: SHIELD
+      drop-chance: 0.0
+    helmet:
+      material: GOLDEN_HELMET
+      model: femmobs:guard_helm
+      worn: none
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:forsaken_guard
+      color: '#3c3a3e'
+      trim: { material: gold, pattern: sentry }
+      drop-chance: 0.0
+  effects: []

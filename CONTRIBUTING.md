@@ -25,7 +25,7 @@ Start here if you're new to the code. Read these next:
 ## Rules that matter most
 
 - **Folia safety.** No `Bukkit.getScheduler()` or `entity.teleport(...)`. Use the global, region, entity or async scheduler and `teleportAsync`. Touch an entity only from its own scheduler.
-- **Don't break server configs.** Bump `CONFIG_VERSION` and write an upgrade block when defaults change; only change values still at their old default. See [Config upgrades](docs/architecture.md#config-upgrades).
+- **Don't break server configs.** Bump `CONFIG_VERSION` and write an upgrade block when defaults change; only change values still at their old default. Never add bundled mobs or events back to a server's `mobs/` or `events/` folder (servers remove them on purpose; change existing ones with `ContentFolder.edit`). See [Config upgrades](docs/architecture.md#config-upgrades).
 - **Don't break other plugins.** Scoreboard tags (`forsaken.*`, `femmobs.*`), PDC keys (`femmobs:loot_winner`), event priorities and the `QuestBridge` reflection method names are used by FemItems and FemQuests.
 - **Bump the version** in `build.gradle.kts` on every change. `paper-plugin.yml` takes it from there.
 - **Docs.** Every change updates the docs in the same commit. See [Keeping the docs up to date](#keeping-the-docs-up-to-date).
@@ -49,6 +49,8 @@ Start here if you're new to the code. Read these next:
 | Something players see or do | README: For players |
 | A new file or folder in `plugins/FemMobs/` | README: Files |
 | A new or changed default in `config.yml` | The page for that feature, and the comment in the bundled `config.yml` |
+| A bundled mob or event (`src/main/resources/mobs/`, `events/`) | [Mob profiles](docs/mob-profiles.md) or [Server events](docs/events.md), and the comments in that file |
+| Where a file lives, or which files are settings and which are content | [Configuration](docs/configuration.md) and the README's Files table |
 | A common mistake or confusing error | README: Troubleshooting |
 | Build or code structure | [docs/development.md](docs/development.md), [docs/architecture.md](docs/architecture.md) |
 

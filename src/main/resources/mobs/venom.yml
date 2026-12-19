@@ -1,0 +1,151 @@
+# Mob profiles. Every .yml file in plugins/FemMobs/mobs/ is loaded (any file names; sub-folders too), so
+# you can group mobs however you like or replace the whole folder. Each id must be unique across all files.
+# Any profile can be used in events, structures, instances and boss summons, and spawned with /mob <mob>.
+# Every option is explained in docs/mob-profiles.md. After editing, run /femmobs reload.
+
+# Venom: a fast assassin that poisons, pounces behind its target and vanishes when hurt.
+venom_stalker:
+  entity-type: BOGGED
+  body: femmobs:entity/body/venom_stalker
+  name: "The Venom Stalker"
+  name-color: dark_green
+  name-visible: true
+  persistent: true
+  xp: 250
+  smite-resistance: 0.5
+  glowing: true
+  glow-color: dark_green
+  scoreboard-tags: [forsaken.venom_stalker]
+  attributes:
+    max-health: 930.0
+    attack-damage: 16.0
+    movement-speed: 0.32
+    knockback-resistance: 0.3
+    armor: 6.0
+    scale: 1.3
+  health: 930.0
+  equipment:
+    main-hand:
+      material: IRON_SWORD
+      model: custom:poison_dagger
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:venom_hood
+      worn: none
+      color: '#1f4d1f'
+      trim: { material: emerald, pattern: eye }
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: custom:venomweave
+      color: '#1f4d1f'
+      trim: { material: emerald, pattern: eye }
+      drop-chance: 0.0
+    leggings:
+      material: LEATHER_LEGGINGS
+      worn: custom:venomweave
+      color: '#1f4d1f'
+      trim: { material: emerald, pattern: eye }
+      drop-chance: 0.0
+    boots:
+      material: LEATHER_BOOTS
+      worn: custom:venomweave
+      color: '#1f4d1f'
+      drop-chance: 0.0
+  effects: []
+  boss:
+    health-bar: GREEN
+    particle: ITEM_SLIME
+    particle-count: 3
+    death-message: "<dark_green>☣ <yellow><killer></yellow> took down <bold><mob></bold>!"
+    abilities:
+      - { type: aura, cooldown: 14, radius: 4, effect: poison, level: 1, duration: 4, particle: ITEM_SLIME, message: "<dark_green><mob> releases a cloud of venom!" }
+      - { type: teleport, cooldown: 8, range: 14, message: "<dark_green><mob> pounces from the shadows!" }
+      - { type: empower, cooldown: 20, below-health: 50, effect: invisibility, duration: 4, particle: SMOKE, message: "<dark_green><mob> vanishes..." }
+      - { type: empower, cooldown: 20, below-health: 50, effect: speed, level: 2, duration: 6, particle: ITEM_SLIME }
+      - { type: summon, at-health: [75], summon: venom_spider, count: 3, radius: 3, message: "<dark_green>Spiders swarm to <mob>!" }
+      - { type: summon, at-health: [50], summon: blighted_husk, count: 2, radius: 4, message: "<dark_green>Blighted husks crawl out of the muck!" }
+      - { type: summon, at-health: [25], summon: venom_spider, count: 3, radius: 3, message: "<dark_green>Spiders swarm to <mob>!" }
+
+venom_spider:
+  entity-type: CAVE_SPIDER
+  aura: { particles: [item_slime, spore_blossom_air], count: 2, spread: 0.4, every-ticks: 5, height: 0.3 }
+  name: "Venom Spider"
+  name-color: dark_green
+  name-visible: false
+  persistent: true
+  glowing: true
+  glow-color: dark_green
+  xp: 5
+  scoreboard-tags: [forsaken.venom_spider]
+  attributes:
+    max-health: 16.0
+    attack-damage: 2.0
+  health: 16.0
+  effects: []
+
+# Venom Stalker's escort: bogged archers (poison arrows) and blighted husks (hunger).
+venom_bogged:
+  entity-type: BOGGED
+  body: femmobs:entity/body/venom_bogged
+  name: "Venom Bogged"
+  name-color: dark_green
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: dark_green
+  xp: 10
+  scoreboard-tags: [forsaken.venom_bogged]
+  attributes:
+    max-health: 26.0
+    movement-speed: 0.25
+  health: 26.0
+  equipment:
+    main-hand:
+      material: BOW
+      model: femmobs:blight_bow
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:blight_hood
+      worn: none
+      color: '#1f4d1f'
+      drop-chance: 0.0
+  effects: []
+
+blighted_husk:
+  entity-type: HUSK
+  body: femmobs:entity/body/blighted_husk
+  name: "Blighted Husk"
+  name-color: green
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: green
+  xp: 10
+  scoreboard-tags: [forsaken.blighted_husk]
+  attributes:
+    max-health: 34.0
+    attack-damage: 2.0
+    spawn-reinforcements: 0.0
+    movement-speed: 0.25
+  health: 34.0
+  equipment:
+    main-hand:
+      material: IRON_SWORD
+      model: femmobs:blight_sword
+      drop-chance: 0.0
+    helmet:
+      material: LEATHER_HELMET
+      model: femmobs:blight_hood
+      worn: none
+      color: '#1f4d1f'
+      trim: { material: emerald, pattern: eye }
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:blight
+      color: '#1f4d1f'
+      drop-chance: 0.0
+  effects: []

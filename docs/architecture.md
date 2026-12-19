@@ -6,10 +6,10 @@ A map of the code for developers. All source is in `src/main/kotlin/dev/femmobs/
 
 ## The big picture
 
-`FemMobsPlugin` reads `config.yml` into an immutable `Settings` snapshot and owns one object per feature. Each feature keeps its own state and schedules its own tasks; the plugin class registers the listeners and forwards events to them.
+`FemMobsPlugin` reads `config.yml` and the content folders `mobs/` and `events/` (`ContentFolder` in `ContentFolders.kt`) into an immutable `Settings` snapshot and owns one object per feature. Each feature keeps its own state and schedules its own tasks; the plugin class registers the listeners and forwards events to them.
 
 ```text
-FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + messages.yml)
+FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + mobs/ + events/ + messages.yml)
    ├─ EventFeature      Events.kt         server events, schedule, rewards, drop clean-up
    ├─ BossFeature       Bosses.kt         boss abilities, health bars, summon waves, minions
    ├─ BossLootFeature   BossLoot.kt       who gets boss loot, shared platinum, no building near bosses
@@ -59,11 +59,13 @@ Damage handlers record fight stats, keep FemMobs mobs from hurting each other or
 
 `config.yml` has `config-version` (now `CONFIG_VERSION` in `FemMobsPlugin`'s companion). On load, `migrateConfigIfNeeded` runs one block per version the server's file is behind:
 
-- New mobs, events and sections are copied from the bundled `config.yml` only when missing.
+- Settings vs content: `config.yml` holds settings only. Mob profiles and events are content in `mobs/` and `events/` (`ContentFolder`): written from the jar on the first start (folder missing), then used as they are. Nothing re-adds bundled content to an existing folder, so a server can replace it all (see [Configuration](configuration.md)). Version 41 (`FOLDERS_VERSION`) moved the old `mobs:`/`events:` sections into the folders (`ContentFolder.importFrom`); the older blocks, including `addVersion5Content` which copied missing bundled mobs and events, only run for configs from before that (`legacy`). They see the bundled content through `loadBundledConfig`, which puts the jar's folder files back under `mobs:`/`events:`.
+- `reloadConfig` detaches the jar's `config.yml` as defaults (`config.setDefaults(YamlConfiguration())`), so a key or section a server leaves out is never filled in from the bundled file. Every setting needs its default in code (`getInt(path, default)`), and `contains(path, true)` is no longer needed to tell them apart.
+- New sections in `config.yml` are copied from the bundled file only when missing.
 - A value is changed only while it still equals the old default, so admins' own tuning is kept. Example: the version 37 block (`BOSS_STATS_V37`).
 - Every change is logged.
 
-To change a default: edit the bundled `config.yml`, bump `CONFIG_VERSION`, and add an `if (oldVersion in 1 until <new>)` block that moves old defaults to the new ones.
+To change a default: edit the bundled file, bump `CONFIG_VERSION`, and add an `if (oldVersion in 1 until <new>)` block that moves old defaults to the new ones. For a mob profile or event, change it through `mobFolder.edit(id) { section -> ... }` / `eventFolder.edit(...)`, which finds the file the id is in (any file name) and does nothing when the server deleted it. Don't add new bundled mobs or events to existing servers: a server that removed content must not get it back.
 
 `messages.yml` isn't upgraded; a message missing from the server's file falls back to the bundled one (`ChatMessages.load`).
 
@@ -74,5 +76,5 @@ To change a default: edit the bundled `config.yml`, bump `CONFIG_VERSION`, and a
 ## Typical changes
 
 - **A new boss ability:** add the type to `AbilityType` and its options to `AbilitySpec` in `Bosses.kt`, parse it in the boss loader, implement it in `BossFeature`, document it in [Bosses](bosses.md).
-- **A new mob or boss in the defaults:** add it to the bundled `config.yml` (and an event if needed), bump `CONFIG_VERSION` so existing servers get it, and add its FemItems drops rule.
+- **A new mob or boss in the defaults:** add it to a file in `src/main/resources/mobs/` (and an event in `events/` if needed; a new file goes in `BUNDLED_MOB_FILES`/`BUNDLED_EVENT_FILES`) and add its FemItems drops rule. New servers get it on the first start; existing servers add it themselves (copy it into their `mobs/`).
 - **A new setting:** read it in `loadSettings`, add it with a comment to the bundled `config.yml`, add an upgrade block if existing servers need a non-default value, document it.

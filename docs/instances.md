@@ -32,7 +32,7 @@ The Lost Labyrinth is overgrown ruins: mossy stone-brick walls on a dirt, moss a
 
 The bundled dungeons are themed after the bosses: **Dreadbound's Crypt**, **Champion's Hall**, **Molten Forge**, **Cosmic Rift**, **Reaper's Tomb**, **Frost Vault**, **Storm Temple** and **Venom Nest**, each with that boss's minions, its own blocks, and the boss in the last room.
 
-Mobs are FemMobs profiles from `config.yml` (`grunt`, `champion`, ...) or vanilla mob types (`zombie`). Instance mobs carry the tags `femmobs.instance` and `femmobs.instance.<type>`, so FemItems drop rules can match them, and they never stack. A boss's kill isn't announced to the whole server; the run tells its own players.
+Mobs are FemMobs profiles from `mobs/` (`grunt`, `champion`, ...) or vanilla mob types (`zombie`). Instance mobs carry the tags `femmobs.instance` and `femmobs.instance.<type>`, so FemItems drop rules can match them, and they never stack. A boss's kill isn't announced to the whole server; the run tells its own players.
 
 `blocks:` sets each type's look: `floor`, `wall` and `ceiling` are a block or a `block: chance` map (so cracked and mossy bricks mix in), plus one `accent` and one `light` block.
 

@@ -21,6 +21,7 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
 - [Files](#files)
 - [Troubleshooting](#troubleshooting)
 - Detailed guides:
+  - [Configuration](docs/configuration.md): where everything is, and making a different server (a skyblock, say) from the same jar
   - [Mob profiles](docs/mob-profiles.md): stats, gear, effects, custom looks, messages
   - [Bosses](docs/bosses.md): abilities, minion waves, loot, fight reports
   - [Server events](docs/events.md): starting, scaling with players, rewards, automatic schedule
@@ -38,7 +39,7 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
 
 1. Get the jar: download `FemMobs-<version>.jar` from the [latest release](../../releases/latest), or build it (see [Development](docs/development.md)).
 2. Put it in the `plugins` folder of a **Paper 26.3** or **Folia 26.3** server running **Java 25**, remove any older FemMobs jar, and restart.
-3. FemMobs creates `plugins/FemMobs/` with `config.yml`, `messages.yml`, `npcs.yml`, `dialogs/` and `skins/`.
+3. FemMobs creates `plugins/FemMobs/` with `config.yml` (settings), `messages.yml`, the content folders `mobs/` and `events/`, `npcs.yml`, `instances.yml`, `dialogs/` and `skins/`.
 4. Give staff the admin permission. It's off for everyone, ops included, until you grant it:
 
    ```text
@@ -56,7 +57,7 @@ After editing a file, run `/femmobs reload`. It stops running events first. If t
 - **Spawn a boss to try it:** `/mob frost_jarl`. Or open `/femmobs gui` → **Spawn mobs** and click one (shift-click for five).
 - **Start an event:** `/event start grunt_invasion 30` spawns an invasion within 30 blocks of you. `/event list` lists the events and what's running, and `/event stop` ends them all, scheduled boss arenas included.
 - **Run events automatically:** set `event-schedule.enabled: true` in `config.yml` and `/femmobs reload`. `/event schedule` shows the next one. Scheduled bosses open a boss arena for the whole server with a [Join] button instead of spawning in the world.
-- **Make your own mob:** copy a profile under `mobs:` in `config.yml`, change its name, stats and gear, `/femmobs reload`, then `/mob <your_mob>`. Give it a `scoreboard-tags` entry such as `forsaken.my_mob` and add a FemItems `mobs:` rule with that `entity-tag` for its drops. See [Mob profiles](docs/mob-profiles.md).
+- **Make your own mob:** copy a profile in one of the files in `mobs/` (or make a new `.yml` file there), change its name, stats and gear, `/femmobs reload`, then `/mob <your_mob>`. Give it a `scoreboard-tags` entry such as `forsaken.my_mob` and add a FemItems `mobs:` rule with that `entity-tag` for its drops. See [Mob profiles](docs/mob-profiles.md).
 - **Place an NPC:** `/npc create guide <gold>Guide`, then `/npc set guide dialog <dialog>` or `/npc set guide quest <questline>`. See [NPCs and dialogs](docs/npcs-and-dialogs.md).
 - **Make a trader:** `/villager create my_trader` and follow the buttons in chat. See [Custom traders](docs/traders.md).
 
@@ -95,7 +96,7 @@ Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`
 | `/villager ...` | `femmobs.admin` | Custom traders: `create`, `edit`, `spawn`, `apply`, `list`, `delete`. |
 | `/npc ...` | `femmobs.admin` | NPCs: `create`, `set`, `equip`, `action`, `movehere`, `tp`, `copy`, `info`, `list`, `remove`, `import quests`, `skins`. |
 | `/dialog ...` | `femmobs.admin` | Dialogs: `list`, `open <dialog> [player]`, `memory <player>`, `import`. |
-| `/femmobs reload` | `femmobs.admin` | Stops events, then reloads `config.yml`, `messages.yml`, `traders.yml`, `npcs.yml` and `dialogs/`. |
+| `/femmobs reload` | `femmobs.admin` | Stops events, then reloads `config.yml`, `messages.yml`, `mobs/`, `events/`, `instances.yml`, `traders.yml`, `npcs.yml` and `dialogs/`. |
 
 FemMobs' `/npc` replaces FancyNpcs' `/npc`. FancyNpcs' command stays available as `/fancynpcs:npc`.
 
@@ -112,7 +113,10 @@ The console can run every command.
 
 | Path | What's in it |
 | --- | --- |
-| `config.yml` | Mob profiles, bosses, events, scaling, schedule, boss loot, structures, stacking, NPC and dialog settings |
+| `config.yml` | Settings: scaling, schedule, boss loot, structures, stacking, NPC and dialog settings |
+| `mobs/*.yml` | Mob profiles and bosses, one file per theme (any file names) |
+| `events/*.yml` | Invasions and boss battles (any file names) |
+| `instances.yml` | Arenas, dungeons and mazes |
 | `messages.yml` | Every player-facing message, in MiniMessage |
 | `npcs.yml` | NPCs (edit in game with `/npc`) |
 | `dialogs/*.yml` | NPC conversations (`examples.yml` documents every option) |

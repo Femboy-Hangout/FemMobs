@@ -1,0 +1,36 @@
+# Configuration and making a different server
+
+FemMobs splits **settings** (how things behave) from **content** (which mobs, events, NPCs and so on exist). That way one jar can run very different servers, for example the survival SMP and a skyblock, each with its own content and nothing of the other's.
+
+## Where everything is
+
+| Path | What it is | Kind |
+| --- | --- | --- |
+| `config.yml` | How things behave: limits, scaling, the event schedule, boss loot, structures, stacking, NPC and dialog settings | settings |
+| `messages.yml` | Text players see | settings |
+| `mobs/` | Mob profiles and bosses: every `.yml` file in the folder (sub-folders too) | content |
+| `events/` | Invasions and boss battles: every `.yml` file in the folder (sub-folders too) | content |
+| `instances.yml` | Arenas, dungeons and mazes | content |
+| `npcs.yml`, `dialogs/`, `traders.yml` | NPCs, their conversations, custom traders | content |
+
+In `mobs/` and `events/`, file names don't matter. FemMobs ships one file per theme (`forsaken.yml`, `molten.yml`, ... and `invasions.yml`, `battles.yml`), but you can group them however you like. Each id (`grunt`, `invasion`) must be unique across all the files in its folder; if two files use the same id, the first one (by file path) wins and the log says which one was skipped. A broken file makes `/femmobs reload` fail with the file's name, and the previous content stays in use.
+
+## FemMobs never puts content back
+
+- **First start:** FemMobs writes the bundled content once (the `mobs/` and `events/` folders, `npcs.yml`, `instances.yml`, the example dialogs).
+- **After that,** a folder or file that exists is used exactly as it is, even when it's empty. Delete a mob, an event or a whole file and it stays gone, also after updates. Settings you leave out of `config.yml` use their built-in default; FemMobs doesn't quietly fill them in from the bundled file.
+- A **missing** folder or file counts as a first start again. To run without any content of one kind, keep the folder (or file) and leave it empty instead of deleting it.
+
+## Making a different server (for example a skyblock)
+
+1. Start the server once with FemMobs so it writes its files, then stop it.
+2. Empty `mobs/` and `events/` (keep the folders) and put your own files in them. Use the bundled files as examples: [mob profiles](mob-profiles.md), [bosses](bosses.md), [events](events.md).
+3. Go through `config.yml`: the event schedule, structure types and boss loot name mobs and events, so point them at yours (or turn them off). `/femmobs reload` tells you exactly which line names something that doesn't exist.
+4. Replace or empty `instances.yml`, `npcs.yml`, `dialogs/` and `traders.yml` the same way.
+5. `/femmobs reload` and check the log.
+
+A `config.yml` written from scratch doesn't need a `config-version`: FemMobs adds it on the first start and doesn't run any of the old upgrades on it.
+
+## Upgrades
+
+When an update changes a bundled default (a mob's health, an event's roster), FemMobs changes it on your server only while it's still at the old default, and logs what it changed. It never adds mobs or events you removed. Version 41 (FemMobs 2.6.7) moved the `mobs:` and `events:` sections out of `config.yml` into the folders: your profiles keep their values and comments, each in the file of its theme (anything that isn't a bundled id goes to `custom.yml`), and the old file is saved as `config-before-folders.yml`.

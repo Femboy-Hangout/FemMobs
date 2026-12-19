@@ -215,7 +215,7 @@ fun loadInstanceSettings(yaml: ConfigurationSection, bundled: ConfigurationSecti
         val profile = profiles[key] ?: profiles.values.firstOrNull { it.key.equals(key, true) }
         val type = if (profile != null) null else runCatching { EntityType.valueOf(key.uppercase()) }.getOrNull()
             ?.takeIf { it.isSpawnable && it.entityClass?.let { c -> Mob::class.java.isAssignableFrom(c) } == true }
-            ?: throw IllegalArgumentException("$at.$key is neither a mob profile in config.yml nor a vanilla mob type")
+            ?: throw IllegalArgumentException("$at.$key is neither a mob profile in mobs/ nor a vanilla mob type")
         return StructureMob(key, profile, type, weight)
     }
     fun mobMap(section: ConfigurationSection?, at: String): List<Pair<StructureMob, Int>> =
@@ -305,7 +305,7 @@ fun loadInstanceSettings(yaml: ConfigurationSection, bundled: ConfigurationSecti
         } ?: emptyList()
         val bossKey = r?.getString("boss.mob", "")?.takeIf { r.getBoolean("boss.enabled", true) && it.isNotBlank() }
         val boss = bossKey?.let { profiles[it] ?: profiles.values.firstOrNull { p -> p.key.equals(it, true) }
-            ?: throw IllegalArgumentException("$at.rewards.boss.mob '$it' is not a mob profile in config.yml") }
+            ?: throw IllegalArgumentException("$at.rewards.boss.mob '$it' is not a mob profile in mobs/") }
         // A rolling type (pool:) may leave rewards out: the type it rolls brings its own.
         val appear = (r?.getString("chests.appear") ?: if (kind == InstanceKind.ARENA) "clear" else "start").lowercase()
         require(appear == "start" || appear == "clear") { "$at.rewards.chests.appear must be start or clear" }
@@ -357,7 +357,7 @@ fun loadInstanceSettings(yaml: ConfigurationSection, bundled: ConfigurationSecti
     yaml.getConfigurationSection("key-drops")?.getKeys(false)?.forEach { profile ->
         val type = yaml.getString("key-drops.$profile.type")?.lowercase() ?: throw IllegalArgumentException("key-drops.$profile.type is missing")
         require(type in types) { "key-drops.$profile.type '$type' is not an instance type" }
-        require(profile in profiles) { "key-drops.$profile is not a mob profile in config.yml" }
+        require(profile in profiles) { "key-drops.$profile is not a mob profile in mobs/" }
         val level = yaml.getString("key-drops.$profile.difficulty")?.lowercase() ?: types[type]!!.difficulties.first()
         require(level in types[type]!!.difficulties) { "key-drops.$profile.difficulty '$level' isn't one $type can be played at" }
         keyDrops[profile] = KeyDrop(type, level, yaml.getInt("key-drops.$profile.chance", 10).coerceIn(0, 100))

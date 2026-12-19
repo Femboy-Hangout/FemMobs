@@ -1,0 +1,130 @@
+# Mob profiles. Every .yml file in plugins/FemMobs/mobs/ is loaded (any file names; sub-folders too), so
+# you can group mobs however you like or replace the whole folder. Each id must be unique across all files.
+# Any profile can be used in events, structures, instances and boss summons, and spawned with /mob <mob>.
+# Every option is explained in docs/mob-profiles.md. After editing, run /femmobs reload.
+
+cosmic_wraith:
+  entity-type: WITHER_SKELETON
+  body: femmobs:entity/body/cosmic_wraith
+  name: "The Cosmic Wraith"
+  name-color: light_purple
+  name-visible: true
+  persistent: true
+  xp: 250
+  smite-resistance: 0.5
+  glowing: true
+  glow-color: dark_purple
+  scoreboard-tags: [forsaken.cosmic_wraith]
+  attributes:
+    max-health: 1000.0
+    attack-damage: 12.5
+    movement-speed: 0.3
+    knockback-resistance: 0.4
+    armor: 8.0
+    scale: 1.25
+  health: 940.0
+  equipment:
+    main-hand:
+      material: NETHERITE_SWORD
+      model: custom:cosmic_sword
+      drop-chance: 0.0
+    helmet:
+      material: PURPLE_STAINED_GLASS
+      model: femmobs:cosmic_hood
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: custom:voidwoven
+      color: '#2a0a4a'
+      trim: { material: amethyst, pattern: spire }
+      drop-chance: 0.0
+    leggings:
+      material: LEATHER_LEGGINGS
+      worn: custom:voidwoven
+      color: '#2a0a4a'
+      trim: { material: amethyst, pattern: spire }
+      drop-chance: 0.0
+    boots:
+      material: LEATHER_BOOTS
+      worn: custom:voidwoven
+      color: '#2a0a4a'
+      trim: { material: amethyst, pattern: spire }
+      drop-chance: 0.0
+  effects: []
+  boss:
+    health-bar: PURPLE
+    particle: END_ROD
+    particle-count: 3
+    death-message: "<light_purple>✦ <yellow><killer></yellow> banished <bold><mob></bold> back to the void!"
+    abilities:
+      - { type: teleport, cooldown: 8, range: 16, message: "<light_purple><mob> vanishes...</light_purple>" }
+      - { type: aura, cooldown: 12, radius: 6, effect: blindness, duration: 2 }
+      - { type: lightning, cooldown: 10, range: 18, damage: 6 }
+      - { type: aura, cooldown: 15, below-health: 60, radius: 6, effect: levitation, level: 1, duration: 1.5, message: "<light_purple>Gravity bends around <mob>!" }
+      - { type: summon, at-health: [75], summon: cosmic_shade, count: 2, radius: 4, message: "<light_purple><mob> splits into shadows!" }
+      - { type: summon, at-health: [50], summon: astral_archer, count: 2, radius: 4, message: "<light_purple>Astral archers step out of the void!" }
+      - { type: summon, at-health: [25], summon: cosmic_shade, count: 3, radius: 4, message: "<light_purple><mob> splits into shadows!" }
+
+cosmic_shade:
+  entity-type: WITHER_SKELETON
+  body: femmobs:entity/body/cosmic_shade
+  name: "Cosmic Shade"
+  name-color: dark_purple
+  name-visible: true
+  persistent: true
+  xp: 5
+  glowing: true
+  glow-color: dark_purple
+  scoreboard-tags: [forsaken.cosmic_shade]
+  attributes:
+    max-health: 30.0
+    attack-damage: 3.0
+    movement-speed: 0.32
+    scale: 0.9
+  health: 30.0
+  equipment:
+    main-hand:
+      material: STONE_SWORD
+      model: femmobs:shade_sword
+      drop-chance: 0.0
+    helmet:
+      material: BLACK_STAINED_GLASS
+      model: femmobs:shade_hood
+      drop-chance: 0.0
+  # No invisibility since config version 32: with the Wraith's blindness they were too hard to see.
+  effects: []
+
+# Cosmic Wraith's escort: archers from the void (the shades are its summons and escort too).
+astral_archer:
+  entity-type: SKELETON
+  body: femmobs:entity/body/astral_archer
+  body-slim: true
+  name: "Astral Archer"
+  name-color: light_purple
+  name-visible: true
+  persistent: true
+  glowing: true
+  glow-color: light_purple
+  xp: 10
+  scoreboard-tags: [forsaken.astral_archer]
+  attributes:
+    max-health: 26.0
+    movement-speed: 0.25
+  health: 26.0
+  equipment:
+    main-hand:
+      material: BOW
+      model: femmobs:astral_bow
+      enchantments: { power: 1 }
+      drop-chance: 0.0
+    helmet:
+      material: PURPLE_STAINED_GLASS
+      model: femmobs:shade_hood
+      drop-chance: 0.0
+    chestplate:
+      material: LEATHER_CHESTPLATE
+      worn: femmobs:astral
+      color: '#2a0a4a'
+      trim: { material: amethyst, pattern: spire }
+      drop-chance: 0.0
+  effects: []

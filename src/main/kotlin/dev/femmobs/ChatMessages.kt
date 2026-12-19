@@ -7,7 +7,7 @@ import java.io.File
 class ChatMessages(
     val prefix: String,
     private val labels: Map<Difficulty, String>,
-    /** Server-wide defaults; an event's own `messages:` in config.yml overrides single entries. */
+    /** Server-wide defaults; an event's own `messages:` (in its file in events/) overrides single entries. */
     val events: EventMessages,
     val bossDeath: String,
     /** Who gets a boss's loot: <player>, <mob>, <percent>, <reason>. */
