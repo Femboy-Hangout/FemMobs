@@ -196,8 +196,8 @@ class TraderFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
 
     internal fun applyToTarget(player: Player, rawName: String) {
         val spec = traders[rawName.lowercase()] ?: return player.reply("admin.traders.unknown", "trader" to rawName)
-        val target = player.getTargetEntity(8) as? AbstractVillager
-            ?: return player.reply("admin.traders.apply-look")
+        val target = player.getTargetEntity(Tuning.current.traderApplyRange) as? AbstractVillager
+            ?: return player.reply("admin.traders.apply-look", "range" to Tuning.current.traderApplyRange)
         if (target is Villager && (target.profession.key.key == "none" || target.profession.key.key == "nitwit")) {
             return player.reply("admin.traders.apply-jobless", "trader" to spec.key)
         }

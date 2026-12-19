@@ -239,7 +239,7 @@ object BedrockAdminForms {
         BedrockForms.simple(player, t("admin.bedrock.trader-title", "trader" to spec.key), content, listOf(
             BedrockForms.Button("§a${t("admin.bedrock.spawn-in-front")}") { onPlayer(plugin, player) { traders.spawnSaved(player, spec.key) } },
             BedrockForms.Button(t("admin.bedrock.edit-in-builder")) { onPlayer(plugin, player) { traders.edit(player, spec.key) } },
-            BedrockForms.Button(t("admin.bedrock.apply"), t("admin.bedrock.apply-about")) {
+            BedrockForms.Button(t("admin.bedrock.apply"), t("admin.bedrock.apply-about", "range" to Tuning.current.traderApplyRange)) {
                 onPlayer(plugin, player) { traders.applyToTarget(player, spec.key) }
             },
             BedrockForms.Button("§c${t("admin.bedrock.delete")}") {

@@ -256,6 +256,6 @@ class BossLootFeature(private val plugin: FemMobsPlugin) {
     companion object {
         const val LOOT_TAG = "femmobs.boss_loot"
         /** The winner has to be around: somebody who logged off or walked away passes it on. */
-        private const val LOOT_RANGE = 96.0
+        private val LOOT_RANGE: Double get() = Tuning.current.bossLootRange
     }
 }

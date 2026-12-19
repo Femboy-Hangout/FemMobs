@@ -430,3 +430,32 @@ npcs:
   # Optional. Image skins (miner.png) are uploaded to MineSkin once; that works without a key. A free key
   # from https://account.mineskin.org raises the rate limit if you add many skins at once.
   mineskin-api-key: ""
+
+# Fine-tuning most servers never change: distances and limits FemMobs used to have built in. Leave a line out
+# (or the whole section) to use the value shown here.
+advanced:
+  # /event start without a radius.
+  event-default-radius: 25
+  # Events that keep their mobs alive bring back at most this many per second.
+  event-respawns-per-second: 5
+  # Event mobs never appear closer than this to a player (blocks).
+  event-spawn-distance-from-players: 3
+  # The event boss bar shows this many blocks past the event's radius.
+  event-bar-extra-range: 16
+  # A boss ability's action-bar text reaches players this close to the boss.
+  boss-message-range: 24
+  # A loot winner farther than this from the boss is skipped (the next one in line gets it).
+  boss-loot-range: 96
+  # Structure mobs farther than this outside their structure are removed (they come back later).
+  structure-leash: 32
+  # /structure reset finds structures this close.
+  structure-reset-range: 128
+  # Each stacking check merges up to stacking-sweep-limit mobs within this range of each player.
+  stacking-sweep-range: 32
+  stacking-sweep-limit: 200
+  # Players see NPCs within this many blocks.
+  npc-view-distance: 48
+  # /femmobs cleanup looks this far around each player.
+  cleanup-range: 64
+  # /villager apply reaches the villager you look at this far away.
+  trader-apply-range: 8

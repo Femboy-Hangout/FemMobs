@@ -685,8 +685,8 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
         private const val MAX_CACHED_CHUNKS = 50_000
         private const val FORGET_AFTER_MS = 30 * 60_000L
         /** How far (blocks) outside its structure a structure mob may go before it's removed. */
-        private const val LEASH = 32.0
+        private val LEASH: Double get() = Tuning.current.structureLeash
         /** How far `/structure reset` looks for a structure when you're not inside one. */
-        private const val RESET_RADIUS = 128.0
+        private val RESET_RADIUS: Double get() = Tuning.current.structureResetRange
     }
 }

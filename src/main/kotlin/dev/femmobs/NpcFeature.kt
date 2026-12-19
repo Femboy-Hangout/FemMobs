@@ -849,10 +849,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         const val TAG = "femmobs.npc"
         private const val TEAM = "femmobs_npc"
         /** Players this close get the NPC sent to them (FancyNpcs' default). */
-        const val VIEW_DISTANCE = 48.0
+        val VIEW_DISTANCE: Double get() = Tuning.current.npcViewDistance
         /** How often NPCs already on a player's screen are sent to them again. */
         private const val REFRESH_MS = 20_000L
-        private const val VIEW_DISTANCE_SQ = VIEW_DISTANCE * VIEW_DISTANCE
+        private val VIEW_DISTANCE_SQ: Double get() = VIEW_DISTANCE * VIEW_DISTANCE
         private val ID = Regex("[A-Za-z0-9_-]{1,32}")
         private val OPTIONS = linkedMapOf(
             "name" to "", "skin" to "", "slim" to "", "type" to "", "show-name" to "", "description" to "",

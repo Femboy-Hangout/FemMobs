@@ -1232,13 +1232,13 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         const val DROP_TAG = "femmobs.event_drop"
         const val MIN_RADIUS = 5
         /** /event start without a radius. */
-        const val DEFAULT_RADIUS = 25
+        val DEFAULT_RADIUS: Int get() = Tuning.current.eventDefaultRadius
         private const val MIN_DISTANCE_FROM_CENTER = 3.0
-        private const val MIN_DISTANCE_FROM_PLAYERS = 3.0
+        private val MIN_DISTANCE_FROM_PLAYERS: Double get() = Tuning.current.eventSpawnDistanceFromPlayers
         private const val MAX_SPAWN_ATTEMPTS = 10
         private const val SURFACE_TOLERANCE = 24
-        private const val MAX_RESPAWNS_PER_CYCLE = 5
-        private const val BAR_EXTRA_RANGE = 16
+        private val MAX_RESPAWNS_PER_CYCLE: Int get() = Tuning.current.eventRespawnsPerSecond
+        private val BAR_EXTRA_RANGE: Int get() = Tuning.current.eventBarExtraRange
 
         fun humanTime(seconds: Long): String {
             val minutes = seconds / 60

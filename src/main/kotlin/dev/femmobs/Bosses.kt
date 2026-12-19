@@ -255,7 +255,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             if (used) {
                 plugin.simulation.onAbility(boss, ability.type)
                 state.cooldowns[i] = ability.cooldownTicks
-                ability.message?.let { text -> nearbyPlayers(boss, 24.0).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
+                ability.message?.let { text -> nearbyPlayers(boss, Tuning.current.bossMessageRange).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
                 break
             }
         }
@@ -283,7 +283,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             if (spawned > 0) {
                 state.waveWait = state.spec.waveGapTicks
                 plugin.simulation.onAbility(state.entity, ability.type)
-                ability.message?.let { text -> nearbyPlayers(state.entity, 24.0).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
+                ability.message?.let { text -> nearbyPlayers(state.entity, Tuning.current.bossMessageRange).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
             } else if (done[wave]) {
                 plugin.logger.warning("${state.profile.key} couldn't summon its ${(ability.atHealth[wave] * 100).roundToInt()}% wave of ${ability.summon} (no room or another plugin blocked it).")
             }

@@ -21,6 +21,10 @@ In `mobs/` and `events/`, file names don't matter. FemMobs ships one file per th
 - **After that,** a folder or file that exists is used exactly as it is, even when it's empty. Delete a mob, an event or a whole file and it stays gone, also after updates. Settings you leave out of `config.yml` use their built-in default; FemMobs doesn't quietly fill them in from the bundled file.
 - A **missing** folder or file counts as a first start again. To run without any content of one kind, keep the folder (or file) and leave it empty instead of deleting it.
 
+## Fine-tuning (`advanced:`)
+
+The `advanced:` section at the bottom of `config.yml` holds distances and limits that used to be built in: the default `/event start` radius, how fast keep-alive events bring mobs back, how close event mobs may appear to players, how far the event boss bar and boss ability texts reach, the boss loot range, the structure leash and `/structure reset` range, the stacking sweep, the NPC view distance, the `/femmobs cleanup` range and the `/villager apply` reach. Each line says what it does; a line you leave out uses the value the bundled file shows.
+
 ## messages.yml
 
 Every word FemMobs shows is in `messages.yml`, in [MiniMessage](https://docs.advntr.dev/minimessage/format.html) format, with its placeholders (`<player>`, `<count>`, ...) listed above it. Change any of them, translate them, or set a player-facing one to `""` to turn it off where its comment says so, then `/femmobs reload`.

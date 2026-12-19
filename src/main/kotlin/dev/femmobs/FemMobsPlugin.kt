@@ -1299,6 +1299,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (event != null) events[entry.id] = event
         }
+        Tuning.load(config.getConfigurationSection("advanced"))
         val mainWorld = config.getString("main-world")?.trim().orEmpty()
         if (mainWorld.isNotEmpty() && Bukkit.getWorld(mainWorld) == null) warn("main-world: world '$mainWorld' isn't loaded (yet); the server's first world is used until it is")
         val defaultWorld = mainWorld.ifEmpty { Bukkit.getWorlds().firstOrNull()?.name ?: "world" }
@@ -1998,6 +1999,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         const val RUN_TAG_PREFIX = "femmobs_"
         /** Marks mobs spawned from the mob menu or /mob. They are not tracked or cleaned up. */
         const val FREE_SPAWN_TAG = "femmobs.spawned"
-        const val SWEEP_RADIUS = 64.0
+        val SWEEP_RADIUS: Double get() = Tuning.current.cleanupRange
     }
 }

@@ -372,7 +372,7 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
     }
 
     private companion object {
-        const val SWEEP_RANGE = 32.0
-        const val SWEEP_LIMIT = 200
+        val SWEEP_RANGE: Double get() = Tuning.current.stackingSweepRange
+        val SWEEP_LIMIT: Int get() = Tuning.current.stackingSweepLimit
     }
 }

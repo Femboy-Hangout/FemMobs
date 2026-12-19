@@ -81,3 +81,19 @@ class MessageTextTest {
         yaml.getKeys(true).filter { yaml.isString(it) }.forEach { key -> Texts.plain(key) }
     }
 }
+
+class TuningTest {
+    @Test
+    fun `the bundled advanced section matches the built-in defaults`() {
+        val config = YamlConfiguration().apply { load(File("src/main/resources/config.yml")) }
+        val defaults = Tuning()
+        Tuning.load(config.getConfigurationSection("advanced"))
+        kotlin.test.assertEquals(defaults.eventDefaultRadius, Tuning.current.eventDefaultRadius)
+        kotlin.test.assertEquals(defaults.bossLootRange, Tuning.current.bossLootRange)
+        kotlin.test.assertEquals(defaults.npcViewDistance, Tuning.current.npcViewDistance)
+        kotlin.test.assertEquals(defaults.traderApplyRange, Tuning.current.traderApplyRange)
+        kotlin.test.assertEquals(defaults.stackingSweepLimit, Tuning.current.stackingSweepLimit)
+        Tuning.load(null)
+        kotlin.test.assertEquals(defaults.structureLeash, Tuning.current.structureLeash)
+    }
+}
