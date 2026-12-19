@@ -383,8 +383,8 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
         duel.taken.merge(kind, event.finalDamage, Double::plus)
     }
 
-    fun onAbility(boss: Entity, type: AbilityType) {
-        byEnemy[boss.uniqueId]?.abilities?.computeIfAbsent(type.name.lowercase()) { AtomicInteger() }?.incrementAndGet()
+    fun onAbility(boss: Entity, label: String) {
+        byEnemy[boss.uniqueId]?.abilities?.computeIfAbsent(label) { AtomicInteger() }?.incrementAndGet()
     }
 
     // ---------------------------------------------------------------- results

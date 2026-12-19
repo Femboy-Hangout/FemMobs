@@ -1278,8 +1278,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val profiles = loadedProfiles.mapValues { (_, profile) ->
             val boss = profile.boss ?: return@mapValues profile
             val kept = boss.abilities.filter { ability ->
-                val summon = ability.summon ?: return@filter true
-                (summon in loadedProfiles).also { if (!it) warn("mobs.${profile.key}.boss: summons '$summon', which isn't in mobs/; that ability is left out") }
+                val missing = ability.summonMobs.filter { it !in loadedProfiles }
+                missing.forEach { warn("mobs.${profile.key}.boss: ${ability.label} summons '$it', which isn't in mobs/; that ability is left out") }
+                missing.isEmpty()
             }
             if (kept.size == boss.abilities.size) profile
             else profile.copy(boss = BossSpec(boss.healthBarColor, boss.healthBarRange, boss.deathMessage, boss.particle, boss.particleCount, kept, boss.waveGapTicks))
@@ -1756,7 +1757,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     }
 
     private fun openMobMenu(player: Player, page: Int) {
-        val summoners = settings.profiles.values.flatMap { boss -> boss.boss?.abilities.orEmpty().mapNotNull { it.summon }.map { it to boss } }
+        val summoners = settings.profiles.values.flatMap { boss -> boss.boss?.abilities.orEmpty().flatMap { it.summonMobs }.map { it to boss } }
             .groupBy({ it.first }, { it.second.name })
         pagedMenu(player, t("admin.menu.mobs.name"), settings.profiles.values.toList(), page, ::openMobMenu, ::openMainMenu, t("admin.menu.back-to-menu")) { menu, slot, profile ->
             val lore = mutableListOf<Component>()
@@ -1772,7 +1773,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             profile.attributes.entries.firstOrNull { it.key == Attribute.ATTACK_DAMAGE }?.value?.let { lore += Menu.field(t("admin.menu.mob.damage"), t("admin.menu.mob.damage-value", "damage" to it)) }
             profile.xp?.let { lore += Menu.field(t("admin.menu.mob.xp"), "$it") }
             if (abilities.isNotEmpty()) lore += Menu.field(t("admin.menu.mob.abilities"), abilities.joinToString(", ") { ability ->
-                ability.type.name.lowercase() + (ability.effect?.let { " (${it.key.key.replace('_', ' ')})" } ?: "")
+                ability.label + (ability.effect?.let { " (${it.key.key.replace('_', ' ')})" } ?: "")
             })
             summoners[profile.key]?.let { lore += Menu.field(t("admin.menu.mob.summoned-by"), it.distinct().joinToString(", ")) }
             lore += Component.empty()

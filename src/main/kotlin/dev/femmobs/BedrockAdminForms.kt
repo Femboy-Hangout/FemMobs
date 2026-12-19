@@ -110,7 +110,7 @@ object BedrockAdminForms {
 
     private fun openMobList(plugin: FemMobsPlugin, player: Player) {
         val profiles = plugin.allProfiles().toList()
-        val summoners = profiles.flatMap { boss -> boss.boss?.abilities.orEmpty().mapNotNull { it.summon }.map { it to boss.name } }
+        val summoners = profiles.flatMap { boss -> boss.boss?.abilities.orEmpty().flatMap { it.summonMobs }.map { it to boss.name } }
             .groupBy({ it.first }, { it.second })
         val buttons = mutableListOf<BedrockForms.Button>()
         profiles.forEach { profile ->
@@ -142,7 +142,7 @@ object BedrockAdminForms {
             profile.xp?.let { append("\n§7${t("admin.menu.mob.xp")}: §f$it") }
             if (abilities.isNotEmpty()) {
                 append("\n§7${t("admin.menu.mob.abilities")}: §f" + abilities.joinToString(", ") { a ->
-                    a.type.name.lowercase() + (a.effect?.let { " (${it.key.key.replace('_', ' ')})" } ?: "")
+                    a.label + (a.effect?.let { " (${it.key.key.replace('_', ' ')})" } ?: "")
                 })
             }
             summonedBy?.let { append("\n§7${t("admin.menu.mob.summoned-by")}: §f${it.distinct().joinToString(", ")}") }

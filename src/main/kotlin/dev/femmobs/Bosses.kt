@@ -33,7 +33,8 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-enum class AbilityType { SLAM, FIREBALL, AURA, SUMMON, TELEPORT, LIGHTNING, EMPOWER }
+/** The ready-made abilities, plus CUSTOM: one built from `do:` steps ([AbilityStep]). */
+enum class AbilityType { SLAM, FIREBALL, AURA, SUMMON, TELEPORT, LIGHTNING, EMPOWER, CUSTOM }
 
 /** One boss ability. Unused options are ignored by the types that don't need them. */
 class AbilitySpec(
@@ -66,7 +67,17 @@ class AbilitySpec(
      * past them, instead of on a cooldown. Empty = a normal cooldown ability.
      */
     val atHealth: List<Double> = emptyList(),
-)
+    /** A `do:` ability's own name (for menus and simulation reports). */
+    val name: String? = null,
+    /** A `do:` ability's steps, run in order. */
+    val steps: List<AbilityStep> = emptyList(),
+) {
+    /** How menus and reports call it: its name, else its type. */
+    val label: String get() = name ?: type.name.lowercase()
+
+    /** Every mob profile it can summon. */
+    val summonMobs: List<String> get() = listOfNotNull(summon) + steps.mapNotNull { it.mob }
+}
 
 class BossSpec(
     val healthBarColor: BossBar.Color?,
@@ -90,11 +101,16 @@ fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
         val at = "$path.abilities[$index]"
         fun num(key: String, default: Double) = row[key]?.toString()?.toDoubleOrNull() ?: default
         fun int(key: String, default: Int) = row[key]?.toString()?.toIntOrNull() ?: default
-        val type = row["type"]?.toString()?.let { name ->
-            runCatching { AbilityType.valueOf(name.uppercase()) }.getOrElse {
-                throw IllegalArgumentException("Unknown ability type '$name' at $at (slam, fireball, aura, summon, teleport, lightning, empower)")
-            }
-        } ?: throw IllegalArgumentException("Missing ability type at $at")
+        val steps = (row["do"] as? List<*>)?.mapIndexed { stepIndex, step ->
+            AbilityStep.parse(step as? Map<*, *> ?: throw IllegalArgumentException("$at.do[$stepIndex] must be a step like 'damage: 6'"), "$at.do[$stepIndex]")
+        }
+        require(row["do"] == null || steps != null) { "$at.do must be a list of steps" }
+        require(steps == null || row["type"] == null) { "$at has both a type and do: steps; use one" }
+        if (steps != null) require(steps.isNotEmpty()) { "$at.do has no steps" }
+        val type = if (steps != null) AbilityType.CUSTOM else row["type"]?.toString()?.let { name ->
+            runCatching { AbilityType.valueOf(name.uppercase()) }.getOrNull()?.takeIf { it != AbilityType.CUSTOM } ?: throw IllegalArgumentException(
+                "Unknown ability type '$name' at $at (slam, fireball, aura, summon, teleport, lightning, empower, or your own steps under do:)")
+        } ?: throw IllegalArgumentException("Missing ability type (or do: steps) at $at")
         val effect = row["effect"]?.toString()?.let { name ->
             Registry.POTION_EFFECT_TYPE.get(namespaced(if (':' in name) name else "minecraft:$name"))
                 ?: throw IllegalArgumentException("Unknown effect '$name' at $at")
@@ -131,6 +147,8 @@ fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
             particle = abilityParticle,
             freezeSeconds = int("freeze-seconds", 0).coerceIn(0, 30),
             atHealth = atHealth,
+            name = row["name"]?.toString(),
+            steps = steps ?: emptyList(),
         )
     }
     return BossSpec(
@@ -253,7 +271,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 }
             } finally { inAbility.set(false) }
             if (used) {
-                plugin.simulation.onAbility(boss, ability.type)
+                plugin.simulation.onAbility(boss, ability.label)
                 state.cooldowns[i] = ability.cooldownTicks
                 ability.message?.let { text -> nearbyPlayers(boss, Tuning.current.bossMessageRange).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
                 break
@@ -282,7 +300,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             }
             if (spawned > 0) {
                 state.waveWait = state.spec.waveGapTicks
-                plugin.simulation.onAbility(state.entity, ability.type)
+                plugin.simulation.onAbility(state.entity, ability.label)
                 ability.message?.let { text -> nearbyPlayers(state.entity, Tuning.current.bossMessageRange).forEach { it.sendActionBar(mini.deserialize(text, Placeholder.unparsed("mob", state.profile.name))) } }
             } else if (done[wave]) {
                 plugin.logger.warning("${state.profile.key} couldn't summon its ${(ability.atHealth[wave] * 100).roundToInt()}% wave of ${ability.summon} (no room or another plugin blocked it).")
@@ -355,20 +373,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             }
             // Nothing placed (no room, or a protection plugin blocked them): not used, so no message and no cooldown.
             AbilityType.SUMMON -> summon(state, ability, target, ignoreLimit = false) > 0
-            AbilityType.TELEPORT -> {
-                val behind = target.location.clone().subtract(target.location.direction.setY(0).normalize().multiply(2.0))
-                if (!Bukkit.isOwnedByCurrentRegion(behind) || !roomFor(boss, behind)) return false
-                behind.yaw = target.location.yaw
-                world.spawnParticle(Particle.PORTAL, boss.location.add(0.0, 1.0, 0.0), 40, 0.4, 0.8, 0.4, 0.3)
-                world.playSound(boss.location, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.7f)
-                boss.teleportAsync(behind).thenAccept {
-                    boss.scheduler.run(plugin, {
-                        boss.world.spawnParticle(Particle.REVERSE_PORTAL, boss.location.add(0.0, 1.0, 0.0), 40, 0.4, 0.8, 0.4, 0.05)
-                        (boss as? Mob)?.target = target
-                    }, null)
-                }
-                true
-            }
+            AbilityType.TELEPORT -> teleportBehind(boss, target)
             AbilityType.LIGHTNING -> {
                 world.strikeLightningEffect(target.location)
                 if (ability.damage > 0) hurt(target, ability.damage, boss)
@@ -383,22 +388,90 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 world.playSound(boss.location, Sound.ENTITY_RAVAGER_ROAR, 1f, 1.2f)
                 true
             }
+            AbilityType.CUSTOM -> runSteps(state, ability, target)
         }
     }
 
-    /** Spawns up to [AbilitySpec.count] of the summon's profile around the boss and returns how many it placed. */
-    private fun summon(state: BossState, ability: AbilitySpec, target: LivingEntity?, ignoreLimit: Boolean): Int {
+    private fun teleportBehind(boss: LivingEntity, target: LivingEntity): Boolean {
+        val behind = target.location.clone().subtract(target.location.direction.setY(0).normalize().multiply(2.0))
+        if (!Bukkit.isOwnedByCurrentRegion(behind) || !roomFor(boss, behind)) return false
+        behind.yaw = target.location.yaw
+        boss.world.spawnParticle(Particle.PORTAL, boss.location.add(0.0, 1.0, 0.0), 40, 0.4, 0.8, 0.4, 0.3)
+        boss.world.playSound(boss.location, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.7f)
+        boss.teleportAsync(behind).thenAccept {
+            boss.scheduler.run(plugin, {
+                boss.world.spawnParticle(Particle.REVERSE_PORTAL, boss.location.add(0.0, 1.0, 0.0), 40, 0.4, 0.8, 0.4, 0.05)
+                (boss as? Mob)?.target = target
+            }, null)
+        }
+        return true
+    }
+
+    /**
+     * A `do:` ability: its steps in order. It's only used (cooldown, message) when a step that does something
+     * reaches someone, so an ability that only hits nearby players waits until one is close.
+     */
+    private fun runSteps(state: BossState, ability: AbilitySpec, target: LivingEntity): Boolean {
         val boss = state.entity
         val world = boss.world
-        val profile = plugin.profileFor(ability.summon!!) ?: run {
-            plugin.logger.warning("${state.profile.key} tries to summon '${ability.summon}', but there's no mob profile with that name.")
+        if (ability.steps.none { it.effectful && (it.targets != StepTargets.NEARBY || nearbyTargets(boss, it.radius).isNotEmpty()) }) return false
+        var did = false
+        for (step in ability.steps) {
+            val hit = when (step.targets) {
+                StepTargets.TARGET -> listOf(target)
+                StepTargets.NEARBY -> nearbyTargets(boss, step.radius)
+                StepTargets.SELF -> listOf(boss)
+            }
+            when (step.action) {
+                StepAction.DAMAGE -> hit.filter { it != boss }.forEach { hurt(it, step.amount, boss); did = true }
+                StepAction.HEAL -> hit.forEach { e ->
+                    e.health = (e.health + step.amount).coerceAtMost(e.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0); did = true
+                }
+                StepAction.KNOCKBACK -> hit.filter { it != boss }.forEach { e ->
+                    // Negative power pulls them in.
+                    val away = e.location.toVector().subtract(boss.location.toVector()).setY(0)
+                    val push = if (away.lengthSquared() < 0.01) Vector(0.0, 0.0, 0.0) else away.normalize().multiply(step.amount * 0.8)
+                    e.velocity = push.setY(if (step.amount >= 0) 0.35 + step.amount * 0.35 else 0.2)
+                    did = true
+                }
+                StepAction.EFFECT -> hit.forEach { it.addPotionEffect(PotionEffect(step.effect!!, step.durationTicks, step.level - 1)); did = true }
+                StepAction.FIRE -> hit.forEach { it.fireTicks = maxOf(it.fireTicks, (step.amount * 20).roundToInt()); did = true }
+                StepAction.FREEZE -> hit.forEach { it.freezeTicks = maxOf(it.freezeTicks, it.maxFreezeTicks + (step.amount * 40).roundToInt()); did = true }
+                StepAction.LIGHTNING -> hit.forEach { world.strikeLightningEffect(it.location); did = true }
+                StepAction.PARTICLE -> hit.forEach { world.spawnParticle(step.particle!!, it.location.add(0.0, it.height / 2, 0.0), step.count, step.spread, step.spread / 2, step.spread, 0.02) }
+                StepAction.SOUND -> hit.forEach { world.playSound(it.location, step.sound!!, step.volume, step.pitch) }
+                StepAction.PROJECTILE -> {
+                    repeat(step.count) { shot ->
+                        val aim = target.eyeLocation.toVector().subtract(boss.eyeLocation.toVector()).normalize()
+                        if (step.count > 1) aim.rotateAroundY(Math.toRadians((shot - (step.count - 1) / 2.0) * step.spread))
+                        boss.launchProjectile(step.projectile!!, aim.multiply(step.speed))
+                    }
+                    did = true
+                }
+                StepAction.SUMMON -> if (summonMobs(state, step.mob!!, step.count, step.maxAlive, step.radius, target, ignoreLimit = false) > 0) did = true
+                StepAction.TELEPORT -> if (teleportBehind(boss, target)) did = true
+            }
+        }
+        return did
+    }
+
+    /** Spawns up to [AbilitySpec.count] of the summon's profile around the boss and returns how many it placed. */
+    private fun summon(state: BossState, ability: AbilitySpec, target: LivingEntity?, ignoreLimit: Boolean): Int =
+        summonMobs(state, ability.summon!!, ability.count, ability.maxSummons, ability.radius, target, ignoreLimit)
+
+    /** Spawns up to [count] of [mobKey] within [radius] of the boss (at most [maxAlive] of its summons alive). */
+    private fun summonMobs(state: BossState, mobKey: String, count: Int, maxAlive: Int, radius: Double, target: LivingEntity?, ignoreLimit: Boolean): Int {
+        val boss = state.entity
+        val world = boss.world
+        val profile = plugin.profileFor(mobKey) ?: run {
+            plugin.logger.warning("${state.profile.key} tries to summon '$mobKey', but there's no mob profile with that name.")
             return 0
         }
-        val toSpawn = if (ignoreLimit) ability.count else minOf(ability.count, ability.maxSummons - state.summons.size)
+        val toSpawn = if (ignoreLimit) count else minOf(count, maxAlive - state.summons.size)
         if (toSpawn <= 0) return 0
         var spawned = 0
         repeat(toSpawn) {
-            val spot = summonSpot(boss.location, ability.radius) ?: return@repeat
+            val spot = summonSpot(boss.location, radius) ?: return@repeat
             val minion = plugin.spawnProfile(profile, spot) { it.addScoreboardTag(MINION_TAG) }
             // Blocked by a protection plugin: it isn't there, so it mustn't fill the summon limit or the event.
             if (!minion.isValid) return@repeat

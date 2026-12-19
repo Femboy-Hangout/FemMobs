@@ -49,6 +49,58 @@ Every ability has `cooldown` (seconds), `range` (how far its target may be, defa
 
 **More players, more health**: bosses get more health for every extra player in the fight. See [Scaling with players](events.md#scaling-with-players).
 
+## Your own abilities (`do:`)
+
+Instead of a `type:`, an ability can list its own steps under `do:`; they run in order each time it's used. It takes the same `cooldown`, `below-health`, `range` (how far its target may be) and `message` as the ready-made ones, plus an optional `name` that menus and `/femmobs simulate` show.
+
+```yaml
+abilities:
+  - name: frost-nova
+    cooldown: 12
+    below-health: 70
+    message: "<aqua><mob> calls the frost!"
+    do:
+      - particle: snowflake
+        count: 60
+        spread: 4
+      - sound: entity.player.hurt_freeze
+        pitch: 0.6
+      - damage: 6
+        targets: nearby
+        radius: 6
+      - effect: slowness
+        level: 2
+        duration: 4
+        targets: nearby
+        radius: 6
+      - knockback: -1        # negative pulls the target in
+  - name: call-the-pack
+    cooldown: 20
+    do:
+      - summon: frost_thrall
+        count: 2
+        max-alive: 4
+      - heal: 20
+```
+
+Each step is one action with its value, plus the options it uses:
+
+| Step | Value | Options |
+| --- | --- | --- |
+| `damage` | amount | |
+| `heal` | amount (default on the boss itself) | |
+| `knockback` | power, -4 to 4 (negative pulls) | |
+| `effect` | effect (`slowness`, `minecraft:wither`, ...) | `level`, `duration` (seconds, default 3) |
+| `fire`, `freeze` | seconds | |
+| `lightning` | `true` (a lightning bolt that does no damage on its own; add a `damage` step) | |
+| `particle` | particle (`flame`, `snowflake`, ...), at the boss by default | `count` (20), `spread` (blocks, 1) |
+| `sound` | sound (`entity.blaze.shoot`, ...), at the boss by default | `volume` (1), `pitch` (1) |
+| `projectile` | `small_fireball`, `fireball`, `arrow`, `snowball`, `wither_skull`, ... shot at the target | `count` (1), `spread` (degrees, 8), `speed` (1.2) |
+| `summon` | mob profile | `count` (1), `max-alive` (4), `radius` (4) |
+| `teleport` | `behind-target` | |
+
+`targets:` says who a step works on: `target` (the player the ability picked, the default), `nearby` (every player within `radius` of the boss, default 5) or `self` (the boss; the default for `heal`, `particle`, `sound`). Damage counts as the boss's ability damage, so `boss-abilities-ignore-armor`, fight reports and instance difficulty apply as with the ready-made abilities. An ability is only used (cooldown and message) when a step that does something reaches someone, so one that only hits nearby players waits until a player is close. A mistake (an unknown step, effect or particle) fails the reload with the file and step; a `summon` of a mob that isn't in `mobs/` leaves that ability out with a warning.
+
 ## Summon waves
 
  every bundled boss summons a wave of its own minions at 75%, 50% and 25% health (2, 2 and 3 mobs; 3 each for weak ones like Molten Spawn and Venom Spiders), so even a fast kill sees them. A wave ignores cooldowns, `below-health` and `max-alive`, and spawns even when no player is in range. Waves are at least `wave-gap-seconds` apart (boss section, default 10), so a big hit past two thresholds doesn't bring both at once. If no mob can be placed (no room, or a protection plugin blocks it), it retries for 3 seconds, then logs a warning and skips that wave.
