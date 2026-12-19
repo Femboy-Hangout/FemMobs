@@ -108,3 +108,25 @@ spawn-menu:
 ```
 
 Mobs spawned from **Spawn mobs** or `/mob` are ordinary mobs with the profile applied and the extra tag `femmobs.spawned`. They are not part of any event, so `/event stop` and `/femmobs cleanup` leave them alone.
+
+## Bodies and auras
+
+With `mob-bodies.enabled: true`, a mob with `body:` gets a player-style body: the real mob is hidden from players and a figure with its own skin and the mob's gear stands in its place, following it every tick. It swings when the mob attacks, draws its bow, flashes when hurt and dies with it; every hit a player lands on it goes to the real mob (Smite still counts against undead), so AI, drops, boss abilities and loot don't change.
+
+```yaml
+mobs:
+  storm_ronin:
+    entity-type: ZOMBIE
+    body: femmobs:entity/body/storm_ronin   # a skin texture in the resource pack
+    body-slim: false                        # thin (Alex) arms
+    body-scale: 1.0                         # bigger or smaller than the mob
+```
+
+The skin is a normal 64x64 player skin at `assets/<namespace>/textures/entity/body/<name>.png` in the resource pack. The bundled ones are made by `tools/bodies/make_bodies.py` (one per human-shaped FemMob) into `tools/bodies/pack/`; copy its `assets` folder into FemItems' `plugins/FemItems/resourcepack/include/` so they're in the pack, then turn `mob-bodies` on.
+
+Mobs that aren't human-shaped (magma cubes, blazes, breezes, spiders) can't have a body; `aura:` gives them particles instead:
+
+```yaml
+    aura: { particles: [flame, small_flame], count: 3, spread: 0.45, every-ticks: 4, height: 1.0 }
+```
+

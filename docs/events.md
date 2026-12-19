@@ -6,7 +6,7 @@ An event spawns mobs around wherever you're standing, tells the whole server rou
 
 ## Starting an event
 
-Start one with `/event start invasion 15` (mobs spawn up to 15 blocks from you in every direction, a circle 30 blocks across) or from **/femmobs gui → Events**, which offers 10 to 150 block radii. The radius must be between 5 and `max-event-radius` (default 200). Each event can run once at a time; different events can run together.
+Start one with `/event start invasion 15` (the radius is 25 if left out) (mobs spawn up to 15 blocks from you in every direction, a circle 30 blocks across) or from **/femmobs gui → Events**, which offers 10 to 150 block radii. The radius must be between 5 and `max-event-radius` (default 200). Each event can run once at a time; different events can run together.
 
 ## While an event runs
 
@@ -73,9 +73,10 @@ no-spawn-zones:
 | Field | Meaning |
 | --- | --- |
 | `every-minutes`, `random-minutes` | Time between events, give or take a random amount (default 60 ± 10). The next start time survives restarts. |
-| `min-players` | Skip (and look again 5 minutes later) when fewer players are online (default 3). Also skipped while any event is running. |
+| `min-players` | Skip (and look again 5 minutes later) when fewer players are online (default 3). Also skipped while any event or scheduled boss arena is running. |
 | `world`, `center-x`, `center-z`, `min-distance`, `max-distance` | Events start at a random spot this many blocks from the center (default 200 to 500 from 0 0 in `world`), on open ground (never water or lava). |
 | `radius` | Event radius for scheduled events (default 30). |
-| `events` | Relative chances per event key, e.g. `grunt_invasion: 35`, `cosmic_wraith_battle: 2`. |
+| `events` | Relative chances per event key, e.g. `grunt_invasion: 35`. The seven open-world boss battles are 0 by default (scheduled bosses come as boss arenas instead); give one a chance above 0 to schedule it out in the world again. `/event start` works for them either way. |
+| `boss-arenas` | Scheduled bosses (on by default). With `chance` (relative to the `events` chances, default 35) the schedule opens a boss arena [instance](instances.md) for the whole server instead of an event: one of `arenas` (instance type: relative chance; by default the seven boss arenas, 1 each) at `difficulty` (default `normal`). Everyone gets a chat line with a **[Join]** button; after `join-seconds` (default 120) whoever joined is taken in, and if nobody did it closes. It ignores and doesn't start the arena's key cooldown. It plays like the battle with the same boss: that battle's escort comes in with the boss, the boss's health scales with `event-scaling`, and the arena's waves grow by the battle's `mobs-per-player`; the arena's four waves come first. Paper only; if an arena can't open (Folia, instances off, too many runs), an event is rolled instead. The texts are `instances.scheduled-open`, `scheduled-nobody` and `scheduled-failed` in `messages.yml`. |
 
-Scheduled events announce their **exact** coordinates and biome so players can head straight there. `/event schedule` shows the state, the next start, and each event's chance; `/event schedule now` starts one immediately (ignoring `enabled` and `min-players`) for testing.
+Scheduled events announce their **exact** coordinates and biome so players can head straight there. `/event schedule` shows the state, the next start, and each event's and boss arena's chance; `/event schedule now` rolls one immediately (ignoring `enabled` and `min-players`) for testing; `/event schedule now <event>` starts that event at a scheduled spot and `/event schedule now <arena>` opens that boss arena. `/event stop` ends scheduled boss arenas too (`/event stop arena` only those, `/event stop <arena>` one), and `/event list` shows them.

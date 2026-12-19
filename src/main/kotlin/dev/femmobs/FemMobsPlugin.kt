@@ -81,6 +81,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     private lateinit var loot: BossLootFeature
     internal lateinit var fights: FightRecorder
     internal lateinit var structures: StructureFeature
+    internal lateinit var instances: InstanceFeature
+    internal lateinit var bodies: BodyFeature
     internal lateinit var stacker: StackFeature
     internal lateinit var simulation: SimulationFeature
     internal lateinit var npcs: NpcFeature
@@ -112,7 +114,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     /** A boss summoned [minion]: it joins the boss's event so it's tracked and cleaned up with it. */
     internal fun adoptMinion(boss: Entity, minion: LivingEntity) {
-        events.adopt(boss, minion)
+        if (!instances.adopt(boss, minion)) events.adopt(boss, minion)
     }
 
     override fun onEnable() {
@@ -128,6 +130,10 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         fights = FightRecorder(this)
         structures = StructureFeature(this)
         structures.load()
+        bodies = BodyFeature(this)
+        bodies.applySettings(config.getBoolean("mob-bodies.enabled", false))
+        instances = InstanceFeature(this, dataFolder)
+        try { instances.load(settings.profiles) } catch (e: Exception) { logger.severe("instances.yml: ${e.message} (instances are off until it's fixed and reloaded)") }
         Bukkit.getAsyncScheduler().runNow(this) { fights.prune() }
         stacker = StackFeature(this)
         simulation = SimulationFeature(this)
@@ -147,6 +153,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(simulation, this)
         server.pluginManager.registerEvents(npcs, this)
         server.pluginManager.registerEvents(dialogs, this)
+        server.pluginManager.registerEvents(instances, this)
+        server.pluginManager.registerEvents(bodies, this)
+        instances.start()
         val adminPermission = server.pluginManager.getPermission(PERMISSION)
         if (adminPermission == null) {
             server.pluginManager.addPermission(Permission(PERMISSION, PermissionDefault.FALSE))
@@ -171,6 +180,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             alias("structure", structures.command(), "FemMobs structure respawns")
             alias("stacking", stacker.command(), "FemMobs mob stacking")
             alias("dialog", dialogs.command(), "FemMobs dialogs")
+            event.registrar().register(instances.command(::isAdmin).build(), "FemMobs arenas, dungeons and mazes")
             event.registrar().register(Commands.literal("mob").requires { source -> isAdmin(source.sender) }
                 .then(spawnArguments()).executes { ctx -> sendHelp(ctx.sender) }.build(), "Spawn a FemMobs mob or boss in front of you")
         }
@@ -178,12 +188,17 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         Bukkit.getGlobalRegionScheduler().runDelayed(this, { sweepOrphansNearPlayers(null) }, 20L)
     }
 
+    /** The void generator for instance worlds, by name (Multiverse-Core creates them with generator "FemMobs"). */
+    override fun getDefaultWorldGenerator(worldName: String, id: String?): org.bukkit.generator.ChunkGenerator = VoidGenerator()
+
     override fun onDisable() {
         if (::traders.isInitialized) traders.clearDrafts()
         val folia = isFolia()
         if (::events.isInitialized) events.shutdown(folia)
         if (::bosses.isInitialized) bosses.shutdown()
         if (::structures.isInitialized) structures.shutdown()
+        if (::instances.isInitialized) instances.shutdown()
+        if (::bodies.isInitialized) bodies.shutdown()
         if (::stacker.isInitialized) stacker.shutdown()
         if (::fights.isInitialized) fights.shutdown()
         if (::npcs.isInitialized) npcs.shutdown()
@@ -262,6 +277,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 events.applySchedule()
                 structures.applySettings()
                 stacker.applySettings()
+                instances.load(settings.profiles)
+                bodies.applySettings(config.getBoolean("mob-bodies.enabled", false))
                 val note = if (stopped == 0) "" else " Stopped $stopped running event(s) first."
                 tell(sender, "FemMobs reloaded: ${settings.profiles.size} mob profiles, ${settings.events.size} events, ${traders.count} traders, ${npcs.count} NPCs, ${dialogs.count} dialogs, messages.yml.$note")
             } catch (e: Exception) {
@@ -1012,6 +1029,58 @@ class FemMobsPlugin : JavaPlugin(), Listener {
                 added += "mobs.$key.boss (health bar)"
             }
         }
+        // Version 38: player-style bodies (off until the resource pack has the skins) and auras for the mobs that
+        // can't have one. Only added where a profile doesn't set them already.
+        if (config.getInt("config-version", 0) < 38) {
+            if (!config.contains("mob-bodies.enabled", true)) { config.set("mob-bodies.enabled", false); added += "mob-bodies (off)" }
+            var bodies = 0
+            var auras = 0
+            bundled.getConfigurationSection("mobs")?.getKeys(false)?.forEach { key ->
+                val profile = config.getConfigurationSection("mobs.$key") ?: return@forEach
+                if (bundled.contains("mobs.$key.body") && !profile.contains("body", true)) {
+                    for (option in listOf("body", "body-slim", "body-scale")) bundled.get("mobs.$key.$option")?.let { profile.set(option, it) }
+                    bodies++
+                }
+                val aura = bundled.getConfigurationSection("mobs.$key.aura")
+                if (aura != null && !profile.contains("aura", true)) { copySection(aura, profile.createSection("aura")); auras++ }
+            }
+            if (bodies > 0) added += "$bodies mob bodies"
+            if (auras > 0) added += "$auras mob auras"
+        }
+        // Version 40: a few FemMobs minions in the structures they suit. A type's mobs change only while they're
+        // exactly the old bundled roster.
+        if (config.getInt("config-version", 0) < 40) {
+            var changed = 0
+            for ((type, old) in STRUCTURE_MOBS_V39) {
+                val path = "structures.types.$type.mobs"
+                val section = config.getConfigurationSection(path) ?: continue
+                val current = section.getKeys(false).associateWith { section.getInt(it) }
+                val new = bundled.getConfigurationSection(path) ?: continue
+                if (current != old) continue
+                config.set(path, null)
+                new.getKeys(false).forEach { config.set("$path.$it", new.getInt(it)) }
+                changed++
+            }
+            if (changed > 0) added += "FemMobs minions in $changed structure type(s)"
+        }
+        // Version 39: scheduled bosses open a boss arena instead of a battle out in the world. A battle's chance
+        // goes to 0 only while it's still the old default (5); boss-arenas is added when missing.
+        if (config.getInt("config-version", 0) < 39 && config.contains("event-schedule", true)) {
+            var zeroed = 0
+            for (key in SCHEDULED_BOSS_BATTLES) {
+                val path = "event-schedule.events.$key"
+                if (config.contains(path, true) && config.getInt(path) == 5) { config.set(path, 0); zeroed++ }
+            }
+            if (zeroed > 0) {
+                added += "$zeroed scheduled boss battles set to 0"
+                config.setComments("event-schedule.events", bundled.getComments("event-schedule.events"))
+            }
+            if (!config.contains("event-schedule.boss-arenas", true)) {
+                copySection(bundled.getConfigurationSection("event-schedule.boss-arenas")!!, config.createSection("event-schedule.boss-arenas"))
+                config.setComments("event-schedule.boss-arenas", bundled.getComments("event-schedule.boss-arenas"))
+                added += "event-schedule.boss-arenas"
+            }
+        }
         config.set("config-version", CONFIG_VERSION)
         logger.info("Updated config to version $CONFIG_VERSION. Added: ${added.joinToString(", ").ifEmpty { "nothing new" }}.")
         return true
@@ -1178,6 +1247,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         profileOf(event.entity)?.xp?.let { event.droppedExp = it }
         // A stack loses one mob; the rest of it takes its place before anything else counts the death.
         structures.onDeath(event.entity, stacker.onDeath(event.entity))
+        instances.onDeath(event.entity, event.entity.killer)
+        bodies.onMobDeath(event.entity)
         events.onDeath(event.entity, event.entity.killer)
         bosses.onDeath(event.entity, event.entity.killer)
         bosses.releaseGlow(event.entity)
@@ -1335,8 +1406,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         event.entities.forEach { entity ->
             if (isOrphan(entity) || (StructureFeature.TAG in entity.scoreboardTags && !structures.tracks(entity))) entity.scheduler.run(this, { entity.remove() }, null)
             // Bosses lose their behavior task when their chunk unloads; restore it when it loads again.
-            else if (entity is LivingEntity) profileOf(entity)?.takeIf { it.boss != null || it.glowColor != null }?.let { profile ->
-                entity.scheduler.run(this, { bosses.attach(entity, profile) }, null)
+            else if (BodyFeature.BODY_TAG in entity.scoreboardTags) entity.scheduler.run(this, { if (!bodies.isBody(entity)) entity.remove() }, null)
+            else if (entity is LivingEntity) profileOf(entity)?.takeIf { it.boss != null || it.glowColor != null || it.body != null || it.aura != null }?.let { profile ->
+                entity.scheduler.run(this, {
+                    if (profile.boss != null || profile.glowColor != null) bosses.attach(entity, profile)
+                    bodies.attach(entity, profile)
+                }, null)
             }
         }
     }
@@ -1376,6 +1451,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             extra(entity)
         }
         bosses.attach(entity, profile)
+        bodies.attach(entity, profile)
         return entity
     }
 
@@ -1728,7 +1804,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 37
+        const val CONFIG_VERSION = 40
 
         /** Version 37 boss stats: old health, new health, old attack, new attack (max health caps at 1024). */
         val BOSS_STATS_V37 = mapOf(
@@ -1813,6 +1889,18 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         )
         /** Events whose schedule chances are added to existing configs on upgrade. */
         val NEW_SCHEDULED_EVENTS = setOf("molten_warden_battle", "cosmic_wraith_battle", "reaper_battle", "frost_battle", "storm_battle", "venom_battle")
+        /** Open-world boss battles; config version 39 moves their schedule chance to boss-arenas. */
+        /** Structure rosters before version 40 (vanilla only), replaced only while still exactly these. */
+        val STRUCTURE_MOBS_V39 = mapOf(
+            "stronghold" to mapOf("silverfish" to 3, "zombie" to 2, "skeleton" to 2),
+            "temple" to mapOf("husk" to 3, "skeleton" to 2),
+            "ancient_city" to mapOf("skeleton" to 3, "stray" to 2),
+            "igloo" to mapOf("stray" to 1),
+            "mineshaft" to mapOf("zombie" to 3, "skeleton" to 2, "cave_spider" to 2),
+            "trail_ruins" to mapOf("husk" to 3, "skeleton" to 2),
+            "ruined_portal" to mapOf("zombified_piglin" to 2, "piglin" to 2),
+        )
+        val SCHEDULED_BOSS_BATTLES = listOf("champion_battle", "molten_warden_battle", "cosmic_wraith_battle", "reaper_battle", "frost_battle", "storm_battle", "venom_battle")
 
         /**
          * Version 8 softened some boss abilities. Each entry: mob, ability type, effect, old level, old duration,

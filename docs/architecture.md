@@ -19,6 +19,8 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + messages.yml)
    ├─ TraderFeature     TraderFeature.kt  /villager builder (Trader.kt: data and traders.yml)
    ├─ NpcFeature        NpcFeature.kt     packet NPCs (Npc.kt: data and npcs.yml; NpcPackets.kt: the packet entity;
    │                                       Skins.kt: MineSkin uploads), QuestBridge to FemQuests, Bedrock ready cues
+   ├─ InstanceFeature   Instances.kt      arenas, dungeons and mazes in temporary worlds (InstanceLayouts.kt: the
+   │                                       generators; MultiverseWorlds.kt: optional Multiverse-Core worlds)
    ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags
    └─ SimulationFeature Simulation.kt     /femmobs simulate balance tests
 ```
@@ -32,6 +34,8 @@ Shared pieces: `MobProfile.kt` (a mob profile and how it's applied to an entity,
 | Event ticks, the event schedule, structure checks, stacking sweeps | the global region scheduler, which then hops to each location's region to spawn |
 | Each boss's abilities | that boss's entity scheduler (follows it across regions) |
 | Each player's NPC view (sending and turning NPCs) | that player's entity scheduler |
+| Instance runs: lobbies, ticks, placing a run's blocks (a few ms per tick, `BUILD_BUDGET_NANOS`) | the global region scheduler (instances are Paper-only) |
+| Instance layout generation, chunk loading for a new run | async (`getChunkAtAsync`), then back to the global region scheduler |
 | Skin uploads, file writes | async |
 
 Shared maps are `ConcurrentHashMap`; settings are swapped whole on reload.

@@ -195,7 +195,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
     fun onDeath(entity: LivingEntity, killer: Player?) {
         val state = bosses[entity.uniqueId] ?: return
         // Test fights from /femmobs simulate aren't announced to the server.
-        if (!plugin.simulation.isSimulated(entity)) (state.spec.deathMessage ?: plugin.chat.bossDeath).let { message ->
+        if (!plugin.simulation.isSimulated(entity) && !plugin.instances.isInstanceMob(entity)) (state.spec.deathMessage ?: plugin.chat.bossDeath).let { message ->
             Bukkit.getServer().sendMessage(mini.deserialize(message, TagResolver.resolver(
                 Placeholder.unparsed("mob", state.profile.name),
                 Placeholder.unparsed("killer", killer?.name ?: "an unknown hero"),

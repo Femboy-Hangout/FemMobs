@@ -5,13 +5,15 @@ plugins {
 }
 
 group = "dev.femmobs"
-version = "2.5.2"
+version = "2.6.6"
 
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     // Geyser and Floodgate APIs, for Bedrock detection and forms (BedrockForms.kt).
     maven("https://repo.opencollab.dev/main/")
+    // Multiverse-Core, which makes and deletes the instance worlds when the server has it (Instances.kt).
+    maven("https://repo.onarandombox.com/multiverse-releases")
 }
 
 dependencies {
@@ -21,6 +23,8 @@ dependencies {
     // Optional at runtime: Bedrock players get forms and Bedrock-friendly NPC cues via Geyser or Floodgate.
     compileOnly("org.geysermc.geyser:api:2.12.2-SNAPSHOT")
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
+    // The version the live server runs; optional at runtime (only used when the plugin is installed).
+    compileOnly("org.mvplugins.multiverse.core:multiverse-core:5.7.2")
     testImplementation(kotlin("test"))
 }
 

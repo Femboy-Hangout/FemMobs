@@ -89,6 +89,10 @@ data class MobProfile(
     val xp: Int? = null,
     /** Share (0 to 1) of Smite's extra damage this mob ignores. */
     val smiteResistance: Double = 0.0,
+    /** A player-style body (mob-bodies): the skin texture in the resource pack, e.g. femmobs:entity/body/grunt. */
+    val body: BodySpec? = null,
+    /** Particles around the mob all the time (for mobs that can't have a body). */
+    val aura: AuraSpec? = null,
 ) {
     fun applyTo(entity: LivingEntity, logger: Logger) {
         entity.customName(Component.text(name, nameColor))
@@ -264,6 +268,19 @@ fun loadMobProfile(key: String, section: ConfigurationSection): MobProfile {
         boss = section.getConfigurationSection("boss")?.let { loadBossSpec("mobs.$key.boss", it) },
         xp = if (section.contains("xp")) section.getInt("xp").coerceIn(0, 100_000) else null,
         smiteResistance = section.getDouble("smite-resistance", 0.0).coerceIn(0.0, 1.0),
+        body = section.getString("body")?.takeIf { it.isNotBlank() }?.let { skin ->
+            val texture = runCatching { net.kyori.adventure.key.Key.key(skin.lowercase()) }
+                .getOrElse { throw IllegalArgumentException("mobs.$key.body '$skin' isn't a texture id like femmobs:entity/body/$key") }
+            BodySpec(texture, section.getBoolean("body-slim", false), section.getDouble("body-scale", 1.0).coerceIn(0.1, 4.0))
+        },
+        aura = section.getConfigurationSection("aura")?.let { aura ->
+            val particles = aura.getStringList("particles").ifEmpty { listOfNotNull(aura.getString("particle")) }.map { name ->
+                runCatching { org.bukkit.Particle.valueOf(name.uppercase()) }.getOrElse { throw IllegalArgumentException("Unknown particle '$name' in mobs.$key.aura") }
+            }
+            require(particles.isNotEmpty()) { "mobs.$key.aura needs a particle" }
+            AuraSpec(particles, aura.getInt("count", 3).coerceIn(1, 50), aura.getDouble("spread", 0.4).coerceIn(0.0, 4.0),
+                aura.getInt("every-ticks", 4).coerceIn(1, 200), aura.getDouble("height", 0.8).coerceIn(-2.0, 6.0))
+        },
     )
 }
 
@@ -276,3 +293,9 @@ private inline fun <reified T : Enum<T>> enumValue(value: String?, path: String)
         throw IllegalArgumentException("Unknown value '$enumName' for '$path'", it)
     }
 }
+
+/** A mob's player-style body: [skin] is a texture in the resource pack (a Mannequin skin patch). */
+data class BodySpec(val skin: net.kyori.adventure.key.Key, val slim: Boolean, val scale: Double)
+
+/** Particles around a mob: [count] of each of [particles] every [everyTicks] ticks, [height] blocks up, [spread] wide. */
+data class AuraSpec(val particles: List<org.bukkit.Particle>, val count: Int, val spread: Double, val everyTicks: Int, val height: Double)

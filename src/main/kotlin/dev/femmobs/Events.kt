@@ -287,7 +287,19 @@ class ScheduleSpec(
     val radius: Int,
     /** Event key to relative chance. */
     val weights: Map<String, Int>,
+    /** Scheduled boss arenas (instances), rolled against [weights]; null when off. */
+    val bossArenas: BossArenaSpec? = null,
 )
+
+/**
+ * The schedule's boss arenas: with relative [chance] (next to the event chances) a boss arena instance opens for
+ * the whole server instead of an event: one of [arenas] (instance type -> relative chance) at [difficulty], with a
+ * [Join] window of [joinSeconds].
+ */
+class BossArenaSpec(val chance: Int, val difficulty: String, val joinSeconds: Int, val arenas: Map<String, Int>)
+
+/** The schedule's roll for boss arenas, next to the event keys. */
+const val BOSS_ARENA_ROLL = "<boss arena>"
 
 fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>, maxRadius: Int): ScheduleSpec {
     val path = "event-schedule"
@@ -304,7 +316,21 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
     val radius = section?.getInt("radius", 30) ?: 30
     require(radius in EventFeature.MIN_RADIUS..maxRadius) { "$path.radius must be between ${EventFeature.MIN_RADIUS} and max-event-radius ($maxRadius)" }
     val enabled = section?.getBoolean("enabled", false) ?: false
-    require(!enabled || weights.isNotEmpty()) { "$path.events needs at least one event with a chance above 0" }
+    // Instance types are checked when one is rolled (instances.yml loads on its own).
+    val arenaSection = section?.getConfigurationSection("boss-arenas")
+    val bossArenas = arenaSection?.takeIf { it.getBoolean("enabled", false) }?.let { a ->
+        val arenas = LinkedHashMap<String, Int>()
+        a.getConfigurationSection("arenas")?.getKeys(false)?.forEach { key ->
+            val weight = a.getInt("arenas.$key")
+            require(weight >= 0) { "$path.boss-arenas.arenas.$key must be 0 or more" }
+            if (weight > 0) arenas[key.lowercase()] = weight
+        }
+        val chance = a.getInt("chance", 35)
+        require(chance >= 0) { "$path.boss-arenas.chance must be 0 or more" }
+        if (chance == 0 || arenas.isEmpty()) null
+        else BossArenaSpec(chance, a.getString("difficulty", "normal")!!.lowercase(), a.getInt("join-seconds", 120).coerceIn(10, 900), arenas)
+    }
+    require(!enabled || weights.isNotEmpty() || bossArenas != null) { "$path.events needs at least one event with a chance above 0 (or boss-arenas on)" }
     return ScheduleSpec(
         enabled = enabled,
         everyMinutes = (section?.getLong("every-minutes", 180) ?: 180).coerceIn(5, 10_080),
@@ -317,6 +343,7 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
         maxDistance = maxDistance,
         radius = radius,
         weights = weights,
+        bossArenas = bossArenas,
     )
 }
 
@@ -389,6 +416,8 @@ class EventFeature(private val plugin: FemMobsPlugin) {
     @Volatile private var scheduleTask: ScheduledTask? = null
     /** When the next automatic event is due (epoch millis); kept in schedule.yml across restarts. */
     @Volatile private var nextScheduledAt = 0L
+    /** The last roll was a boss arena that couldn't open: the next roll (right after) is events only. */
+    @Volatile private var arenaFailed = false
 
     val running: Collection<String> get() = active.values.map { "${it.spec.name}: ${humanTime(it.secondsLeft)} left, ${it.remainingMobs} mobs" }
 
@@ -404,27 +433,59 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         builder.buildFuture()
     }
 
+    /** Running events, scheduled boss arenas, and "all": what /event stop can take. */
+    private val stopSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
+        (listOf("all") + active.keys + plugin.instances.scheduledKeys() + (if (plugin.instances.scheduledRunning()) listOf("arena") else emptyList()))
+            .distinct().filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
+        builder.buildFuture()
+    }
+
+    /** Events and the schedule's boss arenas, for /event schedule now. */
+    private val scheduleSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
+        (plugin.schedule.weights.keys + (plugin.schedule.bossArenas?.arenas?.keys ?: emptySet()))
+            .filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
+        builder.buildFuture()
+    }
+
     fun command(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("event")
-        .executes { ctx -> list(ctx.source.sender); 1 }
+        .executes { ctx -> help(ctx.source.sender); 1 }
+        .then(Commands.literal("help").executes { ctx -> help(ctx.source.sender); 1 })
         .then(Commands.literal("list").executes { ctx -> list(ctx.source.sender); 1 })
         .then(Commands.literal("start").then(Commands.argument("event", StringArgumentType.word()).suggests(eventSuggestions)
+            .executes { ctx -> startCommand(ctx.source.sender, StringArgumentType.getString(ctx, "event"), null) }
             .then(Commands.argument("radius", IntegerArgumentType.integer(MIN_RADIUS, 1000)).executes { ctx ->
-                val sender = ctx.source.sender
-                if (sender !is Player) { sender.say("Only a player can start an event: it happens around you."); return@executes 0 }
-                start(sender, StringArgumentType.getString(ctx, "event"), IntegerArgumentType.getInteger(ctx, "radius"))
-                1
+                startCommand(ctx.source.sender, StringArgumentType.getString(ctx, "event"), IntegerArgumentType.getInteger(ctx, "radius"))
             })))
         .then(Commands.literal("schedule")
             .executes { ctx -> scheduleInfo(ctx.source.sender); 1 }
-            .then(Commands.literal("now").executes { ctx ->
-                ctx.source.sender.say("Starting a scheduled event now (ignores enabled and min-players)...")
-                launchScheduled(ctx.source.sender, 0)
-                1
-            }))
+            .then(Commands.literal("now")
+                .executes { ctx ->
+                    ctx.source.sender.say("Starting a scheduled event now (ignores enabled and min-players)...")
+                    launchScheduled(ctx.source.sender, 0)
+                    1
+                }
+                .then(Commands.argument("what", StringArgumentType.word()).suggests(scheduleSuggestions).executes { ctx ->
+                    forceScheduled(ctx.source.sender, StringArgumentType.getString(ctx, "what").lowercase()); 1
+                })))
         .then(Commands.literal("stop")
             .executes { ctx -> stop(ctx.source.sender, null); 1 }
-            .then(Commands.argument("event", StringArgumentType.word()).suggests(eventSuggestions)
+            .then(Commands.argument("event", StringArgumentType.word()).suggests(stopSuggestions)
                 .executes { ctx -> stop(ctx.source.sender, StringArgumentType.getString(ctx, "event")); 1 }))
+
+    private fun help(sender: CommandSender) {
+        sender.sendMessage(Msg.line("Server events", Msg.Tone.INFO))
+        sender.sendMessage(Msg.command("/event list", "events, what's running, scheduled boss arenas", fill = "/event list"))
+        sender.sendMessage(Msg.command("/event start <event> [radius]", "start one around you (radius ${DEFAULT_RADIUS} if left out)"))
+        sender.sendMessage(Msg.command("/event stop [event|arena|all]", "stop events and scheduled boss arenas (all if left out)", fill = "/event stop "))
+        sender.sendMessage(Msg.command("/event schedule", "the automatic schedule and its chances", fill = "/event schedule"))
+        sender.sendMessage(Msg.command("/event schedule now [event|arena]", "roll a scheduled one now, or start that one", fill = "/event schedule now "))
+    }
+
+    private fun startCommand(sender: CommandSender, eventKey: String, radius: Int?): Int {
+        if (sender !is Player) { sender.say("Only a player can start an event: it happens around you. (/event schedule now <event> picks a spot by itself.)"); return 0 }
+        start(sender, eventKey, radius ?: DEFAULT_RADIUS.coerceAtMost(plugin.maxEventRadius))
+        return 1
+    }
 
     private fun list(sender: CommandSender) {
         val specs = plugin.eventSpecs
@@ -436,6 +497,12 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             sender.sendMessage(Msg.entry(spec.key, "${spec.name} · ${describe(spec)} · $state",
                 "/event start ${spec.key} 25", hover = "Click to fill in /event start ${spec.key} 25",
                 tag = spec.difficulty.label, tagColor = spec.difficulty.color))
+        }
+        val arenas = plugin.instances.scheduledStatus()
+        if (arenas.isNotEmpty()) {
+            sender.sendMessage(Msg.line("Scheduled boss arenas", Msg.Tone.INFO))
+            arenas.forEach { sender.sendMessage(Msg.detail(it)) }
+            sender.sendMessage(Msg.command("/event stop arena", "stop them (players go back)", fill = "/event stop arena"))
         }
     }
 
@@ -482,7 +549,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         if (active.containsKey(spec.key)) return false
         val event = ActiveEvent(spec, center.world, center.x, center.y, center.z, radius, locationText, starter)
         active[spec.key] = event
-        plugin.fights.begin(event.tag, spec.key, spec.name, spec.difficulty, event.world, event.centerX, event.centerZ, radius)
+        plugin.fights.begin(event.tag, spec.key, spec.name, spec.difficulty.name.lowercase(), event.world, event.centerX, event.centerZ, radius)
         broadcast(mini.deserialize(ChatMessages.labeled(spec.messages.start), event.resolver()))
         if (spec.exact) spec.roster.forEach { entry -> repeat(entry.amount!!) { queueSpawn(event, entry.profile) } }
         else repeat(spec.mobs) { queueSpawn(event, spec.pickProfile()) }
@@ -517,7 +584,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
     private fun checkSchedule() {
         val schedule = plugin.schedule
         if (!schedule.enabled || System.currentTimeMillis() < nextScheduledAt) return
-        if (Bukkit.getOnlinePlayers().size < schedule.minPlayers || active.isNotEmpty()) {
+        if (Bukkit.getOnlinePlayers().size < schedule.minPlayers || active.isNotEmpty() || plugin.instances.scheduledRunning()) {
             // Not now: too few players, or something is already running. Look again in 5 minutes.
             nextScheduledAt = System.currentTimeMillis() + 5 * 60_000
             saveNextTime()
@@ -530,29 +597,60 @@ class EventFeature(private val plugin: FemMobsPlugin) {
 
     private fun scheduleInfo(sender: CommandSender) {
         val schedule = plugin.schedule
-        val total = schedule.weights.values.sum().coerceAtLeast(1)
+        val total = (schedule.weights.values.sum() + (schedule.bossArenas?.chance ?: 0)).coerceAtLeast(1)
         val minutes = ((nextScheduledAt - System.currentTimeMillis()) / 60_000).coerceAtLeast(0)
         sender.sendMessage(Msg.line("Automatic events: ${if (schedule.enabled) "enabled" else "disabled (set event-schedule.enabled: true)"}",
             if (schedule.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
         sender.sendMessage(Msg.detail("Every ${schedule.everyMinutes} min (±${schedule.randomMinutes}) · next in about $minutes min · needs ${schedule.minPlayers}+ players"))
         sender.sendMessage(Msg.detail("${schedule.minDistance}-${schedule.maxDistance} blocks from X ${schedule.centerX.roundToInt()}, Z ${schedule.centerZ.roundToInt()} in '${schedule.world}' · radius ${schedule.radius}"))
         sender.sendMessage(Msg.detail("Chances: " + schedule.weights.entries.joinToString(", ") { (key, weight) -> "${plugin.eventSpecs[key]?.name ?: key} ${percent(weight, total)}" }))
+        schedule.bossArenas?.let { a ->
+            val arenaTotal = a.arenas.values.sum().coerceAtLeast(1)
+            sender.sendMessage(Msg.detail("Boss arena ${percent(a.chance, total)} (${a.difficulty}, ${a.joinSeconds} s to join): " +
+                a.arenas.entries.joinToString(", ") { (key, weight) -> "$key ${percent(weight, arenaTotal)}" }))
+        }
         sender.sendMessage(Msg.command("/event schedule now", "start a scheduled event right away", fill = "/event schedule now"))
     }
 
     /** Picks a weighted random event and open ground at a random spot, then starts it with exact coordinates. */
-    private fun launchScheduled(requester: CommandSender?, attempt: Int) {
+    private fun launchScheduled(requester: CommandSender?, attempt: Int, forced: String? = null) {
         val schedule = plugin.schedule
         val world = Bukkit.getWorld(schedule.world)
-        val weights = schedule.weights.filterKeys { it in plugin.eventSpecs }
-        if (world == null || weights.isEmpty()) {
+        val weights = LinkedHashMap(schedule.weights.filterKeys { it in plugin.eventSpecs })
+        // Boss arenas are one more entry in the roll (only the first try: a retry is about finding ground).
+        val arenas = schedule.bossArenas?.takeIf { attempt == 0 && !arenaFailed && forced == null }
+        arenas?.let { weights[BOSS_ARENA_ROLL] = it.chance }
+        arenaFailed = false
+        if ((forced == null && weights.isEmpty()) || (world == null && (forced != null || weights.keys != setOf(BOSS_ARENA_ROLL)))) {
             val reason = if (world == null) "world '${schedule.world}' isn't loaded" else "event-schedule.events has no events"
             plugin.logger.warning("Scheduled event skipped: $reason.")
             requester?.let { plugin.tell(it, "Can't start a scheduled event: $reason.") }
             return
         }
-        var roll = ThreadLocalRandom.current().nextInt(weights.values.sum())
-        val key = weights.entries.first { (_, weight) -> roll -= weight; roll < 0 }.key
+        val key = forced ?: run {
+            var roll = ThreadLocalRandom.current().nextInt(weights.values.sum())
+            weights.entries.first { (_, weight) -> roll -= weight; roll < 0 }.key
+        }
+        if (key == BOSS_ARENA_ROLL && arenas != null) {
+            Bukkit.getGlobalRegionScheduler().execute(plugin) {
+                var pick = ThreadLocalRandom.current().nextInt(arenas.arenas.values.sum())
+                val arena = arenas.arenas.entries.first { (_, weight) -> pick -= weight; pick < 0 }.key
+                val problem = plugin.instances.openScheduled(arena, arenas.difficulty, arenas.joinSeconds)
+                if (problem == null) {
+                    plugin.logger.info("Scheduled boss arena $arena opened (${arenas.joinSeconds} s to join).")
+                    requester?.let { plugin.tell(it, "Opened the boss arena $arena for everyone (${arenas.joinSeconds} s to join).") }
+                    return@execute
+                }
+                // No arena now (instances off, the server's runs are full, ...): an event instead.
+                plugin.logger.warning("Scheduled boss arena $arena skipped ($problem); rolling an event instead.")
+                requester?.let { plugin.tell(it, "Couldn't open the boss arena $arena ($problem); rolling an event instead.") }
+                if (schedule.weights.isEmpty() || world == null) return@execute
+                arenaFailed = true
+                launchScheduled(requester, 0)
+            }
+            return
+        }
+        world ?: return
         val spec = plugin.eventSpecs.getValue(key)
         val random = ThreadLocalRandom.current()
         val angle = random.nextDouble(0.0, Math.PI * 2)
@@ -560,13 +658,13 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         val x = floor(schedule.centerX + cos(angle) * distance).toInt()
         val z = floor(schedule.centerZ + sin(angle) * distance).toInt()
         world.getChunkAtAsync(x shr 4, z shr 4).whenComplete { _, error ->
-            if (error != null) { retryScheduled(requester, attempt, "chunk load failed"); return@whenComplete }
+            if (error != null) { retryScheduled(requester, attempt, "chunk load failed", forced); return@whenComplete }
             Bukkit.getRegionScheduler().execute(plugin, world, x shr 4, z shr 4) {
                 if (plugin.noSpawnZones.blocking(world, x + 0.5, z + 0.5, extra = schedule.radius.toDouble()) != null) {
-                    retryScheduled(requester, attempt, "too close to a no-spawn zone"); return@execute
+                    retryScheduled(requester, attempt, "too close to a no-spawn zone", forced); return@execute
                 }
                 val y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
-                if (!canStandOn(world, x, y, z)) { retryScheduled(requester, attempt, "no open ground (water or lava)"); return@execute }
+                if (!canStandOn(world, x, y, z)) { retryScheduled(requester, attempt, "no open ground (water or lava)", forced); return@execute }
                 val center = Location(world, x + 0.5, y + 1.0, z + 0.5)
                 val biome = runCatching { center.block.biome.key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) } }.getOrDefault("")
                 val locationText = "X $x, Z $z" + if (biome.isNotEmpty()) " ($biome)" else ""
@@ -579,18 +677,57 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         }
     }
 
-    private fun retryScheduled(requester: CommandSender?, attempt: Int, reason: String) {
-        if (attempt < 12) { launchScheduled(requester, attempt + 1); return }
+    /** /event schedule now <what>: that event at a scheduled spot, or that boss arena opened for everyone. */
+    private fun forceScheduled(sender: CommandSender, what: String) {
+        if (what in plugin.eventSpecs) {
+            sender.say("Starting ${plugin.eventSpecs.getValue(what).name} at a scheduled spot...")
+            launchScheduled(sender, 0, what)
+            return
+        }
+        val arenas = plugin.schedule.bossArenas
+        Bukkit.getGlobalRegionScheduler().execute(plugin) {
+            val join = arenas?.joinSeconds ?: 120
+            val problem = plugin.instances.openScheduled(what, arenas?.difficulty ?: "normal", join)
+            plugin.tell(sender, if (problem == null) "Opened the boss arena $what for everyone ($join s to join)."
+                else "Can't start '$what': it's no event, and as a boss arena: $problem.")
+        }
+    }
+
+    private fun retryScheduled(requester: CommandSender?, attempt: Int, reason: String, forced: String? = null) {
+        if (attempt < 12) { launchScheduled(requester, attempt + 1, forced); return }
         plugin.logger.warning("Scheduled event skipped: couldn't find open ground after 12 tries ($reason).")
         requester?.let { plugin.tell(it, "Couldn't find open ground for a scheduled event after 12 tries.") }
     }
 
+    /**
+     * Stops events and the schedule's boss arenas (they're started the same way). [eventKey] null or "all" = all
+     * of them, "arena" = the boss arenas only, else that event or that arena type.
+     */
     fun stop(sender: CommandSender, eventKey: String?) {
         Bukkit.getGlobalRegionScheduler().execute(plugin) {
-            val targets = if (eventKey == null) active.values.toList() else listOfNotNull(active[eventKey.lowercase()])
-            if (targets.isEmpty()) { plugin.tell(sender, if (eventKey == null) "No events are running." else "'$eventKey' isn't running."); return@execute }
+            val key = eventKey?.lowercase()?.takeIf { it != "all" }
+            val targets = when (key) {
+                null -> active.values.toList()
+                "arena", "arenas" -> emptyList()
+                else -> listOfNotNull(active[key])
+            }
             targets.forEach { end(it, EndReason.STOPPED) }
-            plugin.tell(sender, "Stopped ${targets.joinToString(", ") { it.spec.name }} and removed their mobs.")
+            val arenas = when {
+                key == null || key == "arena" || key == "arenas" -> plugin.instances.stopScheduled(null)
+                targets.isEmpty() -> plugin.instances.stopScheduled(key)
+                else -> emptyList()
+            }
+            val names = targets.map { it.spec.name } + arenas
+            if (names.isEmpty()) {
+                plugin.tell(sender, when (key) {
+                    null -> "No events or scheduled boss arenas are running."
+                    "arena", "arenas" -> "No scheduled boss arenas are running."
+                    else -> "'$eventKey' isn't running. Running: ${(active.keys + plugin.instances.scheduledKeys()).joinToString(", ").ifEmpty { "nothing" }}."
+                })
+                return@execute
+            }
+            plugin.tell(sender, "Stopped ${names.joinToString(", ")}." + (if (targets.isNotEmpty()) " Their mobs are removed." else "") +
+                (if (arenas.isNotEmpty()) " Players in a boss arena are sent back." else ""))
         }
     }
 
@@ -822,7 +959,25 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         event.active = false
         event.task?.cancel()
         active.remove(event.spec.key, event)
-        event.alive.toList().forEach { id -> Bukkit.getEntity(id)?.let { it.scheduler.run(plugin, { _ -> it.remove() }, null) } }
+        // Counted before they're removed (the report's mobs-left used to be read after, so always 0).
+        val left = event.remainingMobs
+        // Out of time with mobs left: say which ones, and where, so a mob nobody could find shows up in the log.
+        if (reason == EndReason.TIME && event.spec.mode == EventMode.FIXED && event.alive.isNotEmpty()) {
+            val names = event.alive.groupingBy { event.profileOf[it] ?: "unknown" }.eachCount()
+            plugin.logger.info("${event.spec.name} ran out of time with ${event.alive.size} mob(s) left: ${names.entries.joinToString(", ") { "${it.value}x ${it.key}" }}" +
+                (if (event.pending.get() > 0) ", ${event.pending.get()} still spawning" else "") + ".")
+        }
+        event.alive.toList().forEach { id ->
+            val entity = Bukkit.getEntity(id)
+            if (entity == null) { if (reason == EndReason.TIME) plugin.logger.info("  ${event.spec.key}: mob $id wasn't loaded (gone without dying, or in an unloaded chunk)."); return@forEach }
+            entity.scheduler.run(plugin, { _ ->
+                if (reason == EndReason.TIME) entity.location.let { l ->
+                    plugin.logger.info("  ${event.spec.key}: ${plugin.profileOf(entity)?.key ?: entity.type.name.lowercase()} at ${l.blockX} ${l.blockY} ${l.blockZ} " +
+                        "(${l.distance(Location(l.world, event.centerX, l.y, event.centerZ)).roundToInt()} blocks from the center)")
+                }
+                entity.remove()
+            }, null)
+        }
         event.alive.clear()
         hideBar(event)
         val messages = event.spec.messages
@@ -840,7 +995,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         // Rewards only for a won event: cleared, or survived to the end in keep-population mode.
         val won = reason == EndReason.CLEARED || (reason == EndReason.TIME && event.spec.mode == EventMode.KEEP_POPULATION)
         plugin.fights.finish(event.tag, reason.name.lowercase(), won, event.scaledFor, event.bossHealth, event.mobScale,
-            event.spawned.get(), event.remainingMobs, event.kills.mapValues { it.value.get() })
+            event.spawned.get(), left, event.kills.mapValues { it.value.get() })
         if (won) giveRewards(event)?.let { line = line.append(it) }
         scheduleDropCleanup(event)?.let { line = line.append(it) }
         broadcast(line)
@@ -854,23 +1009,7 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             return if (event.participants.isEmpty()) null else mini.deserialize(event.spec.messages.rewardsSolo,
                 event.resolver(Placeholder.unparsed("min", rewards.minPlayers.toString())))
         }
-        val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-        /** Runs the commands for [player]; returns what they got, for their private reward message. */
-        fun run(commands: List<String>, player: Player): List<String> = commands.mapNotNull { template ->
-            val command = rewardCommand(template.replace("<player>", player.name))
-            // A console-like sender that captures what the command printed, so a failing give shows up in the log.
-            val feedback = mutableListOf<String>()
-            val sender = Bukkit.createCommandSender { feedback += plain.serialize(it) }
-            val found = runCatching { Bukkit.dispatchCommand(sender, command) }
-                .onSuccess { found ->
-                    val output = feedback.joinToString(" | ").ifEmpty { "no output" }
-                    if (found) plugin.logger.info("Reward for ${player.name}: /$command -> $output")
-                    else plugin.logger.warning("Reward command not found: /$command")
-                }
-                .onFailure { plugin.logger.log(Level.WARNING, "Reward command failed: /$command", it) }
-                .getOrDefault(false)
-            if (found) describeReward(command) else null
-        }
+        fun run(commands: List<String>, player: Player): List<String> = RewardCommands.run(plugin, commands, player)
         val topId = event.kills.entries.filter { event.participants.containsKey(it.key) }.maxByOrNull { it.value.get() }?.key
         val top = topId?.let(Bukkit::getPlayer)
         for (player in online) {
@@ -886,36 +1025,6 @@ class EventFeature(private val plugin: FemMobsPlugin) {
             Placeholder.unparsed("count", online.size.toString()),
             Placeholder.unparsed("player", top?.name ?: event.killerNames[topId] ?: "nobody"),
         ))
-    }
-
-    /**
-     * A short text for a reward command (`give <p> minecraft:emerald 4` -> "4x Emerald", `xp add <p> 3 levels`
-     * -> "3 XP levels"), or null for commands it can't describe, which are left out of the player's message.
-     */
-    private fun describeReward(command: String): String? {
-        val args = command.removePrefix("minecraft:").split(' ').filter { it.isNotEmpty() }
-        return when (args.firstOrNull()?.lowercase()) {
-            "give" -> {
-                val id = args.getOrNull(2)?.substringBefore('[')?.substringBefore('{')?.substringAfter(':') ?: return null
-                val name = id.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
-                "${args.getOrNull(3)?.toIntOrNull() ?: 1}x $name"
-            }
-            "xp", "experience" -> {
-                if (args.getOrNull(1)?.lowercase() != "add") return null
-                val amount = args.getOrNull(3)?.toIntOrNull() ?: return null
-                if (args.getOrNull(4)?.lowercase() == "levels") "$amount XP level${if (amount == 1) "" else "s"}" else "$amount XP"
-            }
-            else -> null
-        }
-    }
-
-    /**
-     * Bare `give`/`xp` run the vanilla commands: the reward lines use vanilla syntax (`xp add ... levels`), and
-     * plugins like EssentialsX or CMI replace those commands with their own syntax, so the rewards silently failed.
-     */
-    private fun rewardCommand(command: String): String {
-        val verb = command.substringBefore(' ').lowercase()
-        return if (verb in VANILLA_REWARD_VERBS) "minecraft:$command" else command
     }
 
     /** Schedules removal of the regular mobs' leftover drops; returns the part for the end line. */
@@ -1037,8 +1146,9 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         const val EVENT_TAG_PREFIX = "femmobs_"
         /** Marks items dropped by regular event mobs (removed after the event). */
         const val DROP_TAG = "femmobs.event_drop"
-        private val VANILLA_REWARD_VERBS = setOf("give", "xp", "experience", "effect")
         const val MIN_RADIUS = 5
+        /** /event start without a radius. */
+        const val DEFAULT_RADIUS = 25
         private const val MIN_DISTANCE_FROM_CENTER = 3.0
         private const val MIN_DISTANCE_FROM_PLAYERS = 3.0
         private const val MAX_SPAWN_ATTEMPTS = 10
@@ -1060,5 +1170,76 @@ class EventFeature(private val plugin: FemMobsPlugin) {
 
         /** "2.7%" with one decimal (weights are relative, so integer division would show 2% as 1%). */
         fun percent(weight: Int, total: Int) = "%.1f%%".format(java.util.Locale.ROOT, weight * 100.0 / total.coerceAtLeast(1))
+    }
+}
+
+/** Console reward commands shared by events and instances. */
+object RewardCommands {
+    private val VANILLA_REWARD_VERBS = setOf("give", "xp", "experience", "effect")
+    private val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+
+    /**
+     * Runs [commands] (with `<player>` replaced) for [player] on the global region; returns what they got, for
+     * their private reward message. Each command's output is logged, so a failing give shows up.
+     */
+    fun run(plugin: FemMobsPlugin, commands: List<String>, player: Player, scale: Double = 1.0): List<String> = commands.mapNotNull { template ->
+        val command = scaled(vanilla(template.replace("<player>", player.name)), scale)
+        val feedback = mutableListOf<String>()
+        val sender = Bukkit.createCommandSender { feedback += plain.serialize(it) }
+        val found = runCatching { Bukkit.dispatchCommand(sender, command) }
+            .onSuccess { found ->
+                val output = feedback.joinToString(" | ").ifEmpty { "no output" }
+                if (found) plugin.logger.info("Reward for ${player.name}: /$command -> $output")
+                else plugin.logger.warning("Reward command not found: /$command")
+            }
+            .onFailure { plugin.logger.log(Level.WARNING, "Reward command failed: /$command", it) }
+            .getOrDefault(false)
+        if (found) describe(command) else null
+    }
+
+    /** Multiplies the amount of a give or `xp add` command (at least 1); other commands are left as they are. */
+    fun scaled(command: String, scale: Double): String {
+        if (scale == 1.0) return command
+        val args = command.split(' ').toMutableList()
+        val verb = args.firstOrNull()?.removePrefix("minecraft:")?.lowercase()
+        val index = when {
+            verb == "give" -> 3
+            (verb == "xp" || verb == "experience") && args.getOrNull(1)?.lowercase() == "add" -> 3
+            else -> return command
+        }
+        if (verb == "give" && args.size == 3) args += "1"
+        val amount = args.getOrNull(index)?.toIntOrNull() ?: return command
+        args[index] = Math.round(amount * scale).toInt().coerceAtLeast(1).toString()
+        return args.joinToString(" ")
+    }
+
+    /**
+     * Bare `give`/`xp` run the vanilla commands: the reward lines use vanilla syntax (`xp add ... levels`), and
+     * plugins like EssentialsX or CMI replace those commands with their own syntax, so the rewards silently failed.
+     */
+    fun vanilla(command: String): String {
+        val verb = command.substringBefore(' ').lowercase()
+        return if (verb in VANILLA_REWARD_VERBS) "minecraft:$command" else command
+    }
+
+    /**
+     * A short text for a reward command (`give <p> minecraft:emerald 4` -> "4x Emerald", `xp add <p> 3 levels`
+     * -> "3 XP levels"), or null for commands it can't describe, which are left out of the player's message.
+     */
+    fun describe(command: String): String? {
+        val args = command.removePrefix("minecraft:").split(' ').filter { it.isNotEmpty() }
+        return when (args.firstOrNull()?.lowercase()) {
+            "give" -> {
+                val id = args.getOrNull(2)?.substringBefore('[')?.substringBefore('{')?.substringAfter(':') ?: return null
+                val name = id.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+                "${args.getOrNull(3)?.toIntOrNull() ?: 1}x $name"
+            }
+            "xp", "experience" -> {
+                if (args.getOrNull(1)?.lowercase() != "add") return null
+                val amount = args.getOrNull(3)?.toIntOrNull() ?: return null
+                if (args.getOrNull(4)?.lowercase() == "levels") "$amount XP level${if (amount == 1) "" else "s"}" else "$amount XP"
+            }
+            else -> null
+        }
     }
 }

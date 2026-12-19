@@ -1,7 +1,7 @@
 # Every profile under `mobs` can be used in any event, and spawned on its own from
 # /femmobs gui -> Spawn mobs or /mob <mob>.
 # After editing this file, run /femmobs reload.
-config-version: 37
+config-version: 40
 
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
@@ -15,6 +15,9 @@ mobs:
   grunt:
     # Bukkit EntityType, for example ZOMBIE, SKELETON, or WITHER_SKELETON.
     entity-type: ZOMBIE
+    # Its player-style body when mob-bodies is on: a skin texture in the resource pack (body-slim: thin arms,
+    # body-scale: bigger or smaller than the mob).
+    body: femmobs:entity/body/grunt
     name: "Forsaken Grunt"
     # Use a named Adventure color (gold, dark_red, gray, etc.) or a hex color such as '#ff8800'.
     name-color: dark_gray
@@ -81,6 +84,8 @@ mobs:
 
   archer:
     entity-type: SKELETON
+    body: femmobs:entity/body/archer
+    body-slim: true
     name: "Forsaken Archer"
     name-color: green
     name-visible: true
@@ -124,6 +129,7 @@ mobs:
 
   ravager:
     entity-type: VINDICATOR
+    body: femmobs:entity/body/ravager
     name: "Forsaken Ravager"
     name-color: dark_red
     name-visible: true
@@ -164,6 +170,7 @@ mobs:
 
   dreadbound:
     entity-type: HUSK
+    body: femmobs:entity/body/dreadbound
     name: "The Dreadbound"
     name-color: dark_purple
     name-visible: true
@@ -214,6 +221,7 @@ mobs:
   # The Forsaken warlord: commands the grunts, bashes and charges, and rallies guards when hurt.
   champion:
     entity-type: WITHER_SKELETON
+    body: femmobs:entity/body/champion
     name: "The Forsaken Champion"
     name-color: gold
     name-visible: true
@@ -280,6 +288,7 @@ mobs:
 
   forsaken_guard:
     entity-type: ZOMBIE
+    body: femmobs:entity/body/forsaken_guard
     name: "Forsaken Guard"
     name-color: gold
     name-visible: true
@@ -330,6 +339,7 @@ mobs:
   # `color: '#RRGGBB'`; blocks can be worn as helmets; glow-color colors the glowing outline (Paper only).
   molten_warden:
     entity-type: HUSK
+    body: femmobs:entity/body/molten_warden
     name: "The Molten Warden"
     name-color: gold
     name-visible: true
@@ -391,6 +401,8 @@ mobs:
 
   molten_spawn:
     entity-type: MAGMA_CUBE
+    # Particles around it all the time: this mob isn't human-shaped, so it can't have a body (mob-bodies).
+    aura: { particles: [lava, smoke], count: 2, spread: 0.35, every-ticks: 6, height: 0.4 }
     name: "Molten Spawn"
     name-color: red
     name-visible: false
@@ -409,6 +421,7 @@ mobs:
   # Molten Warden's escort: fire-proof husks with burning axes, and blazes.
   cinder_thrall:
     entity-type: HUSK
+    body: femmobs:entity/body/cinder_thrall
     name: "Cinder Thrall"
     name-color: red
     name-visible: true
@@ -443,6 +456,7 @@ mobs:
 
   ember_blaze:
     entity-type: BLAZE
+    aura: { particles: [flame, small_flame], count: 3, spread: 0.45, every-ticks: 4, height: 1.0 }
     name: "Ember Blaze"
     name-color: gold
     name-visible: true
@@ -458,6 +472,7 @@ mobs:
 
   cosmic_wraith:
     entity-type: WITHER_SKELETON
+    body: femmobs:entity/body/cosmic_wraith
     name: "The Cosmic Wraith"
     name-color: light_purple
     name-visible: true
@@ -519,6 +534,7 @@ mobs:
 
   cosmic_shade:
     entity-type: WITHER_SKELETON
+    body: femmobs:entity/body/cosmic_shade
     name: "Cosmic Shade"
     name-color: dark_purple
     name-visible: true
@@ -548,6 +564,8 @@ mobs:
   # Cosmic Wraith's escort: archers from the void (the shades are its summons and escort too).
   astral_archer:
     entity-type: SKELETON
+    body: femmobs:entity/body/astral_archer
+    body-slim: true
     name: "Astral Archer"
     name-color: light_purple
     name-visible: true
@@ -581,6 +599,7 @@ mobs:
   # Reaper: a scythe-wielding skeleton that withers and drains the fight out of players.
   hollow_reaper:
     entity-type: SKELETON
+    body: femmobs:entity/body/hollow_reaper
     name: "The Hollow Reaper"
     name-color: dark_gray
     name-visible: true
@@ -642,6 +661,9 @@ mobs:
 
   lost_soul:
     entity-type: VEX
+    body: femmobs:entity/body/lost_soul
+    body-slim: true
+    body-scale: 0.7
     name: "Lost Soul"
     name-color: gray
     name-visible: false
@@ -659,6 +681,7 @@ mobs:
   # Hollow Reaper's escort: the restless dead and grave archers.
   restless_dead:
     entity-type: ZOMBIE
+    body: femmobs:entity/body/restless_dead
     name: "Restless Dead"
     name-color: gray
     name-visible: true
@@ -693,6 +716,8 @@ mobs:
 
   grave_archer:
     entity-type: SKELETON
+    body: femmobs:entity/body/grave_archer
+    body-slim: true
     name: "Grave Archer"
     name-color: dark_gray
     name-visible: true
@@ -728,6 +753,7 @@ mobs:
   # Frost: a huge, slow stray with an axe that freezes and slows everyone near it.
   frost_jarl:
     entity-type: STRAY
+    body: femmobs:entity/body/frost_jarl
     name: "The Frost Jarl"
     name-color: aqua
     name-visible: true
@@ -785,6 +811,8 @@ mobs:
 
   frost_wisp:
     entity-type: STRAY
+    body: femmobs:entity/body/frost_wisp
+    body-slim: true
     name: "Frost Wisp"
     name-color: aqua
     name-visible: true
@@ -813,6 +841,7 @@ mobs:
   # Frost Jarl's escort: frozen thralls with axes (the wisps are its archers).
   frozen_thrall:
     entity-type: ZOMBIE
+    body: femmobs:entity/body/frozen_thrall
     name: "Frozen Thrall"
     name-color: aqua
     name-visible: true
@@ -847,6 +876,7 @@ mobs:
   # Storm: a fast duelist with a blade that calls lightning and dashes behind its target.
   storm_ronin:
     entity-type: ZOMBIE
+    body: femmobs:entity/body/storm_ronin
     name: "The Storm Ronin"
     name-color: yellow
     name-visible: true
@@ -906,6 +936,7 @@ mobs:
   # Storm Ronin's escort and summons: fast disciples and breezes that blast players with wind.
   storm_disciple:
     entity-type: ZOMBIE
+    body: femmobs:entity/body/storm_disciple
     name: "Storm Disciple"
     name-color: yellow
     name-visible: true
@@ -941,6 +972,7 @@ mobs:
 
   storm_breeze:
     entity-type: BREEZE
+    aura: { particles: [electric_spark, cloud], count: 3, spread: 0.5, every-ticks: 4, height: 0.8 }
     name: "Storm Breeze"
     name-color: yellow
     name-visible: true
@@ -957,6 +989,7 @@ mobs:
   # Venom: a fast assassin that poisons, pounces behind its target and vanishes when hurt.
   venom_stalker:
     entity-type: BOGGED
+    body: femmobs:entity/body/venom_stalker
     name: "The Venom Stalker"
     name-color: dark_green
     name-visible: true
@@ -1020,6 +1053,7 @@ mobs:
 
   venom_spider:
     entity-type: CAVE_SPIDER
+    aura: { particles: [item_slime, spore_blossom_air], count: 2, spread: 0.4, every-ticks: 5, height: 0.3 }
     name: "Venom Spider"
     name-color: dark_green
     name-visible: false
@@ -1037,6 +1071,7 @@ mobs:
   # Venom Stalker's escort: bogged archers (poison arrows) and blighted husks (hunger).
   venom_bogged:
     entity-type: BOGGED
+    body: femmobs:entity/body/venom_bogged
     name: "Venom Bogged"
     name-color: dark_green
     name-visible: true
@@ -1064,6 +1099,7 @@ mobs:
 
   blighted_husk:
     entity-type: HUSK
+    body: femmobs:entity/body/blighted_husk
     name: "Blighted Husk"
     name-color: green
     name-visible: true
@@ -1131,6 +1167,13 @@ event-scaling:
 # They need the server resource pack built by FemItems with the femmobs: content pack (FemMobs tools/looks);
 # without it players see missing-texture cubes, so keep this false until that pack is live.
 mob-looks:
+  enabled: false
+
+# Player-style bodies for the human-shaped mobs (body: on each mob above): the real mob is hidden and a figure with
+# its own skin and the mob's gear stands in its place, so they don't look like zombies or skeletons in armour. The
+# skins are in the resource pack (FemMobs tools/bodies, copied into FemItems' resourcepack/include/), so turn this on
+# once the pack has them. Hits on the body go to the mob; the mob's AI, drops and abilities don't change.
+mob-bodies:
   enabled: false
 
 # Who gets a boss's custom drops (FemItems items: its weapon, gear, platinum), for bosses and the boss of an event
@@ -1460,19 +1503,40 @@ event-schedule:
   max-distance: 500
   radius: 30
   # Relative chances (they don't have to add up to 100). 0 or leaving an event out = never scheduled.
+  # The open-world boss battles are 0: scheduled bosses come as boss arenas (below) instead. Give one a chance
+  # above 0 to schedule it out in the world again (/event start works for them either way).
   events:
     grunt_invasion: 25
     archer_invasion: 20
     invasion: 12
     ravager_invasion: 10
     dreadbound_battle: 8
-    champion_battle: 5
-    molten_warden_battle: 5
-    cosmic_wraith_battle: 5
-    reaper_battle: 5
-    frost_battle: 5
-    storm_battle: 5
-    venom_battle: 5
+    champion_battle: 0
+    molten_warden_battle: 0
+    cosmic_wraith_battle: 0
+    reaper_battle: 0
+    frost_battle: 0
+    storm_battle: 0
+    venom_battle: 0
+  # Scheduled bosses: with this chance (relative to the events above) the schedule opens a boss arena from
+  # instances.yml for the whole server instead of an event. A chat line with a [Join] button goes to everyone;
+  # after join-seconds, whoever joined is taken into the arena (nobody joined = it closes). It doesn't start or
+  # wait for the arena's key cooldown. Needs Paper (not Folia); if an arena can't open, an event is rolled.
+  boss-arenas:
+    enabled: true
+    chance: 35
+    # A difficulty from instances.yml (easy, normal, hard, nightmare).
+    difficulty: normal
+    join-seconds: 120
+    # Instance types (arenas with a boss) and their relative chances.
+    arenas:
+      champion_arena: 1
+      molten_arena: 1
+      cosmic_arena: 1
+      reaper_arena: 1
+      frost_arena: 1
+      storm_arena: 1
+      venom_arena: 1
 
 # ---------------------------------------------------------------- structure respawns
 # Mobs come back to structures (woodland mansions, strongholds, ...) when a player walks in, so every
@@ -1500,9 +1564,12 @@ structures:
   min-tps: 17
   # false: structure mobs never glow, even FemMobs mobs that glow in events (it would show them through walls).
   glowing: false
-  # Vanilla mobs only by default: each structure keeps the kind of mobs that belong there, including ones vanilla
-  # never brings back once they're killed (mansion illagers, elder guardians, shulkers, piglin brutes). Any
-  # FemMobs profile from 'mobs' above can be added to a type's mobs (e.g. `grunt: 2`).
+  # Each structure keeps the kind of mobs that belong there, including ones vanilla never brings back once they're
+  # killed (mansion illagers, elder guardians, shulkers, piglin brutes). Where they fit, a few FemMobs minions mix
+  # in (about 1 in 6-8): Restless Dead and Grave Archers in strongholds, ancient cities and trail ruins, Blighted
+  # Husks in temples, Frozen Thralls in igloos, Venom Spiders in mineshafts, Cinder Thralls at ruined portals.
+  # They're tougher than the vanilla mob they replace, so the totals and max-alive stay as they were. Any FemMobs
+  # profile from 'mobs' above can be added to a type's mobs (e.g. `grunt: 2`).
   types:
     mansion:
       enabled: true
@@ -1569,10 +1636,13 @@ structures:
       clear-percent: 80
       max-alive: 8
       extra-per-player: 2
+      # Old dungeon corridors: a few Restless Dead and Grave Archers among the silverfish and skeletons.
       mobs:
-        silverfish: 3
-        zombie: 2
-        skeleton: 2
+        silverfish: 4
+        zombie: 3
+        skeleton: 3
+        restless_dead: 1
+        grave_archer: 1
     temple:
       enabled: true
       name: Temple
@@ -1585,6 +1655,7 @@ structures:
       mobs:
         husk: 3
         skeleton: 2
+        blighted_husk: 1
     ancient_city:
       enabled: true
       name: Ancient City
@@ -1597,6 +1668,7 @@ structures:
       mobs:
         skeleton: 3
         stray: 2
+        grave_archer: 1
     igloo:
       enabled: true
       name: Igloo
@@ -1607,7 +1679,8 @@ structures:
       max-alive: 4
       extra-per-player: 1
       mobs:
-        stray: 1
+        stray: 3
+        frozen_thrall: 1
     mineshaft:
       enabled: true
       name: Abandoned Mineshaft
@@ -1621,6 +1694,7 @@ structures:
         zombie: 3
         skeleton: 2
         cave_spider: 2
+        venom_spider: 1
     trail_ruins:
       enabled: true
       name: Trail Ruins
@@ -1633,6 +1707,7 @@ structures:
       mobs:
         husk: 3
         skeleton: 2
+        restless_dead: 1
     shipwreck:
       enabled: true
       name: Shipwreck
@@ -1659,6 +1734,7 @@ structures:
       mobs:
         zombified_piglin: 2
         piglin: 2
+        cinder_thrall: 1
     # Left out on purpose: villages, pillager outposts, witch huts, fortresses, ocean ruins and trial chambers
     # (vanilla already brings their mobs back, by natural spawning or spawners). Add any of them like the above.
 

@@ -79,3 +79,102 @@ structures:
 # Mob stacking (mob-stacking: in config.yml). The name above a stack. <count>, <mob> (the mob's own name).
 stacking:
   name: "<gold>x<count></gold> <mob>"
+
+# Instances (arenas, dungeons, mazes): every text players see. Which optional ones are sent is switched in
+# instances.yml (notifications:). "" also turns a line off. Lines sent to one player get the prefix.
+# Placeholders everywhere in a run: <type> (its name), <difficulty> (the difficulty's label), <id>.
+# A type can have its own texts under instances.types.<type> (anything it doesn't set comes from here).
+instances:
+  # --- Starting a run
+  # Using a key for a type with several difficulties. The buttons follow, one per difficulty.
+  choose-difficulty: "<gray>Pick a difficulty for <white><type></white>:</gray>"
+  difficulty-button: "<dark_gray>[</dark_gray><difficulty><dark_gray>]</dark_gray>"
+  no-choice: "<red>That choice has expired. Use the key again.</red>"
+  choice-expired: "<gray>You didn't pick a difficulty for <white><type></white>; your key is back.</gray>"
+  # The join window. <player> = who used the key, <seconds> = until it starts. The [Join] button follows.
+  lobby-open: "<gold>⚔ <white><player></white> is opening <white><type></white> (<difficulty>), starting in <white><seconds>s</white>.</gold>"
+  join-button: "<green><bold>[Join]</bold></green>"
+  # To the player who opened it (instead of the [Join] line), followed by the start-button.
+  lobby-leader: "<gray>Opening <white><type></white> (<difficulty>): others nearby can join for <white><seconds>s</white>.</gray>"
+  start-button: "<green><bold>[Start now]</bold></green>"
+  # The boss bar counting down to the teleport, for everyone who'll go in. <seconds>.
+  lobby-bar: "<gold>⚔ <type></gold> <gray>(</gray><difficulty><gray>) · teleporting in</gray> <white><seconds>s</white>"
+  joined: "<gray>You'll go into <white><type></white> in <white><seconds>s</white>.</gray>"
+  no-lobby: "<red>That run has already started or was cancelled.</red>"
+  lobby-full: "<red>That run is full.</red>"
+  already-in: "<red>You're already in a run (or waiting for one).</red>"
+  # <time> = how long until it can be opened again.
+  cooldown: "<red><type> is recharging: <white><time></white> left.</red>"
+  full: "<red>Too many runs are going on right now. Try again soon.</red>"
+  unavailable: "<red>Instances aren't available right now.</red>"
+  unknown-type: "<red>This key opens '<type>', which doesn't exist anymore.</red>"
+  failed-to-build: "<red>Something went wrong building the run. You got your key back.</red>"
+  # Arriving. <time> = the time limit (or no-time-limit).
+  enter-title: "<gradient:#ff7eb6:#c084fc><type></gradient>"
+  enter-subtitle: "<difficulty> <gray>· <time></gray>"
+  # A rolling arena (pool: in instances.yml) picked what you'll fight. <pool> = its name (The Pit), <type> = the
+  # arena it rolled, <boss> = that arena's boss.
+  arena-roll: "<gold>🎲 <white><pool></white> rolled <white><boss></white>: welcome to <white><type></white>!</gold>"
+  # A scheduled boss arena (event-schedule.boss-arenas in config.yml), to the whole server; the [Join] button
+  # (join-button) follows. <boss>, <type> = the arena, <difficulty>, <seconds> = until it starts.
+  scheduled-open: "<dark_red><bold>☠ <boss></bold></dark_red> <gold>has risen in <white><type></white> (<difficulty>)! The arena opens in <white><seconds>s</white>, anyone can join.</gold>"
+  # Nobody clicked [Join] in time (to the whole server; empty = say nothing). <boss>, <type>.
+  scheduled-nobody: "<gray>Nobody answered the call; <white><boss></white> waits in its arena for another day.</gray>"
+  # To the players who joined, when the arena couldn't be built.
+  scheduled-failed: "<red>Something went wrong building the boss arena. Sorry!</red>"
+  enter-chat: "<gray>Entered <white><type></white> (<difficulty>). Time limit: <white><time></white>. <dark_gray>/instance leave to give up.</dark_gray></gray>"
+  no-time-limit: "no time limit"
+
+  # --- During a run
+  # Boss bar. <status> is one of the status texts below, <mobs> = mobs alive, <time> = time left.
+  bar: "<gold>⚔ <type></gold> <gray>(</gray><difficulty><gray>) ·</gray> <white><status></white> <gray>·</gray> <red><mobs> mobs</red> <gray>·</gray> <white><time></white>"
+  status-ready: "get ready"
+  # <wave>, <waves>
+  status-wave: "wave <wave>/<waves>"
+  status-boss: "<dark_red>boss</dark_red>"
+  # <rooms> = rooms entered, <total>
+  status-rooms: "<rooms>/<total> rooms"
+  status-maze: "find the exit"
+  # Arena waves. <wave>, <waves>.
+  wave-start: "<gold>⚔ Wave <white><wave></white>/<white><waves></white>!</gold>"
+  wave-cleared: "<green>Wave cleared. The next one is coming…</green>"
+  # <mob> = the boss's name.
+  boss: "<dark_red><bold>☠ <mob></bold> has appeared!</dark_red>"
+  # <mob>, <killer> (who landed the last hit).
+  boss-defeated: "<gold>☠ <white><mob></white> was defeated by <white><killer></white>!</gold>"
+  # After a death. <lives> = respawns left.
+  lives: "<gray>Lives left: <white><lives></white></gray>"
+  last-life: "<red>This is your last life!</red>"
+  out: "<gray>You're out of lives and back where you started.</gray>"
+  left: "<gray>You left <white><type></white>.</gray>"
+  not-in: "<red>You're not in a run.</red>"
+
+  # --- Cleared
+  clear-title: "<green>Cleared!</green>"
+  # <seconds> = until everyone is sent back.
+  clear-subtitle: "<gray>Back in <white><seconds>s</white> · loot the chests</gray>"
+  # To the players inside. <time> = how long it took, <players>, <player>/<kills> = top killer, <seconds>.
+  clear-chat: "<green>✔ <white><type></white> (<difficulty>) cleared in <white><time></white>!</green> <gray>Top killer: <white><player></white> (<kills>)</gray>"
+  # To the whole server (switched on with clear-broadcast in instances.yml), same placeholders.
+  clear-broadcast: "<gold>⚔ <white><players></white> cleared <white><type></white> (<difficulty>) in <white><time></white>!</gold>"
+  # Boss bar while waiting to go back. <seconds>.
+  bar-cleared: "<green>✔ <type> cleared</green> <gray>· back in <white><seconds>s</white></gray>"
+  # Each player's own rewards. <items> = what they got (e.g. "3x Diamond, 6 XP levels").
+  rewards: "<gold>🎁</gold> <gray>Your reward for <white><type></white> (<difficulty>): <white><items></white></gray>"
+  # After each of the top killer's extra rewards in <items>; <items> here is that one reward. Plain text (no tags).
+  top-killer-suffix: "<items> (top killer)"
+
+  # --- Failed (to the players in the run)
+  fail-time: "<red>Time's up! <type> failed.</red>"
+  fail-everyone-out: "<red><type> failed: nobody is left inside.</red>"
+  fail-stopped: "<red><type> was stopped by an admin.</red>"
+  # To the whole server when a run fails (fail-broadcast in instances.yml). <players>.
+  fail-broadcast: "<gray>⚔ <white><players></white> failed <white><type></white> (<difficulty>).</gray>"
+
+  # --- Keys
+  # A boss dropped a key. <mob>, <type>, <difficulty>.
+  key-dropped: "<gold>🗝 <white><mob></white> dropped a <white><type></white> key (<difficulty>)!</gold>"
+  types:
+    molten_forge:
+      clear-title: "<gold>The forge goes cold.</gold>"
+      boss: "<gold><bold>🔥 <mob></bold> rises from the magma!</gold>"

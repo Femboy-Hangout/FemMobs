@@ -4,7 +4,7 @@ FemMobs is a Paper and Folia 26.3 plugin (Kotlin, Java 25) for custom mobs, boss
 
 - **Mob profiles**: custom mobs with their own stats, gear, effects and looks.
 - **Bosses**: abilities, minion waves, health bars, fight reports, and loot that goes to the player who did the most damage.
-- **Server events**: invasions and boss battles around a spot, started by hand or on a schedule. Each has announcements, a boss bar, a leaderboard and rewards.
+- **Server events**: invasions and boss battles around a spot, started by hand or on a schedule (scheduled bosses open a boss arena players can join). Each has announcements, a boss bar, a leaderboard and rewards.
 - **World mobs**: mobs come back to explored structures, and similar mobs stack together.
 - **Custom traders**: villagers and wandering traders with your own trades, built in chat (or as native Bedrock forms with Geyser/Floodgate).
 - **NPCs and dialogs**: packet-only NPCs with skins, conversations, and FemQuests questlines. Bedrock players get native Bedrock forms for dialogs, `/villager`, `/dialog list`, and `/femmobs gui`, plus Bedrock-friendly NPC interaction and quest-ready particle cues (with Geyser or Floodgate).
@@ -25,6 +25,7 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
   - [Bosses](docs/bosses.md): abilities, minion waves, loot, fight reports
   - [Server events](docs/events.md): starting, scaling with players, rewards, automatic schedule
   - [Structure respawns and mob stacking](docs/world-mobs.md)
+  - [Instances: arenas, dungeons and mazes](docs/instances.md): generated runs in temporary worlds, keys, waves, rewards
   - [Custom traders](docs/traders.md)
   - [NPCs and dialogs](docs/npcs-and-dialogs.md): NPCs, skins, conversations, quest givers
   - [Development](docs/development.md): building and how events track mobs
@@ -53,8 +54,8 @@ After editing a file, run `/femmobs reload`. It stops running events first. If t
 ## Quick start
 
 - **Spawn a boss to try it:** `/mob frost_jarl`. Or open `/femmobs gui` → **Spawn mobs** and click one (shift-click for five).
-- **Start an event:** `/event start grunt_invasion 30` spawns an invasion within 30 blocks of you. `/event list` lists the events, and `/event stop` ends them all.
-- **Run events automatically:** set `event-schedule.enabled: true` in `config.yml` and `/femmobs reload`. `/event schedule` shows the next one.
+- **Start an event:** `/event start grunt_invasion 30` spawns an invasion within 30 blocks of you. `/event list` lists the events and what's running, and `/event stop` ends them all, scheduled boss arenas included.
+- **Run events automatically:** set `event-schedule.enabled: true` in `config.yml` and `/femmobs reload`. `/event schedule` shows the next one. Scheduled bosses open a boss arena for the whole server with a [Join] button instead of spawning in the world.
 - **Make your own mob:** copy a profile under `mobs:` in `config.yml`, change its name, stats and gear, `/femmobs reload`, then `/mob <your_mob>`. Give it a `scoreboard-tags` entry such as `forsaken.my_mob` and add a FemItems `mobs:` rule with that `entity-tag` for its drops. See [Mob profiles](docs/mob-profiles.md).
 - **Place an NPC:** `/npc create guide <gold>Guide`, then `/npc set guide dialog <dialog>` or `/npc set guide quest <questline>`. See [NPCs and dialogs](docs/npcs-and-dialogs.md).
 - **Make a trader:** `/villager create my_trader` and follow the buttons in chat. See [Custom traders](docs/traders.md).
@@ -80,10 +81,11 @@ Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`
 | `/femmobs` or `/femmobs help` | `femmobs.admin` | In-game command guide. |
 | `/femmobs gui` | `femmobs.admin` | Menu: **Events** (start one around you), **Spawn mobs**, **Traders**, **World mobs** (structures and stacking switches). Opens as native Bedrock forms for Bedrock admins (with an option to open the chest menu). |
 | `/mob <mob> [amount]` | `femmobs.admin` | Spawns 1 to 64 of a mob profile in front of you. |
-| `/event start <event> <radius>` | `femmobs.admin` | Starts an event around you. Mobs spawn up to `<radius>` blocks away. |
-| `/event stop [event]` | `femmobs.admin` | Ends one event, or all of them, and removes their mobs. |
-| `/event list` | `femmobs.admin` | Configured events and which are running. |
-| `/event schedule [now]` | `femmobs.admin` | The automatic schedule. Add `now` to start a scheduled event straight away for testing. |
+| `/event` | `femmobs.admin` | The `/event` commands, clickable. |
+| `/event start <event> [radius]` | `femmobs.admin` | Starts an event around you. Mobs spawn up to `[radius]` blocks away (25 if left out). |
+| `/event stop [event\|arena\|all]` | `femmobs.admin` | Ends events and scheduled boss arenas: one event or boss arena by key, `arena` for the boss arenas only, or everything (left out or `all`). Event mobs are removed; players in a boss arena go back. |
+| `/event list` | `femmobs.admin` | Configured events, which are running, and the scheduled boss arenas that are open or being fought. |
+| `/event schedule [now [event\|arena]]` | `femmobs.admin` | The automatic schedule and its chances. `now` rolls a scheduled one straight away; `now <event>` starts that event at a scheduled spot, `now <arena>` opens that boss arena for everyone. |
 | `/femmobs status` | `femmobs.admin` | Running events and their mobs left. |
 | `/femmobs cleanup` | `femmobs.admin` | Removes leftover event mobs near online players (after a crash or reload). |
 | `/femmobs fights [days]` | `femmobs.admin` | Averages the saved fight reports (by event, armour tier and group size). |

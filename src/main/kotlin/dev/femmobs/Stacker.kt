@@ -120,7 +120,7 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
         if ((entity as? Tameable)?.isTamed == true) return false
         val tags = entity.scoreboardTags
         // Event mobs (and anything a FemMobs event owns) never stack.
-        if (tags.any { it.startsWith(FemMobsPlugin.RUN_TAG_PREFIX) || it.startsWith("femmobs.event.") || it == FemMobsPlugin.FREE_SPAWN_TAG }) return false
+        if (tags.any { it.startsWith(FemMobsPlugin.RUN_TAG_PREFIX) || it.startsWith("femmobs.event.") || it == FemMobsPlugin.FREE_SPAWN_TAG || it == InstanceFeature.TAG }) return false
         val profile = plugin.profileOf(entity)
         if (profile?.boss != null) return false
         if (profile != null && StructureFeature.TAG !in tags) return false

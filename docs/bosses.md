@@ -77,7 +77,7 @@ Loot comes from FemItems: each boss and minion has its own scoreboard tag (`fors
 
 ## Fight reports
 
-**Fight reports** (`fight-reports` in config.yml): every real event is saved to `plugins/FemMobs/fights/` when it ends, as a YAML file per event: each player's gear (armor tier, Protection, weapon, shield), hearts taken and from what, damage dealt, kills, deaths, golden apples and potions, and who got the loot. Players are saved as "Player 1", "Player 2", ... with no names or UUIDs. `/femmobs fights [days]` averages them by event, armor tier and group size, and saves that to `plugins/FemMobs/fights-summaries/`. Reports older than `keep-days` (default 30) are deleted.
+**Fight reports** (`fight-reports` in config.yml): every real event, and every [instance](instances.md) run with players in it (boss arenas included), is saved to `plugins/FemMobs/fights/` when it ends, as a YAML file per fight: each player's gear (armor tier, Protection, weapon, shield), hearts taken and from what, damage dealt, kills, deaths, golden apples and potions, and who got the loot. Players are saved as "Player 1", "Player 2", ... with no names or UUIDs. `/femmobs fights [days]` averages them by event, armor tier and group size, and saves that to `plugins/FemMobs/fights-summaries/`. Reports older than `keep-days` (default 30) are deleted. An instance run's report has its kind (`arena`, `dungeon`, `maze`) as `difficulty`, plus `instance-difficulty`, `scheduled` and `boss-killed`. When an event runs out of time with mobs left, the server log lists them and where they were (`mobs-left` in the report counts them).
 
 ## Who gets the loot
 

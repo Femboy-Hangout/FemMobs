@@ -52,7 +52,7 @@ class FightRecorder(private val plugin: FemMobsPlugin) {
     }
 
     private class Fight(
-        val tag: String, val key: String, val name: String, val difficulty: Difficulty,
+        val tag: String, val key: String, val name: String, val difficulty: String,
         val world: World, val x: Double, val z: Double, val radius: Int,
     ) {
         val startedAt: LocalDateTime = LocalDateTime.now()
@@ -69,21 +69,23 @@ class FightRecorder(private val plugin: FemMobsPlugin) {
 
     // ---------------------------------------------------------------- from the event feature
 
-    fun begin(tag: String, key: String, name: String, difficulty: Difficulty, world: World, x: Double, z: Double, radius: Int) {
+    /** [difficulty]: the event tier (easy ... boss), or for an instance run its kind (arena, dungeon, maze). */
+    fun begin(tag: String, key: String, name: String, difficulty: String, world: World, x: Double, z: Double, radius: Int) {
         if (!settings.enabled) return
         fights[tag] = Fight(tag, key, name, difficulty, world, x, z, radius)
     }
 
-    /** The event is over: write its report (only if somebody fought). */
+    /** The event is over: write its report (only if somebody fought). [extra] goes in after `difficulty`. */
     fun finish(tag: String, outcome: String, won: Boolean, scaledFor: Int, bossHealth: Double, mobScale: Double,
-               spawned: Int, left: Int, kills: Map<UUID, Int>) {
+               spawned: Int, left: Int, kills: Map<UUID, Int>, extra: Map<String, Any> = emptyMap()) {
         val fight = fights.remove(tag) ?: return
         if (fight.players.isEmpty()) return
         val yaml = YamlConfiguration()
         val seconds = (System.currentTimeMillis() - fight.startedMillis) / 1000
         yaml.set("event", fight.name)
         yaml.set("key", fight.key)
-        yaml.set("difficulty", fight.difficulty.name.lowercase())
+        yaml.set("difficulty", fight.difficulty)
+        extra.forEach { (k, v) -> yaml.set(k, v) }
         yaml.set("date", fight.startedAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
         yaml.set("outcome", outcome)
         yaml.set("won", won)
@@ -285,7 +287,8 @@ class FightRecorder(private val plugin: FemMobsPlugin) {
         val out = mutableListOf("Real fights${if (days > 0) " in the last $days days" else ""}: ${reports.size} report(s). Hearts are what each player took (to heal back).")
         if (reports.isEmpty()) return out
         val byEvent = reports.groupBy { it.getString("key") ?: "?" }
-        val order = Difficulty.entries.map { it.name.lowercase() }
+        // Events by tier, then instance runs by kind.
+        val order = Difficulty.entries.map { it.name.lowercase() } + listOf("arena", "dungeon", "maze")
         for ((_, group) in byEvent.entries.sortedWith(compareBy({ order.indexOf(it.value.first().getString("difficulty")) }, { it.key }))) {
             val first = group.first()
             val wins = group.count { it.getBoolean("won") }

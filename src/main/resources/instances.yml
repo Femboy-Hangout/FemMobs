@@ -1,0 +1,939 @@
+# FemMobs instances: generated arenas, dungeons and mazes. Each run gets its own temporary void world with just the
+# structure in it; the party is teleported in, and when the run is cleared or failed everyone goes back to where they
+# were and the world is deleted. Start one with a key item (/instance key <player> <type>) or /instance start <type>.
+# Edit, then /femmobs reload. (Paper only: Folia can't create worlds while running, so there this is off.)
+
+enabled: true
+# With Multiverse-Core installed, it makes and deletes the instance worlds (hidden from /mv list, survival, no PVP,
+# not loaded again after a restart), so Multiverse knows every world on the server. false (or no Multiverse):
+# FemMobs makes them itself. Either way they're void worlds from FemMobs' own generator.
+use-multiverse: true
+# Most runs at the same time (each is its own world).
+max-running: 3
+# Who goes in with the player who used the key. Both can be on:
+party:
+  # Players within this many blocks of the key user come along. 0 = off.
+  nearby-radius: 10
+  # A chat message with a [Join] button, open this many seconds before the run starts. 0 = off (starts at once).
+  join-window-seconds: 30
+  # Most players in one run (the key user counts).
+  max-players: 6
+  # Only announce the [Join] button to players within this many blocks of the key user. 0 = the whole server.
+  announce-radius: 0
+# After a clear, players have this long to loot before they're sent back.
+return-delay-seconds: 30
+
+# The keys. Each key opens one type at one difficulty (/instance key <player> <type> <difficulty>); right-click it to
+# start, it's used up when the run starts. With femitems-id set and FemItems installed, keys are FemItems items
+# with that id (<type> and <difficulty> filled in) and their own textures: FemMobs gives them with /femitems give,
+# and FemItems drop rules or /femitems give can hand them out too. The bundled ones are in the femmobs content
+# pack (keys.yml). Without FemItems, or for an id FemItems doesn't have, FemMobs makes its own key from the lines
+# below. "" = always FemMobs' own keys.
+key:
+  femitems-id: "femmobs:<type>_key_<difficulty>"
+  material: minecraft:trial_key
+  name: "<gradient:#ff7eb6:#c084fc><type> Key</gradient> <dark_gray>(</dark_gray><difficulty><dark_gray>)</dark_gray>"
+  lore:
+    - "<gray>Right-click to open a <white><type></white> run.</gray>"
+    - "<dark_gray>Nearby players can join you.</dark_gray>"
+
+# Boss kills that can drop a key: mob profile -> type, difficulty (left out = the type's first) and chance
+# (percent). The key goes to the player who gets the boss's loot (boss-loot in config.yml), or the killer. Empty =
+# no key drops. (FemItems drop rules can drop the FemItems keys as well.)
+key-drops: {}
+#  champion: { type: champion_hall, difficulty: normal, chance: 25 }
+#  molten_warden: { type: molten_forge, difficulty: hard, chance: 20 }
+
+# Difficulties a run can be played at, easiest first. When a type offers more than one, the player who uses the
+# key picks one by clicking it in chat. Everything is multiplied: mobs = how many, health/damage = how tough,
+# loot = chest rolls (and loot lines with min-difficulty only appear from that difficulty up), rewards = the amounts
+# in give and xp reward commands. A boss also gets 55% more health per extra player, like event bosses.
+# Loot and rewards follow how much harder a run is (health x damage: Hard about 1.8x Normal, Nightmare about 3x),
+# a bit below it so the hardest runs aren't only farmed for their loot.
+difficulties:
+  easy:      { label: "<green>Easy</green>",                  mobs: 0.75, health: 0.8,  damage: 0.75, loot: 1.0, rewards: 1.0 }
+  normal:    { label: "<yellow>Normal</yellow>",              mobs: 1.0,  health: 1.0,  damage: 1.0,  loot: 1.5, rewards: 1.5 }
+  hard:      { label: "<red>Hard</red>",                      mobs: 1.35, health: 1.4,  damage: 1.3,  loot: 2.5, rewards: 2.5 }
+  nightmare: { label: "<dark_red><bold>Nightmare</bold></dark_red>", mobs: 1.75, health: 1.9, damage: 1.6, loot: 4.0, rewards: 4.0 }
+
+# Instance types. Each has a 'kind' (arena, dungeon or maze); you can add more types of the same kind with other
+# mobs, sizes and blocks. Mobs are FemMobs profiles from config.yml ('mobs') or vanilla mob types.
+# 'difficulties' lists the ones a type can be played at (left out = all of them).
+# Chest loot shared by the arenas and dungeons below (referred to as *standard-loot).
+shared-loot:
+  standard: &standard-loot
+    - { item: minecraft:emerald, amount: 3-8, chance: 30 }
+    - { item: minecraft:iron_ingot, amount: 3-8, chance: 20 }
+    - { item: minecraft:diamond, amount: 1-3, chance: 15 }
+    - { item: minecraft:golden_apple, amount: 1-2, chance: 10 }
+    - { item: minecraft:experience_bottle, amount: 4-10, chance: 15 }
+    - { item: minecraft:netherite_scrap, amount: 1, chance: 5, min-difficulty: hard }
+    - { item: minecraft:enchanted_golden_apple, amount: 1, chance: 2, min-difficulty: nightmare }
+
+types:
+  # The Pit rolls one of the boss arenas below each time it's opened (pool:): that arena's blocks, waves, boss and
+  # rewards. Its own key, cooldown and difficulties are used; blocks: here only matter if the pool is empty.
+  arena:
+    kind: arena
+    name: The Pit
+    enabled: true
+    pool: [dreadbound_arena, champion_arena, molten_arena, cosmic_arena, reaper_arena, frost_arena, storm_arena, venom_arena]
+    cooldown:
+      enabled: true
+      minutes: 30
+    time-limit-minutes: 15
+    death:
+      keep-items: true
+      lives: 2
+    blocks:
+      floor: { minecraft:polished_blackstone_bricks: 6, minecraft:cracked_polished_blackstone_bricks: 2, minecraft:blackstone: 1 }
+      wall: { minecraft:deepslate_bricks: 5, minecraft:cracked_deepslate_bricks: 2 }
+      accent: minecraft:gilded_blackstone
+      light: minecraft:shroomlight
+
+  # One arena per boss: built from the boss's blocks, its minions in the waves (the next comes when the last is
+  # dead; with waves off they all come at once), and the boss itself after the last wave.
+  # boss: health and damage multiply this arena's boss only, on top of the difficulty (1.2 x 1.2: the live fight
+  # reports showed the bosses still too easy; about 50-60 hearts for the player tanking it at normal).
+  dreadbound_arena:
+    kind: arena
+    name: Dreadbound's Pit
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:stone_bricks: 6, minecraft:cracked_stone_bricks: 2, minecraft:mossy_stone_bricks: 2 }
+      wall: { minecraft:stone_bricks: 6, minecraft:cracked_stone_bricks: 2, minecraft:mossy_stone_bricks: 2 }
+      ceiling: { minecraft:deepslate_bricks: 1 }
+      accent: minecraft:chiseled_stone_bricks
+      light: minecraft:glowstone
+      pillar: { minecraft:chiseled_stone_bricks: 1 }
+      trim: minecraft:mossy_cobblestone
+    # Along the foot of the wall (and a few on the stands); hanging: the lanterns under the pillar tops and wall brackets.
+    decor: { floor: { minecraft:cobweb: 3, "minecraft:candle[candles=3,lit=true]": 2, minecraft:skeleton_skull: 1, "minecraft:barrel[facing=up]": 1, minecraft:moss_carpet: 2 }, floor-chance: 10, hanging: "minecraft:lantern[hanging=true]" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { grunt: 5 }
+        - { grunt: 4, archer: 3 }
+        - { grunt: 4, archer: 2, ravager: 1 }
+        - { ravager: 2, archer: 3 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: dreadbound, health: 1.2, damage: 1.2 }
+
+  champion_arena:
+    kind: arena
+    name: Champion's Colosseum
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:polished_andesite: 3, minecraft:smooth_stone: 2 }
+      wall: { minecraft:stone_bricks: 4, minecraft:polished_andesite: 1, minecraft:chiseled_stone_bricks: 1 }
+      ceiling: { minecraft:smooth_stone: 1 }
+      accent: minecraft:gold_block
+      light: minecraft:sea_lantern
+      pillar: { minecraft:polished_andesite: 1 }
+      trim: minecraft:smooth_stone
+    # Along the foot of the wall.
+    decor: { floor: { minecraft:anvil: 2, minecraft:smithing_table: 1, "minecraft:grindstone[face=floor]": 1, "minecraft:barrel[facing=up]": 2, minecraft:red_carpet: 3 }, floor-chance: 10, hanging: "minecraft:lantern[hanging=true]" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { grunt: 5 }
+        - { forsaken_guard: 3, archer: 2 }
+        - { forsaken_guard: 4, archer: 3 }
+        - { forsaken_guard: 5, archer: 4 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: champion, health: 1.2, damage: 1.2 }
+
+  molten_arena:
+    kind: arena
+    name: Molten Crucible
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:polished_blackstone: 3, minecraft:blackstone: 2, minecraft:magma_block: 1 }
+      wall: { minecraft:nether_bricks: 4, minecraft:red_nether_bricks: 1, minecraft:cracked_nether_bricks: 1 }
+      ceiling: { minecraft:polished_basalt: 1 }
+      accent: minecraft:gilded_blackstone
+      light: minecraft:shroomlight
+      pillar: { minecraft:polished_basalt: 1 }
+      trim: minecraft:blackstone
+    # Along the foot of the wall.
+    decor: { floor: { minecraft:anvil: 1, "minecraft:blast_furnace[lit=true]": 2, minecraft:lava_cauldron: 1, "minecraft:campfire[lit=true]": 1, minecraft:magma_block: 2 }, floor-chance: 10, hanging: "minecraft:lantern[hanging=true]" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { cinder_thrall: 4 }
+        - { cinder_thrall: 4, molten_spawn: 2 }
+        - { cinder_thrall: 4, ember_blaze: 1, molten_spawn: 2 }
+        - { cinder_thrall: 5, ember_blaze: 2 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: molten_warden, health: 1.2, damage: 1.2 }
+
+  cosmic_arena:
+    kind: arena
+    name: Starfall Ring
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:end_stone_bricks: 3, minecraft:purpur_block: 1 }
+      wall: { minecraft:purpur_block: 3, minecraft:purpur_pillar: 1, minecraft:obsidian: 1 }
+      ceiling: { minecraft:obsidian: 3, minecraft:crying_obsidian: 1 }
+      accent: minecraft:amethyst_block
+      light: minecraft:pearlescent_froglight
+      pillar: { minecraft:purpur_pillar: 1 }
+      trim: minecraft:obsidian
+    # Along the foot of the wall.
+    decor: { floor: { minecraft:end_rod: 3, minecraft:amethyst_cluster: 2, "minecraft:purple_candle[candles=4,lit=true]": 2, minecraft:crying_obsidian: 1 }, floor-chance: 10, hanging: "minecraft:end_rod" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { cosmic_shade: 3 }
+        - { cosmic_shade: 3, astral_archer: 2 }
+        - { cosmic_shade: 4, astral_archer: 3 }
+        - { cosmic_shade: 5, astral_archer: 4 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: cosmic_wraith, health: 1.2, damage: 1.2 }
+
+  reaper_arena:
+    kind: arena
+    name: Reaper's Circle
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:soul_soil: 3, minecraft:deepslate_tiles: 2 }
+      wall: { minecraft:deepslate_bricks: 4, minecraft:cracked_deepslate_bricks: 1, minecraft:polished_deepslate: 1 }
+      ceiling: { minecraft:deepslate_tiles: 1 }
+      accent: minecraft:bone_block
+      light: minecraft:verdant_froglight
+      pillar: { minecraft:polished_deepslate: 1 }
+      trim: minecraft:polished_blackstone
+    # Along the foot of the wall.
+    decor: { floor: { minecraft:skeleton_skull: 2, minecraft:wither_skeleton_skull: 1, "minecraft:soul_campfire[lit=true]": 1, minecraft:cobweb: 2, "minecraft:black_candle[candles=3,lit=true]": 2, minecraft:bone_block: 1 }, floor-chance: 10, hanging: "minecraft:soul_lantern[hanging=true]" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { restless_dead: 5 }
+        - { restless_dead: 4, grave_archer: 2 }
+        - { restless_dead: 4, grave_archer: 3, lost_soul: 1 }
+        - { restless_dead: 5, grave_archer: 3, lost_soul: 2 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: hollow_reaper, health: 1.2, damage: 1.2 }
+
+  frost_arena:
+    kind: arena
+    name: Frozen Coliseum
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:packed_ice: 2, minecraft:snow_block: 1, minecraft:blue_ice: 1 }
+      wall: { minecraft:packed_ice: 3, minecraft:blue_ice: 1, minecraft:snow_block: 1 }
+      ceiling: { minecraft:packed_ice: 1 }
+      accent: minecraft:diamond_block
+      light: minecraft:sea_lantern
+      pillar: { minecraft:quartz_pillar: 1 }
+      trim: minecraft:blue_ice
+    # Along the foot of the wall.
+    decor: { floor: { "minecraft:snow[layers=2]": 3, minecraft:blue_ice: 1, "minecraft:white_candle[candles=2,lit=true]": 1, "minecraft:powder_snow_cauldron[level=3]": 1 }, floor-chance: 10, hanging: "minecraft:soul_lantern[hanging=true]" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { frozen_thrall: 4 }
+        - { frozen_thrall: 4, frost_wisp: 2 }
+        - { frozen_thrall: 4, frost_wisp: 3 }
+        - { frozen_thrall: 5, frost_wisp: 4 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: frost_jarl, health: 1.2, damage: 1.2 }
+
+  storm_arena:
+    kind: arena
+    name: Thunder Dojo
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:tuff_bricks: 3, minecraft:polished_tuff: 1 }
+      wall: { minecraft:tuff_bricks: 3, minecraft:chiseled_tuff: 1, minecraft:waxed_oxidized_cut_copper: 1 }
+      ceiling: { minecraft:waxed_oxidized_copper: 1 }
+      accent: minecraft:waxed_copper_block
+      light: minecraft:ochre_froglight
+      pillar: { minecraft:chiseled_tuff_bricks: 1 }
+      trim: minecraft:polished_tuff
+    # Along the foot of the wall.
+    decor: { floor: { minecraft:lightning_rod: 3, minecraft:decorated_pot: 1, "minecraft:waxed_weathered_copper_bulb[lit=true]": 1, minecraft:waxed_copper_lantern: 1 }, floor-chance: 10, hanging: "minecraft:waxed_oxidized_copper_lantern[hanging=true]" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { storm_disciple: 4 }
+        - { storm_disciple: 5, storm_breeze: 1 }
+        - { storm_disciple: 6, storm_breeze: 1 }
+        - { storm_disciple: 7, storm_breeze: 2 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: storm_ronin, health: 1.2, damage: 1.2 }
+
+  venom_arena:
+    kind: arena
+    name: Venom Pit
+    enabled: true
+    cooldown: { enabled: true, minutes: 30 }
+    time-limit-minutes: 15
+    death: { keep-items: true, lives: 2 }
+    size: { radius: 18, wall-height: 6, pillars: 4 }
+    blocks:
+      floor: { minecraft:moss_block: 3, minecraft:mud: 1, minecraft:rooted_dirt: 1 }
+      wall: { minecraft:mud_bricks: 2, minecraft:mossy_cobblestone: 2, minecraft:mossy_stone_bricks: 1 }
+      ceiling: { minecraft:mud_bricks: 1 }
+      accent: minecraft:green_glazed_terracotta
+      light: minecraft:verdant_froglight
+      pillar: { minecraft:mangrove_log: 1 }
+      trim: minecraft:moss_block
+    # Along the foot of the wall.
+    decor: { floor: { minecraft:cobweb: 4, minecraft:moss_carpet: 3, minecraft:brown_mushroom: 2, minecraft:red_mushroom: 1, minecraft:slime_block: 1 }, floor-chance: 10, hanging: "minecraft:lantern[hanging=true]" }
+    waves:
+      enabled: true
+      delay-seconds: 8
+      list:
+        - { blighted_husk: 4 }
+        - { blighted_husk: 4, venom_spider: 2 }
+        - { blighted_husk: 4, venom_bogged: 2, venom_spider: 2 }
+        - { blighted_husk: 5, venom_bogged: 3, venom_spider: 2 }
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
+      boss: { enabled: true, mob: venom_stalker, health: 1.2, damage: 1.2 }
+
+  # One themed dungeon per boss: its minions in the rooms, its blocks, and the boss in the last room. Rooms fill
+  # with mobs as players walk in (mobs.progressive). Without a boss, a dungeon is cleared when every room's mobs
+  # are dead.
+  dreadbound_crypt:
+    kind: dungeon
+    name: Dreadbound's Crypt
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:stone_bricks: 6, minecraft:cracked_stone_bricks: 2, minecraft:mossy_stone_bricks: 2 }
+      wall: { minecraft:stone_bricks: 6, minecraft:cracked_stone_bricks: 2, minecraft:mossy_stone_bricks: 2 }
+      ceiling: { minecraft:deepslate_bricks: 1 }
+      accent: minecraft:chiseled_stone_bricks
+      light: minecraft:glowstone
+      # Columns in the walls and the pillars in the rooms, and the bottom row of the walls (trim: "" for none).
+      pillar: { minecraft:chiseled_stone_bricks: 1 }
+      trim: minecraft:mossy_cobblestone
+    # Decorations (block states allowed, like lit candles): along the walls (floor-chance percent per spot), and
+    # hanging on chains from the ceiling (hanging-chance percent per spot, "" for none; chain: what it hangs from,
+    # iron_chain by default).
+    decor:
+      floor: { "minecraft:cobweb": 3, "minecraft:candle[candles=3,lit=true]": 2, "minecraft:skeleton_skull": 1, "minecraft:barrel[facing=up]": 1, "minecraft:moss_carpet": 2 }
+      floor-chance: 14
+      hanging: "minecraft:lantern[hanging=true]"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { grunt: 5, archer: 3, ravager: 1 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: dreadbound
+
+  champion_hall:
+    kind: dungeon
+    name: Champion's Hall
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:polished_andesite: 3, minecraft:smooth_stone: 2 }
+      wall: { minecraft:stone_bricks: 4, minecraft:polished_andesite: 1, minecraft:chiseled_stone_bricks: 1 }
+      ceiling: { minecraft:smooth_stone: 1 }
+      accent: minecraft:gold_block
+      light: minecraft:sea_lantern
+      pillar: { minecraft:polished_andesite: 1 }
+      trim: minecraft:smooth_stone
+    decor:
+      floor: { "minecraft:anvil": 2, "minecraft:smithing_table": 1, "minecraft:grindstone[face=floor]": 1, "minecraft:barrel[facing=up]": 2, "minecraft:red_carpet": 3 }
+      floor-chance: 14
+      hanging: "minecraft:lantern[hanging=true]"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { forsaken_guard: 4, archer: 3, grunt: 2 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: champion
+
+  molten_forge:
+    kind: dungeon
+    name: Molten Forge
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:polished_blackstone: 3, minecraft:blackstone: 2, minecraft:magma_block: 1 }
+      wall: { minecraft:nether_bricks: 4, minecraft:red_nether_bricks: 1, minecraft:cracked_nether_bricks: 1 }
+      ceiling: { minecraft:polished_basalt: 1 }
+      accent: minecraft:gilded_blackstone
+      light: minecraft:shroomlight
+      pillar: { minecraft:polished_basalt: 1 }
+      trim: minecraft:blackstone
+    decor:
+      floor: { "minecraft:anvil": 1, "minecraft:blast_furnace[lit=true]": 2, "minecraft:lava_cauldron": 1, "minecraft:campfire[lit=true]": 1, "minecraft:magma_block": 2 }
+      floor-chance: 14
+      hanging: "minecraft:lantern[hanging=true]"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { cinder_thrall: 5, ember_blaze: 1, molten_spawn: 2 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: molten_warden
+    # Switches for this type only (see notifications: at the bottom); its own texts are in messages.yml.
+    notifications:
+      clear-broadcast: true
+
+  cosmic_rift:
+    kind: dungeon
+    name: Cosmic Rift
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:end_stone_bricks: 3, minecraft:purpur_block: 1 }
+      wall: { minecraft:purpur_block: 3, minecraft:purpur_pillar: 1, minecraft:obsidian: 1 }
+      ceiling: { minecraft:obsidian: 3, minecraft:crying_obsidian: 1 }
+      accent: minecraft:amethyst_block
+      light: minecraft:pearlescent_froglight
+      pillar: { minecraft:purpur_pillar: 1 }
+      trim: minecraft:obsidian
+    decor:
+      floor: { "minecraft:end_rod": 3, "minecraft:amethyst_cluster": 2, "minecraft:purple_candle[candles=4,lit=true]": 2, "minecraft:crying_obsidian": 1 }
+      floor-chance: 14
+      hanging: "minecraft:end_rod"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { cosmic_shade: 4, astral_archer: 4 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: cosmic_wraith
+
+  reaper_tomb:
+    kind: dungeon
+    name: Reaper's Tomb
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:soul_soil: 3, minecraft:deepslate_tiles: 2 }
+      wall: { minecraft:deepslate_bricks: 4, minecraft:cracked_deepslate_bricks: 1, minecraft:polished_deepslate: 1 }
+      ceiling: { minecraft:deepslate_tiles: 1 }
+      accent: minecraft:bone_block
+      light: minecraft:verdant_froglight
+      pillar: { minecraft:polished_deepslate: 1 }
+      trim: minecraft:polished_blackstone
+    decor:
+      floor: { "minecraft:skeleton_skull": 2, "minecraft:wither_skeleton_skull": 1, "minecraft:soul_campfire[lit=true]": 1, "minecraft:cobweb": 2, "minecraft:black_candle[candles=3,lit=true]": 2, "minecraft:bone_block": 1 }
+      floor-chance: 14
+      hanging: "minecraft:soul_lantern[hanging=true]"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { restless_dead: 5, grave_archer: 2, lost_soul: 1 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: hollow_reaper
+
+  frost_vault:
+    kind: dungeon
+    name: Frost Vault
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:packed_ice: 2, minecraft:snow_block: 1, minecraft:blue_ice: 1 }
+      wall: { minecraft:packed_ice: 3, minecraft:blue_ice: 1, minecraft:snow_block: 1 }
+      ceiling: { minecraft:packed_ice: 1 }
+      accent: minecraft:diamond_block
+      light: minecraft:sea_lantern
+      pillar: { minecraft:quartz_pillar: 1 }
+      trim: minecraft:blue_ice
+    decor:
+      floor: { "minecraft:snow[layers=2]": 3, "minecraft:blue_ice": 1, "minecraft:white_candle[candles=2,lit=true]": 1, "minecraft:powder_snow_cauldron[level=3]": 1 }
+      floor-chance: 14
+      hanging: "minecraft:lantern[hanging=true]"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { frozen_thrall: 4, frost_wisp: 4 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: frost_jarl
+
+  storm_temple:
+    kind: dungeon
+    name: Storm Temple
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:tuff_bricks: 3, minecraft:polished_tuff: 1 }
+      wall: { minecraft:tuff_bricks: 3, minecraft:chiseled_tuff: 1, minecraft:waxed_oxidized_cut_copper: 1 }
+      ceiling: { minecraft:waxed_oxidized_copper: 1 }
+      accent: minecraft:waxed_copper_block
+      light: minecraft:ochre_froglight
+      pillar: { minecraft:chiseled_tuff_bricks: 1 }
+      trim: minecraft:polished_tuff
+    decor:
+      floor: { "minecraft:lightning_rod": 3, "minecraft:decorated_pot": 1, "minecraft:waxed_weathered_copper_bulb[lit=true]": 1, "minecraft:waxed_copper_lantern": 1 }
+      floor-chance: 14
+      hanging: "minecraft:waxed_oxidized_copper_lantern[hanging=true]"
+      chain: "minecraft:waxed_oxidized_copper_chain[axis=y]"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { storm_disciple: 6, storm_breeze: 1 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: storm_ronin
+
+  venom_nest:
+    kind: dungeon
+    name: Venom Nest
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { rooms: 8, room-min: 11, room-max: 15, height: 6 }
+    blocks:
+      floor: { minecraft:moss_block: 3, minecraft:mud: 1, minecraft:rooted_dirt: 1 }
+      wall: { minecraft:mud_bricks: 2, minecraft:mossy_cobblestone: 2, minecraft:mossy_stone_bricks: 1 }
+      ceiling: { minecraft:mud_bricks: 1 }
+      accent: minecraft:green_glazed_terracotta
+      light: minecraft:verdant_froglight
+      pillar: { minecraft:mangrove_log: 1 }
+      trim: minecraft:moss_block
+    decor:
+      floor: { "minecraft:cobweb": 4, "minecraft:moss_carpet": 3, "minecraft:brown_mushroom": 2, "minecraft:red_mushroom": 1, "minecraft:slime_block": 1 }
+      floor-chance: 14
+      hanging: "minecraft:lantern[hanging=true]"
+      hanging-chance: 8
+    mobs:
+      # Mob chances for each room.
+      roster: { blighted_husk: 4, venom_bogged: 2, venom_spider: 2 }
+      per-room: 4
+      # Extra mobs per room for each player after the first.
+      extra-per-player: 1
+      # true: a room's mobs only spawn when a player first walks into it. false: every room is full from the start.
+      progressive: true
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 3", "xp add <player> 6 levels"]
+        top: ["give <player> minecraft:netherite_scrap 1"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a room (not the start room) has a chest. The boss room always has one.
+        room-chance: 50
+        rolls: 3
+        loot: *standard-loot
+      boss:
+        enabled: true
+        mob: venom_stalker
+
+  maze:
+    kind: maze
+    name: Lost Labyrinth
+    enabled: true
+    cooldown:
+      enabled: true
+      minutes: 30
+    time-limit-minutes: 15
+    death:
+      keep-items: true
+      lives: 2
+    size:
+      # Cells across and along; each cell is cell-size blocks wide.
+      width: 15
+      length: 15
+      cell-size: 3
+      wall-height: 4
+    # Overgrown ruins: mossy stone-brick walls (leaves decay on their own and see-through walls spoil a maze).
+    blocks:
+      floor: { minecraft:coarse_dirt: 3, minecraft:moss_block: 2, minecraft:gravel: 1, minecraft:rooted_dirt: 1 }
+      wall: { minecraft:mossy_stone_bricks: 4, minecraft:stone_bricks: 3, minecraft:cracked_stone_bricks: 2, minecraft:mossy_cobblestone: 1 }
+      ceiling: { minecraft:barrier: 1 }
+      accent: minecraft:emerald_block
+      light: minecraft:ochre_froglight
+    # Ruin clutter on the floor along the walls (never in the middle of a path), and vines and glowing lichen
+    # growing down the walls from the top (wall: blocks with faces, like vine or glow_lichen).
+    decor:
+      floor:
+        "minecraft:moss_carpet": 6
+        "minecraft:short_grass": 4
+        "minecraft:fern": 3
+        "minecraft:brown_mushroom": 2
+        "minecraft:mossy_cobblestone_wall": 2
+        "minecraft:mossy_stone_brick_slab": 2
+        "minecraft:skeleton_skull[rotation=5]": 1
+        "minecraft:decorated_pot": 1
+        "minecraft:lantern": 1
+      floor-chance: 22
+      wall: { "minecraft:vine": 3, "minecraft:glow_lichen": 2 }
+      wall-chance: 14
+    mobs:
+      roster: { grunt: 4, archer: 2, lost_soul: 1 }
+      # Mobs in the maze in total (plus extra-per-player for each player after the first).
+      total: 20
+      extra-per-player: 4
+      # true: mobs appear a few at a time somewhere ahead of the players. false: all of them from the start.
+      progressive: true
+      max-alive: 8
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 4 levels"]
+        top: ["give <player> minecraft:emerald 8"]
+      chests:
+        enabled: true
+        appear: start
+        # Chance (percent) that a dead end has a chest.
+        dead-end-chance: 35
+        rolls: 3
+        loot:
+          - { item: minecraft:diamond, amount: 1, chance: 15 }
+          - { item: minecraft:emerald, amount: 2-5, chance: 40 }
+          - { item: minecraft:golden_carrot, amount: 3-6, chance: 30 }
+          - { item: minecraft:ender_pearl, amount: 1-2, chance: 15 }
+          - { item: minecraft:netherite_scrap, amount: 1, chance: 3, min-difficulty: hard }
+      # Guards the exit: it wakes when a player gets close, and the maze is cleared when it dies. Without a boss,
+      # reaching the exit (the green square) clears the maze.
+      boss:
+        enabled: false
+        mob: champion
+
+  # The bigger maze tiers: the same kind of maze, larger, with more mobs, more time and a boss at the exit.
+  # Like every run, they're built a few milliseconds per tick (bigger ones take a little longer to open, not a lag spike).
+  # Grand Labyrinth: 25 x 25 cells (about 100 blocks across), sun-bleached sandstone ruins.
+  grand_maze:
+    kind: maze
+    name: Grand Labyrinth
+    enabled: true
+    cooldown: { enabled: true, minutes: 45 }
+    time-limit-minutes: 25
+    death: { keep-items: true, lives: 3 }
+    size: { width: 25, length: 25, cell-size: 3, wall-height: 4 }
+    blocks:
+      floor: { minecraft:smooth_sandstone: 4, minecraft:sandstone: 3, minecraft:cut_sandstone: 2, minecraft:packed_mud: 1 }
+      wall: { minecraft:sandstone: 4, minecraft:cut_sandstone: 3, minecraft:smooth_sandstone: 2, minecraft:chiseled_sandstone: 1 }
+      ceiling: { minecraft:barrier: 1 }
+      accent: minecraft:emerald_block
+      light: minecraft:ochre_froglight
+    decor:
+      floor:
+        "minecraft:dead_bush": 5
+        "minecraft:sandstone_slab": 3
+        "minecraft:sandstone_wall": 2
+        "minecraft:skeleton_skull[rotation=7]": 2
+        "minecraft:decorated_pot": 2
+        "minecraft:candle[candles=2,lit=true]": 1
+        "minecraft:lantern": 1
+      floor-chance: 20
+      wall: { "minecraft:vine": 1 }
+      wall-chance: 5
+    mobs:
+      roster: { grunt: 4, archer: 3, forsaken_guard: 2, restless_dead: 2 }
+      total: 40
+      extra-per-player: 6
+      progressive: true
+      max-alive: 12
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 4", "xp add <player> 7 levels"]
+        top: ["give <player> minecraft:emerald 16"]
+      chests:
+        enabled: true
+        appear: start
+        dead-end-chance: 30
+        rolls: 3
+        loot:
+          - { item: minecraft:diamond, amount: 1-2, chance: 18 }
+          - { item: minecraft:emerald, amount: 3-7, chance: 35 }
+          - { item: minecraft:golden_carrot, amount: 4-8, chance: 25 }
+          - { item: minecraft:ender_pearl, amount: 1-3, chance: 15 }
+          - { item: minecraft:golden_apple, amount: 1, chance: 5 }
+          - { item: minecraft:netherite_scrap, amount: 1, chance: 2, min-difficulty: hard }
+      boss: { enabled: true, mob: champion }
+
+  # Endless Labyrinth: 35 x 35 cells (about 140 blocks across), deep, dark ruins overgrown with sculk.
+  endless_maze:
+    kind: maze
+    name: Endless Labyrinth
+    enabled: true
+    cooldown: { enabled: true, minutes: 60 }
+    time-limit-minutes: 35
+    death: { keep-items: true, lives: 3 }
+    size: { width: 35, length: 35, cell-size: 3, wall-height: 4 }
+    blocks:
+      floor: { minecraft:deepslate: 4, minecraft:sculk: 3, minecraft:tuff: 2, minecraft:cobbled_deepslate: 1 }
+      wall: { minecraft:deepslate_bricks: 4, minecraft:cracked_deepslate_bricks: 3, minecraft:deepslate_tiles: 2, minecraft:polished_deepslate: 1 }
+      ceiling: { minecraft:barrier: 1 }
+      accent: minecraft:emerald_block
+      light: minecraft:pearlescent_froglight
+    decor:
+      floor:
+        "minecraft:skeleton_skull[rotation=3]": 3
+        "minecraft:cobbled_deepslate_wall": 3
+        "minecraft:deepslate_tile_slab": 3
+        "minecraft:candle[candles=3,lit=true]": 2
+        "minecraft:soul_lantern": 1
+        "minecraft:decorated_pot": 1
+      floor-chance: 18
+      wall: { "minecraft:sculk_vein": 3, "minecraft:glow_lichen": 2 }
+      wall-chance: 16
+    mobs:
+      roster: { restless_dead: 4, grave_archer: 3, lost_soul: 2, cosmic_shade: 2 }
+      total: 65
+      extra-per-player: 8
+      progressive: true
+      max-alive: 16
+    rewards:
+      commands:
+        enabled: true
+        everyone: ["give <player> minecraft:diamond 6", "xp add <player> 10 levels"]
+        top: ["give <player> minecraft:emerald 24"]
+      chests:
+        enabled: true
+        appear: start
+        dead-end-chance: 28
+        rolls: 4
+        loot:
+          - { item: minecraft:diamond, amount: 1-3, chance: 20 }
+          - { item: minecraft:emerald, amount: 4-9, chance: 30 }
+          - { item: minecraft:golden_carrot, amount: 4-8, chance: 20 }
+          - { item: minecraft:ender_pearl, amount: 2-4, chance: 15 }
+          - { item: minecraft:golden_apple, amount: 1-2, chance: 8 }
+          - { item: minecraft:netherite_scrap, amount: 1, chance: 5, min-difficulty: hard }
+          - { item: minecraft:enchanted_golden_apple, amount: 1, chance: 2, min-difficulty: nightmare }
+      boss: { enabled: true, mob: hollow_reaper, health: 1.2, damage: 1.2 }
+
+# Which optional messages are sent. The texts themselves are in messages.yml under "instances:". Any type can
+# switch single ones for itself under types.<type>.notifications.
+notifications:
+  # The countdown bar before the teleport, for everyone who'll go in.
+  lobby-bar: true
+  # Title when arriving, and a chat line with the time limit and how to leave.
+  enter-title: true
+  enter-chat: true
+  # Arena "Wave 2/4!" and "Wave cleared" lines.
+  waves: true
+  # "<boss> has appeared!" and "<boss> was defeated by <player>".
+  boss: true
+  # Title when cleared, and a chat summary (time, top killer) for the players inside.
+  clear-title: true
+  clear-chat: true
+  # Each player's private "Your reward for ..." line.
+  rewards: true
+  # Server-wide announcements when a run is cleared or fails.
+  clear-broadcast: false
+  fail-broadcast: false
+  # "<boss> dropped a <type> key!" to the player who got it.
+  key-drop: true

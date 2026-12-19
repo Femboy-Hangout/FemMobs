@@ -6,6 +6,11 @@ folia-supported: true
 description: Arena wave spawning for the Forsaken mobs.
 dependencies:
   server:
+    # Optional: makes and deletes the instance worlds when installed (MultiverseWorlds.kt).
+    Multiverse-Core:
+      load: BEFORE
+      required: false
+      join-classpath: true
     # Optional: Bedrock players get forms and Bedrock-friendly NPC cues via Geyser or Floodgate (BedrockForms.kt).
     Geyser-Spigot:
       load: BEFORE
