@@ -732,6 +732,8 @@ admin:
     schedule-timing: "Every <every> min (±<random>) · next in about <next> min · needs <players>+ players"
     schedule-where: "<min>-<max> blocks from X <x>, Z <z> in '<world>' · radius <radius>"
     schedule-chances: "Chances: <chances>"
+    # With event-schedule.areas, instead of schedule-where.
+    schedule-areas-list: "In marked areas (radius <radius>): <areas>"
     schedule-arenas: "Boss arena <chance> (<difficulty>, <seconds> s to join): <arenas>"
     schedule-cant: "Can't start a scheduled event: <reason>."
     arena-opened: "Opened the boss arena <arena> for everyone (<seconds> s to join)."

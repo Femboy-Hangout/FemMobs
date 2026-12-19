@@ -589,7 +589,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
     /** Worlds or returns left by a crash or a reload: send players home and delete the old worlds. */
     private fun cleanupLeftovers(data: YamlConfiguration) {
         Bukkit.getWorlds().filter { it.name.startsWith(WORLD_PREFIX) }.forEach { world ->
-            world.players.forEach { p -> pendingReturn(p.uniqueId)?.let { p.teleport(it) } ?: p.teleport(Bukkit.getWorlds()[0].spawnLocation) }
+            world.players.forEach { p -> pendingReturn(p.uniqueId)?.let { p.teleport(it) } ?: p.teleport(plugin.mainWorld().spawnLocation) }
         }
         // Worlds Multiverse still knows (loaded or not) go through it, so its worlds.yml forgets them too.
         if (MultiverseWorlds.available()) runCatching {
@@ -1014,7 +1014,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
 
     private fun makeWorld(id: Int, type: InstanceType, job: BuildJob): World {
         val name = WORLD_PREFIX + nextWorld++
-        val difficulty = Bukkit.getWorlds()[0].difficulty.takeIf { it != Difficulty.PEACEFUL } ?: Difficulty.NORMAL
+        val difficulty = plugin.mainWorld().difficulty.takeIf { it != Difficulty.PEACEFUL } ?: Difficulty.NORMAL
         // Through Multiverse-Core when it's there (it then knows the world, and its per-world rules apply cleanly),
         // otherwise made directly. Either way it's FemMobs' void generator.
         val viaMultiverse = settings?.useMultiverse == true && MultiverseWorlds.available()
@@ -1507,7 +1507,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
     private fun close(run: Run, async: Boolean) {
         runs.remove(run.id)
         run.mobs.forEach { runOfMob.remove(it) }
-        val fallback = Bukkit.getWorlds()[0].spawnLocation
+        val fallback = plugin.mainWorld().spawnLocation
         run.world.players.forEach { p -> p.hideBossBar(run.bar); p.teleport(run.members[p.uniqueId]?.returnTo ?: fallback) }
         removeWorld(run.world, run.viaMultiverse, async)
     }

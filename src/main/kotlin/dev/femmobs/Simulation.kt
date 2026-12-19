@@ -135,7 +135,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
                 })))
 
     private fun coords(ctx: CommandContext<CommandSourceStack>): Location {
-        val world = (ctx.source.sender as? Player)?.world ?: Bukkit.getWorlds().first()
+        val world = (ctx.source.sender as? Player)?.world ?: plugin.mainWorld()
         return Location(world, IntegerArgumentType.getInteger(ctx, "x").toDouble(), IntegerArgumentType.getInteger(ctx, "y").toDouble(),
             IntegerArgumentType.getInteger(ctx, "z").toDouble())
     }
@@ -442,7 +442,7 @@ class SimulationFeature(private val plugin: FemMobsPlugin) : Listener {
     private fun saveResults(batch: Batch) {
         val stamp = batch.startedAt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
         val name = "${stamp}_${batch.command.removePrefix("simulate ").replace(Regex("[^A-Za-z0-9_-]+"), "_")}.txt"
-        val world = Bukkit.getWorlds().firstOrNull()
+        val world = runCatching { plugin.mainWorld() }.getOrNull()
         val text = buildList {
             add("FemMobs ${plugin.pluginMeta.version} · /femmobs ${batch.command}")
             add("Started ${batch.startedAt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))}, " +

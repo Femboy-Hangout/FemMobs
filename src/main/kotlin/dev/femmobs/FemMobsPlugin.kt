@@ -71,6 +71,8 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         val chat: ChatMessages,
         val structures: StructureSettings,
         val stacking: StackSettings,
+        /** `main-world` in config.yml; "" = the server's first world. */
+        val mainWorld: String = "",
     )
 
     @Volatile private lateinit var settings: Settings
@@ -92,6 +94,13 @@ class FemMobsPlugin : JavaPlugin(), Listener {
     internal val maxEventRadius: Int get() = settings.maxEventRadius
     internal val schedule: ScheduleSpec get() = settings.schedule
     internal val noSpawnZones: NoSpawnZones get() = settings.noSpawnZones
+
+    /**
+     * The world FemMobs uses when nothing else names one (`main-world` in config.yml, else the server's first world):
+     * where players go back when their spot is gone, the default world of the schedule and no-spawn zones, and so on.
+     */
+    internal fun mainWorld(): World =
+        (if (::settings.isInitialized) settings.mainWorld else "").takeIf { it.isNotEmpty() }?.let(Bukkit::getWorld) ?: Bukkit.getWorlds()[0]
     internal val abilitiesIgnoreArmor: Boolean get() = settings.abilitiesIgnoreArmor
     internal val eventScaling: ScalingSpec get() = settings.scaling
     internal val bossLoot: BossLootSettings get() = settings.bossLoot
@@ -1290,12 +1299,15 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             }
             if (event != null) events[entry.id] = event
         }
-        val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius, warn)
+        val mainWorld = config.getString("main-world")?.trim().orEmpty()
+        if (mainWorld.isNotEmpty() && Bukkit.getWorld(mainWorld) == null) warn("main-world: world '$mainWorld' isn't loaded (yet); the server's first world is used until it is")
+        val defaultWorld = mainWorld.ifEmpty { Bukkit.getWorlds().firstOrNull()?.name ?: "world" }
+        val schedule = loadSchedule(config.getConfigurationSection("event-schedule"), events, maxEventRadius, warn, defaultWorld)
         Msg.prefix = chat.prefix
         MobLooks.enabled = config.getBoolean("mob-looks.enabled", false)
-        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones")), config.getBoolean("boss-abilities-ignore-armor", true), loadScaling(config.getConfigurationSection("event-scaling")),
+        return Settings(profiles, maxMobs, spawnDistance, events, maxEventRadius, schedule, loadNoSpawnZones(config.getConfigurationSection("no-spawn-zones"), defaultWorld), config.getBoolean("boss-abilities-ignore-armor", true), loadScaling(config.getConfigurationSection("event-scaling")),
             loadBossLoot(config.getConfigurationSection("boss-loot")), loadFightReports(config.getConfigurationSection("fight-reports")), chat,
-            loadStructureSettings(config.getConfigurationSection("structures"), profiles, warn), loadStackSettings(config.getConfigurationSection("mob-stacking")))
+            loadStructureSettings(config.getConfigurationSection("structures"), profiles, warn), loadStackSettings(config.getConfigurationSection("mob-stacking")), mainWorld)
             .also { loadWarnings = warnings }
     }
 

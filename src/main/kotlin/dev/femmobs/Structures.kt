@@ -76,6 +76,8 @@ class StructureSettings(
     /** false: structure mobs don't glow, even FemMobs profiles that glow in events (finding them is the point). */
     val glowing: Boolean,
     val types: Map<String, StructureType>,
+    /** Lowercase world names where structure mobs come back; empty = every world. */
+    val worlds: Set<String> = emptySet(),
 ) {
     /** Structure id to the type that uses it (enabled types only). */
     val byStructure: Map<NamespacedKey, StructureType> =
@@ -139,6 +141,7 @@ fun loadStructureSettings(section: ConfigurationSection?, profiles: Map<String, 
         minTps = (section?.getDouble("min-tps", 17.0) ?: 17.0).coerceIn(0.0, 20.0),
         glowing = section?.getBoolean("glowing", false) ?: false,
         types = types,
+        worlds = (section?.getStringList("worlds") ?: emptyList()).map { it.lowercase() }.toSet(),
     )
 }
 
@@ -263,6 +266,7 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
     private fun visit(player: Player, s: StructureSettings, lowTps: Boolean) {
         if (!player.isValid) return
         val loc = player.location
+        if (s.worlds.isNotEmpty() && loc.world.name.lowercase() !in s.worlds) return
         val here = try { sitesAt(loc.world, loc.blockX shr 4, loc.blockZ shr 4) } catch (e: Exception) {
             plugin.logger.fine("Structure lookup failed near ${player.name}: ${e.message}"); return
         }
@@ -650,7 +654,7 @@ class StructureFeature(private val plugin: FemMobsPlugin) {
     private fun check(requester: CommandSender, x: Int, y: Int, z: Int) {
         // The answer comes a moment later; RCON has hung up by then, so non-players get it in the server log.
         val sender: CommandSender = if (requester is Player) requester else Bukkit.getConsoleSender()
-        val world = (sender as? Player)?.world ?: Bukkit.getWorlds().first()
+        val world = (sender as? Player)?.world ?: plugin.mainWorld()
         world.getChunkAtAsync(x shr 4, z shr 4).whenComplete { _, error ->
             if (error != null) { plugin.tellText(sender, "admin.structures.check-chunk-failed", "error" to error.message); return@whenComplete }
             Bukkit.getRegionScheduler().execute(plugin, world, x shr 4, z shr 4) {

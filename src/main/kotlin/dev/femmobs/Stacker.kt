@@ -43,6 +43,8 @@ class StackSettings(
     val nameAlwaysVisible: Boolean,
     /** false: farm animals (anything breedable) never stack, so players can breed them. */
     val stackAnimals: Boolean = false,
+    /** Lowercase world names where mobs stack; empty = every world. */
+    val worlds: Set<String> = emptySet(),
 ) {
     fun max(source: StackSource) = maxStack[source] ?: 1
 }
@@ -62,6 +64,7 @@ fun loadStackSettings(section: ConfigurationSection?): StackSettings {
         ignoredTypes = ignored,
         nameAlwaysVisible = section?.getBoolean("name-always-visible", false) ?: false,
         stackAnimals = section?.getBoolean("stack-animals", false) ?: false,
+        worlds = (section?.getStringList("worlds") ?: emptyList()).map { it.lowercase() }.toSet(),
     )
 }
 
@@ -114,6 +117,7 @@ class StackFeature(private val plugin: FemMobsPlugin) : Listener {
     private fun canStack(entity: LivingEntity, source: StackSource?): Boolean {
         val s = settings
         if (!s.enabled || entity !is Mob || entity.type in s.ignoredTypes) return false
+        if (s.worlds.isNotEmpty() && entity.world.name.lowercase() !in s.worlds) return false
         if (entity is Animals && !s.stackAnimals) return false
         if (source == null || s.max(source) <= 1) return false
         if (entity.isLeashed || entity.isInsideVehicle || entity.passengers.isNotEmpty()) return false

@@ -241,14 +241,14 @@ class NoSpawnZones(val buffer: Int, val zones: List<NoSpawnZone>) {
     }
 }
 
-fun loadNoSpawnZones(section: ConfigurationSection?): NoSpawnZones {
+fun loadNoSpawnZones(section: ConfigurationSection?, defaultWorld: String = "world"): NoSpawnZones {
     val zones = section?.getConfigurationSection("zones")?.getKeys(false)?.map { key ->
         val at = "no-spawn-zones.zones.$key"
         val zone = section.getConfigurationSection("zones.$key") ?: throw IllegalArgumentException("$at must be a section")
         fun coord(name: String) = if (zone.contains(name)) zone.getInt(name) else throw IllegalArgumentException("$at.$name is missing")
         val (x1, x2) = coord("min-x") to coord("max-x")
         val (z1, z2) = coord("min-z") to coord("max-z")
-        NoSpawnZone(key, zone.getString("world", "world")!!, minOf(x1, x2), minOf(z1, z2), maxOf(x1, x2), maxOf(z1, z2))
+        NoSpawnZone(key, zone.getString("world")?.takeIf { it.isNotBlank() } ?: defaultWorld, minOf(x1, x2), minOf(z1, z2), maxOf(x1, x2), maxOf(z1, z2))
     } ?: emptyList()
     return NoSpawnZones((section?.getInt("buffer", 16) ?: 16).coerceIn(0, 500), zones)
 }
@@ -296,7 +296,16 @@ class ScheduleSpec(
     val weights: Map<String, Int>,
     /** Scheduled boss arenas (instances), rolled against [weights]; null when off. */
     val bossArenas: BossArenaSpec? = null,
+    /** Marked places for scheduled events; empty = a random spot around the center (the open-world way). */
+    val areas: List<EventArea> = emptyList(),
 )
+
+/**
+ * A marked place where scheduled events happen (`event-schedule.areas`): around [x]/[z] in [world], up to [spread]
+ * blocks off, on the ground at or just below [y] when it's set (floating islands), else on the highest block. Picked
+ * by relative [chance] among the areas that take the rolled event ([events] empty = every event).
+ */
+class EventArea(val key: String, val world: String, val x: Int, val y: Int?, val z: Int, val spread: Int, val chance: Int, val events: Set<String>)
 
 /**
  * The schedule's boss arenas: with relative [chance] (next to the event chances) a boss arena instance opens for
@@ -308,7 +317,8 @@ class BossArenaSpec(val chance: Int, val difficulty: String, val joinSeconds: In
 /** The schedule's roll for boss arenas, next to the event keys. */
 const val BOSS_ARENA_ROLL = "<boss arena>"
 
-fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>, maxRadius: Int, warn: (String) -> Unit = {}): ScheduleSpec {
+fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>, maxRadius: Int, warn: (String) -> Unit = {},
+                 defaultWorld: String = "world"): ScheduleSpec {
     val path = "event-schedule"
     val weights = LinkedHashMap<String, Int>()
     section?.getConfigurationSection("events")?.getKeys(false)?.forEach { key ->
@@ -337,6 +347,27 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
         if (chance == 0 || arenas.isEmpty()) null
         else BossArenaSpec(chance, a.getString("difficulty", "normal")!!.lowercase(), a.getInt("join-seconds", 120).coerceIn(10, 900), arenas)
     }
+    val world = section?.getString("world")?.takeIf { it.isNotBlank() } ?: defaultWorld
+    val areas = section?.getConfigurationSection("areas")?.getKeys(false)?.mapNotNull { key ->
+        val at = "$path.areas.$key"
+        val area = section.getConfigurationSection("areas.$key") ?: throw IllegalArgumentException("$at must be a section")
+        fun coord(name: String) = if (area.contains(name)) area.getInt(name) else throw IllegalArgumentException("$at.$name is missing")
+        val chance = area.getInt("chance", 1)
+        require(chance >= 0) { "$at.chance must be 0 or more" }
+        val listed = area.getStringList("events").map { it.lowercase() }
+        val known = listed.filter { it in events }
+        (listed - known.toSet()).forEach { warn("$at.events: there's no event '$it' in events/, left out") }
+        if (chance == 0) return@mapNotNull null
+        if (listed.isNotEmpty() && known.isEmpty()) { warn("$at takes none of the events that exist; it's left out"); return@mapNotNull null }
+        EventArea(key, area.getString("world")?.takeIf { it.isNotBlank() } ?: world, coord("x"), if (area.contains("y")) area.getInt("y") else null,
+            coord("z"), area.getInt("spread", 0).coerceIn(0, 1000), chance, known.toSet())
+    } ?: emptyList()
+    if (areas.isNotEmpty()) {
+        // An event no area takes can't be scheduled.
+        weights.keys.filter { key -> areas.none { it.events.isEmpty() || key in it.events } }.forEach { key ->
+            warn("$path.events.$key: no area in $path.areas takes it, so it isn't scheduled"); weights.remove(key)
+        }
+    }
     if (enabled && weights.isEmpty() && bossArenas == null) {
         warn("$path is on, but none of its events (or boss arenas) can be scheduled; it stays off until one has a chance above 0")
         enabled = false
@@ -346,7 +377,7 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
         everyMinutes = (section?.getLong("every-minutes", 180) ?: 180).coerceIn(5, 10_080),
         randomMinutes = (section?.getLong("random-minutes", 30) ?: 30).coerceIn(0, 1_440),
         minPlayers = (section?.getInt("min-players", 3) ?: 3).coerceAtLeast(0),
-        world = section?.getString("world", "world") ?: "world",
+        world = world,
         centerX = section?.getDouble("center-x", 0.0) ?: 0.0,
         centerZ = section?.getDouble("center-z", 0.0) ?: 0.0,
         minDistance = minDistance,
@@ -354,6 +385,7 @@ fun loadSchedule(section: ConfigurationSection?, events: Map<String, EventSpec>,
         radius = radius,
         weights = weights,
         bossArenas = bossArenas,
+        areas = areas,
     )
 }
 
@@ -611,8 +643,10 @@ class EventFeature(private val plugin: FemMobsPlugin) {
         sender.sendMessage(Msg.text("admin.events.schedule-title", "state" to Texts.parse(if (schedule.enabled) "admin.events.schedule-enabled" else "admin.events.schedule-disabled"),
             tone = if (schedule.enabled) Msg.Tone.SUCCESS else Msg.Tone.MUTED))
         sender.sendMessage(Msg.detailText("admin.events.schedule-timing", "every" to schedule.everyMinutes, "random" to schedule.randomMinutes, "next" to minutes, "players" to schedule.minPlayers))
-        sender.sendMessage(Msg.detailText("admin.events.schedule-where", "min" to schedule.minDistance, "max" to schedule.maxDistance, "x" to schedule.centerX.roundToInt(),
-            "z" to schedule.centerZ.roundToInt(), "world" to schedule.world, "radius" to schedule.radius))
+        if (schedule.areas.isEmpty()) sender.sendMessage(Msg.detailText("admin.events.schedule-where", "min" to schedule.minDistance, "max" to schedule.maxDistance,
+            "x" to schedule.centerX.roundToInt(), "z" to schedule.centerZ.roundToInt(), "world" to schedule.world, "radius" to schedule.radius))
+        else sender.sendMessage(Msg.detailText("admin.events.schedule-areas-list", "radius" to schedule.radius, "areas" to schedule.areas.joinToString(", ") { a ->
+            "${a.key} (${a.world} ${a.x} ${a.z}${if (a.events.isEmpty()) "" else ": " + a.events.joinToString("/")})" }))
         sender.sendMessage(Msg.detailText("admin.events.schedule-chances",
             "chances" to schedule.weights.entries.joinToString(", ") { (key, weight) -> "${plugin.eventSpecs[key]?.name ?: key} ${percent(weight, total)}" }))
         schedule.bossArenas?.let { a ->
@@ -626,13 +660,15 @@ class EventFeature(private val plugin: FemMobsPlugin) {
     /** Picks a weighted random event and open ground at a random spot, then starts it with exact coordinates. */
     private fun launchScheduled(requester: CommandSender?, attempt: Int, forced: String? = null) {
         val schedule = plugin.schedule
-        val world = Bukkit.getWorld(schedule.world)
+        // With areas, each area names its own world (checked once the event is rolled).
+        val useAreas = schedule.areas.isNotEmpty()
+        val world = if (useAreas) null else Bukkit.getWorld(schedule.world)
         val weights = LinkedHashMap(schedule.weights.filterKeys { it in plugin.eventSpecs })
         // Boss arenas are one more entry in the roll (only the first try: a retry is about finding ground).
         val arenas = schedule.bossArenas?.takeIf { attempt == 0 && !arenaFailed && forced == null }
         arenas?.let { weights[BOSS_ARENA_ROLL] = it.chance }
         arenaFailed = false
-        if ((forced == null && weights.isEmpty()) || (world == null && (forced != null || weights.keys != setOf(BOSS_ARENA_ROLL)))) {
+        if ((forced == null && weights.isEmpty()) || (!useAreas && world == null && (forced != null || weights.keys != setOf(BOSS_ARENA_ROLL)))) {
             val reason = if (world == null) "world '${schedule.world}' isn't loaded" else "event-schedule.events has no events"
             plugin.logger.warning("Scheduled event skipped: $reason.")
             requester?.let { plugin.tellText(it, "admin.events.schedule-cant", "reason" to reason) }
@@ -655,27 +691,33 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 // No arena now (instances off, the server's runs are full, ...): an event instead.
                 plugin.logger.warning("Scheduled boss arena $arena skipped ($problem); rolling an event instead.")
                 requester?.let { plugin.tellText(it, "admin.events.arena-failed", "arena" to arena, "problem" to problem) }
-                if (schedule.weights.isEmpty() || world == null) return@execute
+                if (schedule.weights.isEmpty() || (!useAreas && world == null)) return@execute
                 arenaFailed = true
                 launchScheduled(requester, 0)
             }
             return
         }
-        world ?: return
         val spec = plugin.eventSpecs.getValue(key)
-        val random = ThreadLocalRandom.current()
-        val angle = random.nextDouble(0.0, Math.PI * 2)
-        val distance = random.nextDouble(schedule.minDistance.toDouble(), schedule.maxDistance.toDouble() + 1)
-        val x = floor(schedule.centerX + cos(angle) * distance).toInt()
-        val z = floor(schedule.centerZ + sin(angle) * distance).toInt()
-        world.getChunkAtAsync(x shr 4, z shr 4).whenComplete { _, error ->
+        val (spot, problem) = scheduledSpot(schedule, key)
+        if (spot == null) {
+            plugin.logger.warning("Scheduled event skipped: $problem.")
+            requester?.let { plugin.tellText(it, "admin.events.schedule-cant", "reason" to problem) }
+            return
+        }
+        val spotWorld = spot.world
+        val x = spot.x
+        val z = spot.z
+        spotWorld.getChunkAtAsync(x shr 4, z shr 4).whenComplete { _, error ->
             if (error != null) { retryScheduled(requester, attempt, "chunk load failed", forced); return@whenComplete }
-            Bukkit.getRegionScheduler().execute(plugin, world, x shr 4, z shr 4) {
+            Bukkit.getRegionScheduler().execute(plugin, spotWorld, x shr 4, z shr 4) {
+                val world = spotWorld
                 if (plugin.noSpawnZones.blocking(world, x + 0.5, z + 0.5, extra = schedule.radius.toDouble()) != null) {
                     retryScheduled(requester, attempt, "too close to a no-spawn zone", forced); return@execute
                 }
-                val y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
-                if (!canStandOn(world, x, y, z)) { retryScheduled(requester, attempt, "no open ground (water or lava)", forced); return@execute }
+                // An area with a y: the floor at or just below it (an island in the void has no "highest block" below).
+                val y = spot.y?.let { top -> (top downTo top - 24).firstOrNull { it > world.minHeight && canStandOn(world, x, it, z) } }
+                    ?: world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES)
+                if (!canStandOn(world, x, y, z)) { retryScheduled(requester, attempt, "no open ground (water, lava or void)", forced); return@execute }
                 val center = Location(world, x + 0.5, y + 1.0, z + 0.5)
                 val biome = runCatching { center.block.biome.key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) } }.getOrDefault("")
                 val locationText = placeText(x, z, biome)
@@ -687,6 +729,30 @@ class EventFeature(private val plugin: FemMobsPlugin) {
                 }
             }
         }
+    }
+
+    private class Spot(val world: World, val x: Int, val z: Int, val y: Int?)
+
+    /**
+     * Where a scheduled [key] goes: a random spot between min- and max-distance from the center, or (with areas)
+     * somewhere in one of the areas that take it. Null and why when there's none.
+     */
+    private fun scheduledSpot(schedule: ScheduleSpec, key: String): Pair<Spot?, String> {
+        val random = ThreadLocalRandom.current()
+        val angle = random.nextDouble(0.0, Math.PI * 2)
+        if (schedule.areas.isEmpty()) {
+            val world = Bukkit.getWorld(schedule.world) ?: return null to "world '${schedule.world}' isn't loaded"
+            val distance = random.nextDouble(schedule.minDistance.toDouble(), schedule.maxDistance.toDouble() + 1)
+            return Spot(world, floor(schedule.centerX + cos(angle) * distance).toInt(), floor(schedule.centerZ + sin(angle) * distance).toInt(), null) to ""
+        }
+        val fits = schedule.areas.filter { it.events.isEmpty() || key in it.events }
+        if (fits.isEmpty()) return null to "no area in event-schedule.areas takes '$key'"
+        var roll = random.nextInt(fits.sumOf { it.chance })
+        val area = fits.first { roll -= it.chance; roll < 0 }
+        val world = Bukkit.getWorld(area.world) ?: return null to "area '${area.key}': world '${area.world}' isn't loaded"
+        // Evenly over the circle, not bunched in the middle.
+        val distance = if (area.spread > 0) kotlin.math.sqrt(random.nextDouble()) * area.spread else 0.0
+        return Spot(world, floor(area.x + 0.5 + cos(angle) * distance).toInt(), floor(area.z + 0.5 + sin(angle) * distance).toInt(), area.y) to ""
     }
 
     /** /event schedule now <what>: that event at a scheduled spot, or that boss arena opened for everyone. */

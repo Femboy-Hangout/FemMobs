@@ -35,7 +35,7 @@ Every word FemMobs shows is in `messages.yml`, in [MiniMessage](https://docs.adv
 
 1. Start the server once with FemMobs so it writes its files, then stop it.
 2. Empty `mobs/` and `events/` (keep the folders) and put your own files in them. Use the bundled files as examples: [mob profiles](mob-profiles.md), [bosses](bosses.md), [events](events.md).
-3. Go through `config.yml`: the event schedule and structure types name mobs and events, so point them at yours (or turn them off). Anything that names a mob or event that doesn't exist is left out with a warning (a schedule chance, a structure's mob, an event's roster entry, a boss's summon), and `/femmobs reload` tells you how many and which ones.
+3. Go through `config.yml`: set `main-world` if your main world isn't the server's first one; put scheduled events in marked places with `event-schedule.areas` (an event island, say) instead of random spots; limit stacking and structure respawns with their `worlds:` lists. The event schedule and structure types name mobs and events, so point them at yours (or turn them off). Anything that names a mob or event that doesn't exist is left out with a warning (a schedule chance, a structure's mob, an event's roster entry, a boss's summon), and `/femmobs reload` tells you how many and which ones.
 4. Replace or empty `instances.yml`, `npcs.yml`, `dialogs/` and `traders.yml` the same way.
 5. Reword `messages.yml` if the server should sound different (see above).
 6. `/femmobs reload` and check the log.

@@ -726,7 +726,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         if (!quests.available) { sender.reply("admin.npcs.import-no-femquests"); return 0 }
         val player = sender as? Player
         if (here && player == null) { sender.reply("admin.npcs.import-only-players"); return 0 }
-        val world = player?.world ?: Bukkit.getWorlds().first()
+        val world = player?.world ?: plugin.mainWorld()
         val all = quests.questNpcs()
         val ownNpc = { line: String -> npcs.values.firstOrNull { it.quest.equals(line, ignoreCase = true) } }
         val alreadyPlaced = all.mapNotNull { it["questline"] as? String }.filter { ownNpc(it)?.placed == true }

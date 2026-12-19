@@ -3,6 +3,10 @@
 # different server; this file only holds how things behave. After editing, run /femmobs reload.
 config-version: 41
 
+# The world FemMobs uses when nothing else names one: the schedule's and no-spawn zones' default world, where
+# players go back from an instance when their old spot is gone, and so on. "" = the server's first world.
+main-world: ""
+
 # Safety limit: reload fails if any event would spawn more than this many mobs (1 to 500).
 # Each mob is scheduled independently for Folia safety, so raise it carefully.
 max-mobs-per-wave: 100
@@ -104,12 +108,24 @@ event-schedule:
   every-minutes: 60
   random-minutes: 10
   min-players: 3
+  # Without areas (below): a random spot min-distance to max-distance blocks from center-x/z in this world
+  # ("" = main-world).
   world: world
   center-x: 0
   center-z: 0
   min-distance: 200
   max-distance: 500
   radius: 30
+  # Marked places instead of random spots (a skyblock's event island, say). When there are areas, each
+  # scheduled event goes to one of them, picked by chance among the areas that take it. Per area: world
+  # ("" = the world above), x and z, spread (a random spot up to this far from x/z, 0 = exactly there), y
+  # (optional: the floor at or just below this height, for floating islands; without it the highest block),
+  # chance, and events (only these events; leave it out for every event). An event no area takes isn't
+  # scheduled. Areas should be outside the no-spawn zones. Example:
+  #   areas:
+  #     arena-island: { world: skyblock, x: 500, y: 100, z: 0, spread: 10, chance: 2 }
+  #     boss-rock: { world: skyblock, x: -500, z: 0, events: [dreadbound_battle] }
+  areas: {}
   # Relative chances (they don't have to add up to 100). 0 or leaving an event out = never scheduled.
   # The open-world boss battles are 0: scheduled bosses come as boss arenas (below) instead. Give one a chance
   # above 0 to schedule it out in the world again (/event start works for them either way).
@@ -155,6 +171,8 @@ event-schedule:
 # Structure mobs carry the tags femmobs.structure and femmobs.structure.<type> (for FemItems drops).
 structures:
   enabled: true
+  # Only in these worlds (names); [] = every world.
+  worlds: []
   # How often (seconds) FemMobs checks which players are inside a structure.
   check-interval-seconds: 8
   # Most structure mobs alive on the whole server, all structures together (a stack counts as its size).
@@ -354,6 +372,8 @@ structures:
 # Turn it on or off in-game: /stacking toggle, or /femmobs gui -> World mobs.
 mob-stacking:
   enabled: true
+  # Only in these worlds (names); [] = every world.
+  worlds: []
   # Mobs this close (blocks) merge.
   merge-radius: 5
   # New mobs merge as they spawn. Every this many seconds, mobs near players that walked together merge
