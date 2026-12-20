@@ -4,6 +4,8 @@
 
 An instance is a generated structure that a group of players fights through in its own temporary world. A player uses a key (or an admin runs `/instance start`), nearby players come along, everyone is teleported into a void world with just the structure in it, and when the run is cleared or failed everyone goes back to where they were and the world is deleted. Everything is in `instances.yml` (written the first time FemMobs starts); change it and run `/femmobs reload`.
 
+**Switched on out of the box:** the boss arenas (and The Pit). The bundled **dungeons and mazes come switched off** (`enabled: false` on each type), so a server opts in: set `enabled: true` on the ones you want and run `/femmobs reload`. A server that already has an `instances.yml` keeps its own settings.
+
 Instances need **Paper**: Folia can't create worlds while the server runs, so there they're off.
 
 With **Multiverse-Core 5** installed (`use-multiverse: true`, the default), Multiverse makes and deletes the instance worlds, so it knows every world on the server: they're hidden from `/mv list` (shown with `[H]` there), survival, no PVP, no weather, and not loaded again after a restart. The world itself still comes from FemMobs' void generator (Multiverse calls it by the generator name `FemMobs`). Without Multiverse, FemMobs makes the worlds itself.

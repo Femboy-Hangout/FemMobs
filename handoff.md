@@ -143,6 +143,10 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - 2.6.10: `Tuning.kt` = `advanced:` section (13 distances/limits, old constants are getters). Bundled values = old constants (TuningTest).
 - 2.6.11: `AbilitySteps.kt`, `do:` abilities (AbilityType.CUSTOM, `label`, `summonMobs`), `runSteps` in Bosses.kt; Simulation.onAbility takes a label. Tested with a step-built boss in /femmobs simulate on the test server.
 
+### 2.6.12-2.6.13 (on `next`)
+- 2.6.12: projectiles from ability steps don't break blocks.
+- 2.6.13 (2026-12-20): the bundled `instances.yml` has every dungeon (8) and maze (3) type at `enabled: false`; the boss arenas and The Pit stay on. On live the boss world-events are replaced by scheduled boss arenas (`event-schedule.boss-arenas`, bundled battle weights 0), and dungeons and mazes are opt-in per type. Only a server without an `instances.yml` gets this (live has none yet). `InstanceDefaultsTest` checks the defaults and that `boss-arenas.arenas` only names arena types. Next: the update goes to live together with FemItems' boss-drop changes, rehearsed first on the test server with a copy of live's `config.yml`/`messages.yml` (the 37 -> 41 conversion into `mobs/` and `events/`).
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

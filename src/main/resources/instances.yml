@@ -369,11 +369,12 @@ types:
 
   # One themed dungeon per boss: its minions in the rooms, its blocks, and the boss in the last room. Rooms fill
   # with mobs as players walk in (mobs.progressive). Without a boss, a dungeon is cleared when every room's mobs
-  # are dead.
+  # are dead. The dungeons and mazes come switched off (enabled: false): set enabled: true on the ones you want,
+  # then /femmobs reload. The boss arenas above are on.
   dreadbound_crypt:
     kind: dungeon
     name: Dreadbound's Crypt
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -422,7 +423,7 @@ types:
   champion_hall:
     kind: dungeon
     name: Champion's Hall
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -467,7 +468,7 @@ types:
   molten_forge:
     kind: dungeon
     name: Molten Forge
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -515,7 +516,7 @@ types:
   cosmic_rift:
     kind: dungeon
     name: Cosmic Rift
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -560,7 +561,7 @@ types:
   reaper_tomb:
     kind: dungeon
     name: Reaper's Tomb
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -605,7 +606,7 @@ types:
   frost_vault:
     kind: dungeon
     name: Frost Vault
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -650,7 +651,7 @@ types:
   storm_temple:
     kind: dungeon
     name: Storm Temple
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -696,7 +697,7 @@ types:
   venom_nest:
     kind: dungeon
     name: Venom Nest
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -741,7 +742,7 @@ types:
   maze:
     kind: maze
     name: Lost Labyrinth
-    enabled: true
+    enabled: false
     cooldown:
       enabled: true
       minutes: 30
@@ -815,7 +816,7 @@ types:
   grand_maze:
     kind: maze
     name: Grand Labyrinth
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 45 }
     time-limit-minutes: 25
     death: { keep-items: true, lives: 3 }
@@ -867,7 +868,7 @@ types:
   endless_maze:
     kind: maze
     name: Endless Labyrinth
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 60 }
     time-limit-minutes: 35
     death: { keep-items: true, lives: 3 }
