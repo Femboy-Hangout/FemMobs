@@ -73,10 +73,12 @@ shared-loot:
 types:
   # The Pit rolls one of the boss arenas below each time it's opened (pool:): that arena's blocks, waves, boss and
   # rewards. Its own key, cooldown and difficulties are used; blocks: here only matter if the pool is empty.
+  # Switched off out of the box (enabled: false), like Dreadbound's Pit: the boss arenas are opened by the event
+  # schedule (event-schedule.boss-arenas in config.yml) and the Dreadbound stays a normal invasion event.
   arena:
     kind: arena
     name: The Pit
-    enabled: true
+    enabled: false
     pool: [dreadbound_arena, champion_arena, molten_arena, cosmic_arena, reaper_arena, frost_arena, storm_arena, venom_arena]
     cooldown:
       enabled: true
@@ -98,7 +100,7 @@ types:
   dreadbound_arena:
     kind: arena
     name: Dreadbound's Pit
-    enabled: true
+    enabled: false
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
     death: { keep-items: true, lives: 2 }

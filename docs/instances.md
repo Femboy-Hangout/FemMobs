@@ -4,7 +4,7 @@
 
 An instance is a generated structure that a group of players fights through in its own temporary world. A player uses a key (or an admin runs `/instance start`), nearby players come along, everyone is teleported into a void world with just the structure in it, and when the run is cleared or failed everyone goes back to where they were and the world is deleted. Everything is in `instances.yml` (written the first time FemMobs starts); change it and run `/femmobs reload`.
 
-**Switched on out of the box:** the boss arenas (and The Pit). The bundled **dungeons and mazes come switched off** (`enabled: false` on each type), so a server opts in: set `enabled: true` on the ones you want and run `/femmobs reload`. A server that already has an `instances.yml` keeps its own settings.
+**Switched on out of the box:** the seven boss arenas the event schedule opens (Champion's Colosseum, Molten Crucible, Starfall Ring, Reaper's Circle, Frozen Coliseum, Thunder Dojo and Venom Pit). **The Pit, Dreadbound's Pit, the dungeons and the mazes come switched off** (`enabled: false` on each type), so a server opts in: set `enabled: true` on the ones you want and run `/femmobs reload`. The Dreadbound stays an invasion event. A server that already has an `instances.yml` keeps its own settings.
 
 Instances need **Paper**: Folia can't create worlds while the server runs, so there they're off.
 
