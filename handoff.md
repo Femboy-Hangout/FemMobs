@@ -154,6 +154,7 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 
 - Released to main (config-only changes): FemQuests 1.6.6 (ff merge), FemItems 2.54.0 (cherry-pick without the jukebox commit). FemMobs not merged: `next` carries 2.6.x player features.
 - Decision (2026-12-19): FemMobs' config work waits on `next` and ships together with the 2.6.x update; no port onto 2.5.2.
+- 2026-12-20: `next` (2.6.14) fast-forwarded into `main` and pushed, so GitHub has the release; the live server still runs 2.4.4 until the update day. The update was rehearsed on a throwaway Paper server with fake players and the live configs (live's config converted 37 -> 41, a scheduled Molten Warden arena from open to clear, top-damage loot).
 
 ## Keeping this file current
 
