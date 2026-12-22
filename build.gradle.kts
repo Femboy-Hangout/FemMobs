@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "dev.femmobs"
-version = "2.6.16"
+version = "2.6.17"
 
 repositories {
     mavenCentral()
@@ -18,8 +18,9 @@ repositories {
 
 dependencies {
     implementation(kotlin("stdlib"))
-    // The dev bundle brings paper-api too; same pinned build as the live server.
-    paperweight.paperDevBundle("26.3.build.230-stable")
+    // The dev bundle brings paper-api too. Built against the oldest supported Paper (26.3); check a newer one with
+    // -PpaperBuild=26.4.1.build.83-alpha (the jar must keep working on both).
+    paperweight.paperDevBundle(providers.gradleProperty("paperBuild").getOrElse("26.3.build.230-stable"))
     // Optional at runtime: Bedrock players get forms and Bedrock-friendly NPC cues via Geyser or Floodgate.
     compileOnly("org.geysermc.geyser:api:2.12.2-SNAPSHOT")
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")

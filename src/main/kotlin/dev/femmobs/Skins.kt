@@ -205,12 +205,7 @@ class SkinService(
     private fun sha256(data: ByteArray) = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
 
     companion object {
-        /** Images bundled in the jar, copied to plugins/FemMobs/skins/ when missing. */
-        val BUNDLED = listOf(
-            "alchemist.png", "bus-driver-npc.png", "dexter-skin.png", "explorer.png", "farmer.png", "fisher.png",
-            "lumber_jack.png", "miner.png", "warrior.png", "wizard.png",
-            // The newer quest NPCs (skins from the MineSkin gallery).
-            "brom.png", "silas.png", "zuri.png", "thorne.png", "seraph.png", "willow.png", "marlowe.png", "ostrava.png", "morwen.png",
-        )
+        /** Images bundled in the jar, copied to plugins/FemMobs/skins/ when missing. None: a server brings its own. */
+        val BUNDLED = emptyList<String>()
     }
 }

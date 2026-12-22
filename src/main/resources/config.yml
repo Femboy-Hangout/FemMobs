@@ -20,10 +20,10 @@ spawn-menu:
 # Event mobs never spawn inside these areas, nor within `buffer` blocks of them (e.g. the spawn region).
 # Each zone is an X/Z box over the full height of its world. Scheduled events also keep their whole
 # area clear of zones. Mobs from the spawn menu are not affected.
+# Example: spawn: { world: world, min-x: -100, min-z: -100, max-x: 100, max-z: 100 }
 no-spawn-zones:
   buffer: 16
-  zones:
-    spawn: { world: world, min-x: -100, min-z: -100, max-x: 100, max-z: 100 }
+  zones: {}
 
 # Server events: start one where you stand with /event start <event> <radius>, or from
 # /femmobs gui -> Events. Mobs spawn on the ground within <radius> blocks of you, the whole server
@@ -372,7 +372,7 @@ structures:
 # by hand, and named, tamed, leashed or ridden mobs never do.
 # Turn it on or off in-game: /stacking toggle, or /femmobs gui -> World mobs.
 mob-stacking:
-  enabled: true
+  enabled: false
   # Only in these worlds (names); [] = every world.
   worlds: []
   # Mobs this close (blocks) merge.

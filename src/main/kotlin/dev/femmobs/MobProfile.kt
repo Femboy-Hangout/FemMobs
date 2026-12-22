@@ -275,7 +275,7 @@ fun loadMobProfile(key: String, section: ConfigurationSection): MobProfile {
         },
         aura = section.getConfigurationSection("aura")?.let { aura ->
             val particles = aura.getStringList("particles").ifEmpty { listOfNotNull(aura.getString("particle")) }.map { name ->
-                runCatching { org.bukkit.Particle.valueOf(name.uppercase()) }.getOrElse { throw IllegalArgumentException("Unknown particle '$name' in mobs.$key.aura") }
+                particleOf(name) ?: run { throw IllegalArgumentException("Unknown particle '$name' in mobs.$key.aura") }
             }
             require(particles.isNotEmpty()) { "mobs.$key.aura needs a particle" }
             AuraSpec(particles, aura.getInt("count", 3).coerceIn(1, 50), aura.getDouble("spread", 0.4).coerceIn(0.0, 4.0),

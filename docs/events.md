@@ -57,7 +57,7 @@ Event mobs keep their profile tags (FemItems loot works) and also get `femmobs.e
 
 ## No-spawn zones
 
- `no-spawn-zones` lists X/Z boxes (full height) where event mobs never spawn, nor within `buffer` blocks (default 16) of them. The bundled zone is the spawn region, -100..100 on X and Z in `world`. Events started inside a zone spawn mobs only in the part of their area outside it, and refuse to start if the whole area is inside; scheduled events pick spots whose whole area is clear. Mobs from the spawn menu are not affected, and mobs can still walk into a zone after spawning.
+ `no-spawn-zones` lists X/Z boxes (full height) where event mobs never spawn, nor within `buffer` blocks (default 16) of them. None come bundled; add one per protected area (the example below is a spawn region). Events started inside a zone spawn mobs only in the part of their area outside it, and refuse to start if the whole area is inside; scheduled events pick spots whose whole area is clear. Mobs from the spawn menu are not affected, and mobs can still walk into a zone after spawning.
 
 ```yaml
 no-spawn-zones:

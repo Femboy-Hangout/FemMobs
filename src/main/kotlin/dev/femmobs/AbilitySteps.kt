@@ -79,7 +79,7 @@ class AbilityStep(
                 StepAction.EFFECT -> base.copy(effect = lookups.effect(valueName()) ?: throw IllegalArgumentException("$at: unknown effect '$value'"),
                     level = int("level", 1).coerceIn(1, 10), durationTicks = (num("duration", 3.0) * 20).toInt().coerceIn(1, 20 * 600))
                 StepAction.LIGHTNING -> base
-                StepAction.PARTICLE -> base.copy(particle = runCatching { Particle.valueOf(valueName().uppercase()) }.getOrElse { throw IllegalArgumentException("$at: unknown particle '$value'") },
+                StepAction.PARTICLE -> base.copy(particle = particleOf(valueName()) ?: run { throw IllegalArgumentException("$at: unknown particle '$value'") },
                     count = int("count", 20).coerceIn(1, 500), spread = num("spread", 1.0).coerceIn(0.0, 24.0))
                 StepAction.SOUND -> base.copy(sound = lookups.sound(valueName()) ?: throw IllegalArgumentException("$at: unknown sound '$value'"),
                     volume = num("volume", 1.0).toFloat().coerceIn(0f, 4f), pitch = num("pitch", 1.0).toFloat().coerceIn(0.5f, 2f))

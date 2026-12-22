@@ -57,7 +57,7 @@ Actions run on a right-click (`/npc action <id> add <action>`) and from dialog b
 
 ## Dialogs and conversations
 
-Dialogs are what NPCs say. Each `.yml` file in `plugins/FemMobs/dialogs/` (subfolders too) holds any number of them; one file per NPC works well. On first start the folder gets `examples.yml` (every option, with comments, and a conversation that remembers you), `quests.yml` (an intro for every quest NPC, see below) and `travel.yml` (the bus driver's travel menu). Each bundled file is copied once, so one you delete doesn't come back. Edit them and run `/femmobs reload`.
+Dialogs are what NPCs say. Each `.yml` file in `plugins/FemMobs/dialogs/` (subfolders too) holds any number of them; one file per NPC works well. FemMobs ships none: [examples/dialogs.yml](examples/dialogs.yml) shows every option, with comments and a conversation that remembers you; copy it into the folder to start from it. Edit them and run `/femmobs reload`.
 
 A dialog is shown either as a **conversation in chat** (`style: chat`, the default): the NPC's lines as "Jack » ..." with clickable `[ answers ]`, styled exactly like FemQuests' conversations; or as a **dialog window** (`style: window`): Paper's screen with buttons and fields (Minecraft 1.21.6+). The default is `dialogs.default-style` in `config.yml`. Only the newest dialog's buttons work, so old chat buttons can't be clicked again.
 
@@ -158,7 +158,7 @@ FemMobs supports Bedrock players when **Geyser-Spigot**, **Floodgate**, or both 
 An NPC gives out a FemQuests questline with `quest: <questline>` in `npcs.yml` (the quest file's name without `.yml`; `/npc set jack quest timber`, tab completion lists them). What a right-click does then:
 
 - **Only `quest:`**: straight into the FemQuests conversation (offer, progress, turn-in).
-- **`quest:` and `dialog:`** (how the bundled quest NPCs are set up): the NPC says its dialog first, and `then: quest` in that dialog continues into the FemQuests conversation in the same chat, so it reads as one conversation:
+- **`quest:` and `dialog:`**: the NPC says its dialog first, and `then: quest` in that dialog continues into the FemQuests conversation in the same chat, so it reads as one conversation:
 
 ```yaml
 # npcs.yml                      # dialogs/quests.yml
@@ -174,7 +174,7 @@ jack:                           jack:
   The first time a player talks to Jack, he introduces himself and the quest offer follows. After that the greeting is skipped and he goes straight to his quests. Drop the `if:` to have him say it every time, or give the dialog buttons and put `actions: [quest]` on one of them to let the player choose first (`quest_giver` in `examples.yml`).
 - **Only `dialog:`**: a normal conversation that never touches FemQuests (the bus driver).
 
-To add a quest NPC: `/npc create <id> <name>`, `/npc set <id> quest <questline>`, copy one of the intros in `dialogs/quests.yml` under the new id, `/npc set <id> dialog <id>`, then `/femmobs reload`.
+To add a quest NPC: `/npc create <id> <name>`, `/npc set <id> quest <questline>`, write an intro dialog for it like the one above, `/npc set <id> dialog <id>`, then `/femmobs reload`.
 
 FemQuests then uses this NPC's real position in its "return to Jack (x, y, z)" messages, boss bar and `/femquests npc list`. If the quest file still names a FancyNpcs NPC that exists, that one wins. Both plugins find each other at runtime; either works without the other.
 

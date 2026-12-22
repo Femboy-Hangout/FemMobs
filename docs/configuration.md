@@ -17,7 +17,7 @@ In `mobs/` and `events/`, file names don't matter. FemMobs ships one file per th
 
 ## FemMobs never puts content back
 
-- **First start:** FemMobs writes the bundled content once (the `mobs/` and `events/` folders, `npcs.yml`, `instances.yml`, the example dialogs).
+- **First start:** FemMobs writes the bundled content once (the `mobs/` and `events/` folders, `instances.yml`, and an empty `npcs.yml`). It ships no NPCs, dialogs or skins, and the optional systems start switched off: scheduled events, structure respawns, mob stacking, mob looks and bodies, no-spawn zones (none). Turn on what a server wants.
 - **After that,** a folder or file that exists is used exactly as it is, even when it's empty. Delete a mob, an event or a whole file and it stays gone, also after updates. Settings you leave out of `config.yml` use their built-in default; FemMobs doesn't quietly fill them in from the bundled file.
 - A **missing** folder or file counts as a first start again. To run without any content of one kind, keep the folder (or file) and leave it empty instead of deleting it.
 
@@ -40,7 +40,7 @@ Every word FemMobs shows is in `messages.yml`, in [MiniMessage](https://docs.adv
 1. Start the server once with FemMobs so it writes its files, then stop it.
 2. Empty `mobs/` and `events/` (keep the folders) and put your own files in them. Use the bundled files as examples: [mob profiles](mob-profiles.md), [bosses](bosses.md), [events](events.md).
 3. Go through `config.yml`: set `main-world` if your main world isn't the server's first one; put scheduled events in marked places with `event-schedule.areas` (an event island, say) instead of random spots; limit stacking and structure respawns with their `worlds:` lists. The event schedule and structure types name mobs and events, so point them at yours (or turn them off). Anything that names a mob or event that doesn't exist is left out with a warning (a schedule chance, a structure's mob, an event's roster entry, a boss's summon), and `/femmobs reload` tells you how many and which ones.
-4. Replace or empty `instances.yml`, `npcs.yml`, `dialogs/` and `traders.yml` the same way.
+4. Replace or empty `instances.yml` the same way, and add NPCs (`/npc create`), dialogs (start from [examples/dialogs.yml](examples/dialogs.yml)) and traders as needed. To reuse something from another server (the SMP's NPCs, dialogs or skins), copy its files over by hand.
 5. Reword `messages.yml` if the server should sound different (see above).
 6. `/femmobs reload` and check the log.
 

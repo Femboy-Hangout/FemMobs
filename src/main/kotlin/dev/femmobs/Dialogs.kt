@@ -836,7 +836,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         private const val DEFAULT_CHAT_BUTTON = "<dark_gray>[</dark_gray> <#c084fc><text></#c084fc> <dark_gray>]</dark_gray>"
         private const val DEFAULT_CHAT_HOVER = "<#a1a1aa>Click to answer"
         private const val DEFAULT_EXPIRED = "<#ff7eb6>✦</#ff7eb6> <#a1a1aa>That conversation is over. Talk to the NPC again.</#a1a1aa>"
-        /** Bundled into dialogs/ on first start. */
-        val BUNDLED = listOf("examples.yml", "travel.yml", "quests.yml")
+        /** Bundled into dialogs/ on first start. None: a server writes its own (docs/npcs-and-dialogs.md has every option). */
+        val BUNDLED = emptyList<String>()
     }
 }

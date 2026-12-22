@@ -12,3 +12,4 @@ fights/
 fights-summaries/
 simulations/
 *.log
+__pycache__/

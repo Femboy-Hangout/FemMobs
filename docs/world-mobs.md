@@ -14,7 +14,7 @@ The `structures:` section brings back the mobs a structure was built with that v
 
 ## Mob stacking
 
-The `mob-stacking:` section merges mobs of the same kind standing within `merge-radius` blocks into one mob with a count, shown as its name (`x5 Zombie`, text in `messages.yml` under `stacking.name`). Killing it kills one; the rest stand up in its place with the same tags. Turn it on or off with `mob-stacking.enabled`, `/stacking toggle`, or the **World mobs** menu; `mob-stacking.worlds` (world names, `[]` = every world) limits it to some worlds.
+The `mob-stacking:` section (**off out of the box**: `mob-stacking.enabled: false`, or `/stacking toggle`) merges mobs of the same kind standing within `merge-radius` blocks into one mob with a count, shown as its name (`x5 Zombie`, text in `messages.yml` under `stacking.name`). Killing it kills one; the rest stand up in its place with the same tags. Turn it on or off with `mob-stacking.enabled`, `/stacking toggle`, or the **World mobs** menu; `mob-stacking.worlds` (world names, `[]` = every world) limits it to some worlds.
 
 - Only mobs from **natural spawning**, **mob spawners** and **structure respawns** stack, each up to its own `max-stack` size. Event mobs, bosses, mobs from `/mob`, and named, tamed, leashed or ridden mobs never stack, nor do the types in `ignore-types`.
 - **Farm animals never stack** (`stack-animals: false`, the default): anything that breeds (cows, sheep, pigs, chickens, horses, ...) stays a single animal so players can breed it. Animal stacks made before 2.1.9 split back into single animals when a player comes near or right-clicks one.

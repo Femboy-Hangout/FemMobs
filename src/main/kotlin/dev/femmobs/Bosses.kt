@@ -92,7 +92,7 @@ class BossSpec(
 
 fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
     val particle = section.getString("particle")?.let { name ->
-        runCatching { Particle.valueOf(name.uppercase()) }.getOrElse { throw IllegalArgumentException("Unknown particle '$name' in $path.particle") }
+        particleOf(name) ?: run { throw IllegalArgumentException("Unknown particle '$name' in $path.particle") }
     }
     val barColor = section.getString("health-bar")?.takeUnless { it.equals("none", true) }?.let { name ->
         runCatching { BossBar.Color.valueOf(name.uppercase()) }.getOrElse { throw IllegalArgumentException("Unknown health-bar color '$name' in $path") }
@@ -125,7 +125,7 @@ fun loadBossSpec(path: String, section: ConfigurationSection): BossSpec {
         if (type == AbilityType.AURA) require(effect != null || int("fire-seconds", 0) > 0 || int("freeze-seconds", 0) > 0) { "aura ability needs an effect, fire-seconds or freeze-seconds at $at" }
         if (type == AbilityType.EMPOWER) require(effect != null) { "empower ability needs an effect (given to the boss itself) at $at" }
         val abilityParticle = row["particle"]?.toString()?.let { name ->
-            runCatching { Particle.valueOf(name.uppercase()) }.getOrElse { throw IllegalArgumentException("Unknown particle '$name' at $at") }
+            particleOf(name) ?: run { throw IllegalArgumentException("Unknown particle '$name' at $at") }
         }
         AbilitySpec(
             type = type,

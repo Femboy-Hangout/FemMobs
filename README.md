@@ -1,6 +1,6 @@
 # FemMobs
 
-FemMobs is a Paper and Folia 26.3 plugin (Kotlin, Java 25) for custom mobs, bosses and NPCs. It covers:
+FemMobs is a Paper and Folia 26.3 and 26.4 plugin (Kotlin, Java 25) for custom mobs, bosses and NPCs. It covers:
 
 - **Mob profiles**: custom mobs with their own stats, gear, effects and looks.
 - **Bosses**: abilities, minion waves, health bars, fight reports, and loot that goes to the player who did the most damage.
@@ -38,8 +38,8 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
 ## Install
 
 1. Get the jar: download `FemMobs-<version>.jar` from the [latest release](../../releases/latest), or build it (see [Development](docs/development.md)).
-2. Put it in the `plugins` folder of a **Paper 26.3** or **Folia 26.3** server running **Java 25**, remove any older FemMobs jar, and restart.
-3. FemMobs creates `plugins/FemMobs/` with `config.yml` (settings), `messages.yml`, the content folders `mobs/` and `events/`, `npcs.yml`, `instances.yml`, `dialogs/` and `skins/`.
+2. Put it in the `plugins` folder of a **Paper** or **Folia** server on **26.3 or 26.4** running **Java 25**, remove any older FemMobs jar, and restart.
+3. FemMobs creates `plugins/FemMobs/` with `config.yml` (settings), `messages.yml`, the content folders `mobs/` and `events/`, `instances.yml`, an empty `npcs.yml`, and the empty `dialogs/` and `skins/` folders. Optional systems (scheduled events, structure respawns, mob stacking) start switched off.
 4. Give staff the admin permission. It's off for everyone, ops included, until you grant it:
 
    ```text
@@ -119,7 +119,7 @@ The console can run every command.
 | `instances.yml` | Arenas, dungeons and mazes |
 | `messages.yml` | Every text players and staff see (announcements, replies, menus, forms), in MiniMessage; see [Configuration](docs/configuration.md#messagesyml) |
 | `npcs.yml` | NPCs (edit in game with `/npc`) |
-| `dialogs/*.yml` | NPC conversations (`examples.yml` documents every option) |
+| `dialogs/*.yml` | NPC conversations ([docs/examples/dialogs.yml](docs/examples/dialogs.yml) documents every option) |
 | `traders.yml` | Saved traders (edit in game with `/villager`) |
 | `skins/` | Skin images for NPCs |
 | `fights/`, `fights-summaries/` | Anonymous fight reports and their averages |
