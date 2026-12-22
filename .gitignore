@@ -4,3 +4,11 @@ out/
 *.iml
 .idea/workspace.xml
 .idea/tasks.xml
+
+# Server output: logs, fight reports and simulations stay local
+logs/
+run/
+fights/
+fights-summaries/
+simulations/
+*.log

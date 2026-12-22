@@ -86,7 +86,7 @@ types:
     time-limit-minutes: 15
     death:
       keep-items: true
-      lives: 2
+      lives: 3
     blocks:
       floor: { minecraft:polished_blackstone_bricks: 6, minecraft:cracked_polished_blackstone_bricks: 2, minecraft:blackstone: 1 }
       wall: { minecraft:deepslate_bricks: 5, minecraft:cracked_deepslate_bricks: 2 }
@@ -95,15 +95,15 @@ types:
 
   # One arena per boss: built from the boss's blocks, its minions in the waves (the next comes when the last is
   # dead; with waves off they all come at once), and the boss itself after the last wave.
-  # boss: health and damage multiply this arena's boss only, on top of the difficulty (1.2 x 1.2: the live fight
-  # reports showed the bosses still too easy; about 50-60 hearts for the player tanking it at normal).
+  # boss: health and damage multiply this arena's boss only, on top of the difficulty (1.0 = as strong as in
+  # its battle; at 1.2 x 1.2 with four waves and 2 lives, the first live arena fights were lost).
   dreadbound_arena:
     kind: arena
     name: Dreadbound's Pit
     enabled: false
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:stone_bricks: 6, minecraft:cracked_stone_bricks: 2, minecraft:mossy_stone_bricks: 2 }
@@ -122,14 +122,13 @@ types:
         - { grunt: 5 }
         - { grunt: 4, archer: 3 }
         - { grunt: 4, archer: 2, ravager: 1 }
-        - { ravager: 2, archer: 3 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: dreadbound, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: dreadbound, health: 1.0, damage: 1.0 }
 
   champion_arena:
     kind: arena
@@ -137,7 +136,7 @@ types:
     enabled: true
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:polished_andesite: 3, minecraft:smooth_stone: 2 }
@@ -156,14 +155,13 @@ types:
         - { grunt: 5 }
         - { forsaken_guard: 3, archer: 2 }
         - { forsaken_guard: 4, archer: 3 }
-        - { forsaken_guard: 5, archer: 4 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: champion, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: champion, health: 1.0, damage: 1.0 }
 
   molten_arena:
     kind: arena
@@ -171,7 +169,7 @@ types:
     enabled: true
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:polished_blackstone: 3, minecraft:blackstone: 2, minecraft:magma_block: 1 }
@@ -190,14 +188,13 @@ types:
         - { cinder_thrall: 4 }
         - { cinder_thrall: 4, molten_spawn: 2 }
         - { cinder_thrall: 4, ember_blaze: 1, molten_spawn: 2 }
-        - { cinder_thrall: 5, ember_blaze: 2 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: molten_warden, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: molten_warden, health: 1.0, damage: 1.0 }
 
   cosmic_arena:
     kind: arena
@@ -205,7 +202,7 @@ types:
     enabled: true
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:end_stone_bricks: 3, minecraft:purpur_block: 1 }
@@ -224,14 +221,13 @@ types:
         - { cosmic_shade: 3 }
         - { cosmic_shade: 3, astral_archer: 2 }
         - { cosmic_shade: 4, astral_archer: 3 }
-        - { cosmic_shade: 5, astral_archer: 4 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: cosmic_wraith, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: cosmic_wraith, health: 1.0, damage: 1.0 }
 
   reaper_arena:
     kind: arena
@@ -239,7 +235,7 @@ types:
     enabled: true
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:soul_soil: 3, minecraft:deepslate_tiles: 2 }
@@ -258,14 +254,13 @@ types:
         - { restless_dead: 5 }
         - { restless_dead: 4, grave_archer: 2 }
         - { restless_dead: 4, grave_archer: 3, lost_soul: 1 }
-        - { restless_dead: 5, grave_archer: 3, lost_soul: 2 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: hollow_reaper, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: hollow_reaper, health: 1.0, damage: 1.0 }
 
   frost_arena:
     kind: arena
@@ -273,7 +268,7 @@ types:
     enabled: true
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:packed_ice: 2, minecraft:snow_block: 1, minecraft:blue_ice: 1 }
@@ -292,14 +287,13 @@ types:
         - { frozen_thrall: 4 }
         - { frozen_thrall: 4, frost_wisp: 2 }
         - { frozen_thrall: 4, frost_wisp: 3 }
-        - { frozen_thrall: 5, frost_wisp: 4 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: frost_jarl, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: frost_jarl, health: 1.0, damage: 1.0 }
 
   storm_arena:
     kind: arena
@@ -307,7 +301,7 @@ types:
     enabled: true
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:tuff_bricks: 3, minecraft:polished_tuff: 1 }
@@ -326,14 +320,13 @@ types:
         - { storm_disciple: 4 }
         - { storm_disciple: 5, storm_breeze: 1 }
         - { storm_disciple: 6, storm_breeze: 1 }
-        - { storm_disciple: 7, storm_breeze: 2 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: storm_ronin, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: storm_ronin, health: 1.0, damage: 1.0 }
 
   venom_arena:
     kind: arena
@@ -341,7 +334,7 @@ types:
     enabled: true
     cooldown: { enabled: true, minutes: 30 }
     time-limit-minutes: 15
-    death: { keep-items: true, lives: 2 }
+    death: { keep-items: true, lives: 3 }
     size: { radius: 18, wall-height: 6, pillars: 4 }
     blocks:
       floor: { minecraft:moss_block: 3, minecraft:mud: 1, minecraft:rooted_dirt: 1 }
@@ -360,14 +353,13 @@ types:
         - { blighted_husk: 4 }
         - { blighted_husk: 4, venom_spider: 2 }
         - { blighted_husk: 4, venom_bogged: 2, venom_spider: 2 }
-        - { blighted_husk: 5, venom_bogged: 3, venom_spider: 2 }
     rewards:
       commands:
         enabled: true
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: venom_stalker, health: 1.2, damage: 1.2 }
+      boss: { enabled: true, mob: venom_stalker, health: 1.0, damage: 1.0 }
 
   # One themed dungeon per boss: its minions in the rooms, its blocks, and the boss in the last room. Rooms fill
   # with mobs as players walk in (mobs.progressive). Without a boss, a dungeon is cleared when every room's mobs
