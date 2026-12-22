@@ -75,4 +75,42 @@ class BedrockSupportTest {
             }
         }
     }
+
+    @Test
+    fun `ViaSupport loads without ViaVersion classes on the classpath and evaluates protocol thresholds`() {
+        for (method in ViaSupport::class.java.declaredMethods) {
+            assertFalse(method.returnType.name.startsWith("com.viaversion."), "Unexpected ViaVersion return type on ${method.name}")
+            for (param in method.parameterTypes) {
+                assertFalse(param.name.startsWith("com.viaversion."), "Unexpected ViaVersion parameter type on ${method.name}")
+            }
+        }
+        // Unknown / native protocol assumes current server support.
+        kotlin.test.assertTrue(ViaSupport.supportsHexColors(-1))
+        kotlin.test.assertTrue(ViaSupport.supportsItemModel(-1))
+        kotlin.test.assertTrue(ViaSupport.supportsDialogs(-1))
+        kotlin.test.assertTrue(ViaSupport.supportsMannequin(-1))
+
+        // Pre-1.16 (578 = 1.15.2) lacks hex colors, item_model, dialogs, mannequin.
+        assertFalse(ViaSupport.supportsHexColors(578))
+        assertFalse(ViaSupport.supportsItemModel(578))
+        assertFalse(ViaSupport.supportsDialogs(578))
+
+        // 1.21.4 (769) / 1.21.5 (770) have hex + item_model, but not 1.21.6+ Dialogs (771).
+        kotlin.test.assertTrue(ViaSupport.supportsHexColors(769))
+        kotlin.test.assertTrue(ViaSupport.supportsItemModel(769))
+        assertFalse(ViaSupport.supportsDialogs(769))
+        assertFalse(ViaSupport.supportsDialogs(770))
+
+        // 1.21.6 (771) supports Dialogs; 1.21.9+ (773) supports Mannequin.
+        kotlin.test.assertTrue(ViaSupport.supportsDialogs(771))
+        assertFalse(ViaSupport.supportsMannequin(771))
+        kotlin.test.assertTrue(ViaSupport.supportsMannequin(773))
+
+        assertEquals("none", formatViaSummary(installed = false, version = "5.13.2"))
+        assertEquals("ViaVersion 5.13.2", formatViaSummary(installed = true, version = "5.13.2"))
+        assertEquals("ViaVersion", formatViaSummary(installed = true, version = null))
+        assertEquals("Java", formatJavaClientDescription(-1, null))
+        assertEquals("Java (1.21.4 / protocol 769)", formatJavaClientDescription(769, "1.21.4"))
+        assertEquals("Java (protocol 767)", formatJavaClientDescription(767, null))
+    }
 }

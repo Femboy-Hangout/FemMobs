@@ -247,6 +247,7 @@ admin:
     structures: "Structure respawns <state>: <active> active, <alive>/<max> mobs, <resting> resting"
     stacking: "Mob stacking <state>"
     bedrock: "Bedrock support: <summary>"
+    viaversion: "ViaVersion support: <summary>"
 
   reload:
     # <stopped> is stopped-events when events were running, else nothing.

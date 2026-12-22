@@ -20,3 +20,8 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    # Optional: detects older ViaVersion Java clients so 1.21.6+ Dialog windows degrade to chat (ViaSupport.kt).
+    ViaVersion:
+      load: BEFORE
+      required: false
+      join-classpath: true
