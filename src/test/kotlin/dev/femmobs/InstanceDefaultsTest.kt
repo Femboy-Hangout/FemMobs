@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The bundled instances.yml: the 7 scheduled boss arenas are on; The Pit, Dreadbound's Pit, dungeons and mazes come
+ * The bundled instances.yml: the 7 scheduled boss arenas are on (no Pit, no Dreadbound arena); dungeons and mazes come
  * switched off until a server turns them on.
  */
 class InstanceDefaultsTest {
@@ -23,6 +23,9 @@ class InstanceDefaultsTest {
         assertTrue(byKind.getValue("maze").none { it.second }, "Mazes switched on: ${byKind["maze"]}")
         val on = byKind.getValue("arena").filter { it.second }.map { it.first }.toSet()
         assertEquals(setOf("champion_arena", "molten_arena", "cosmic_arena", "reaper_arena", "frost_arena", "storm_arena", "venom_arena"), on)
+        assertEquals(on, byKind.getValue("arena").map { it.first }.toSet(), "Arena types besides the seven boss arenas (no Pit)")
+        assertTrue(types.values.none { it.getStringList("pool").isNotEmpty() }, "A bundled type rolls a pool")
+        assertTrue(types.filterKeys { it.endsWith("_arena") }.values.all { it.getConfigurationSection("rewards.boss.with") != null }, "A boss arena without boss.with")
     }
 
     @Test

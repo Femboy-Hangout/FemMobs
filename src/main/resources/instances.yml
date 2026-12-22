@@ -71,65 +71,12 @@ shared-loot:
     - { item: minecraft:enchanted_golden_apple, amount: 1, chance: 2, min-difficulty: nightmare }
 
 types:
-  # The Pit rolls one of the boss arenas below each time it's opened (pool:): that arena's blocks, waves, boss and
-  # rewards. Its own key, cooldown and difficulties are used; blocks: here only matter if the pool is empty.
-  # Switched off out of the box (enabled: false), like Dreadbound's Pit: the boss arenas are opened by the event
-  # schedule (event-schedule.boss-arenas in config.yml) and the Dreadbound stays a normal invasion event.
-  arena:
-    kind: arena
-    name: The Pit
-    enabled: false
-    pool: [dreadbound_arena, champion_arena, molten_arena, cosmic_arena, reaper_arena, frost_arena, storm_arena, venom_arena]
-    cooldown:
-      enabled: true
-      minutes: 30
-    time-limit-minutes: 15
-    death:
-      keep-items: true
-      lives: 3
-    blocks:
-      floor: { minecraft:polished_blackstone_bricks: 6, minecraft:cracked_polished_blackstone_bricks: 2, minecraft:blackstone: 1 }
-      wall: { minecraft:deepslate_bricks: 5, minecraft:cracked_deepslate_bricks: 2 }
-      accent: minecraft:gilded_blackstone
-      light: minecraft:shroomlight
-
-  # One arena per boss: built from the boss's blocks, its minions in the waves (the next comes when the last is
-  # dead; with waves off they all come at once), and the boss itself after the last wave.
-  # boss: health and damage multiply this arena's boss only, on top of the difficulty (1.0 = as strong as in
-  # its battle; at 1.2 x 1.2 with four waves and 2 lives, the first live arena fights were lost).
-  dreadbound_arena:
-    kind: arena
-    name: Dreadbound's Pit
-    enabled: false
-    cooldown: { enabled: true, minutes: 30 }
-    time-limit-minutes: 15
-    death: { keep-items: true, lives: 3 }
-    size: { radius: 18, wall-height: 6, pillars: 4 }
-    blocks:
-      floor: { minecraft:stone_bricks: 6, minecraft:cracked_stone_bricks: 2, minecraft:mossy_stone_bricks: 2 }
-      wall: { minecraft:stone_bricks: 6, minecraft:cracked_stone_bricks: 2, minecraft:mossy_stone_bricks: 2 }
-      ceiling: { minecraft:deepslate_bricks: 1 }
-      accent: minecraft:chiseled_stone_bricks
-      light: minecraft:glowstone
-      pillar: { minecraft:chiseled_stone_bricks: 1 }
-      trim: minecraft:mossy_cobblestone
-    # Along the foot of the wall (and a few on the stands); hanging: the lanterns under the pillar tops and wall brackets.
-    decor: { floor: { minecraft:cobweb: 3, "minecraft:candle[candles=3,lit=true]": 2, minecraft:skeleton_skull: 1, "minecraft:barrel[facing=up]": 1, minecraft:moss_carpet: 2 }, floor-chance: 10, hanging: "minecraft:lantern[hanging=true]" }
-    waves:
-      enabled: true
-      delay-seconds: 8
-      list:
-        - { grunt: 5 }
-        - { grunt: 4, archer: 3 }
-        - { grunt: 4, archer: 2, ravager: 1 }
-    rewards:
-      commands:
-        enabled: true
-        everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
-        top: ["give <player> minecraft:netherite_scrap 1"]
-      chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: dreadbound, health: 1.0, damage: 1.0 }
-
+  # The boss arenas, one per boss: the event schedule opens them (event-schedule.boss-arenas in config.yml), and the
+  # Dreadbound stays a normal invasion event. Each is built from the boss's blocks, with its minions in the waves (the
+  # next comes when the last is dead; with waves off they all come at once) and the boss after the last wave.
+  # boss: health and damage multiply this arena's boss only, on top of the difficulty (1.0 = as strong as in its
+  # battle; at 1.2 x 1.2 with four waves and 2 lives, the first live arena fights were lost). with: a few mobs that
+  # come in with the boss, scaled like the waves (without it, a scheduled arena brings its battle's escort).
   champion_arena:
     kind: arena
     name: Champion's Colosseum
@@ -161,7 +108,7 @@ types:
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: champion, health: 1.0, damage: 1.0 }
+      boss: { enabled: true, mob: champion, health: 1.0, damage: 1.0, with: { forsaken_guard: 2, archer: 1 } }
 
   molten_arena:
     kind: arena
@@ -194,7 +141,7 @@ types:
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: molten_warden, health: 1.0, damage: 1.0 }
+      boss: { enabled: true, mob: molten_warden, health: 1.0, damage: 1.0, with: { cinder_thrall: 2, molten_spawn: 1 } }
 
   cosmic_arena:
     kind: arena
@@ -227,7 +174,7 @@ types:
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: cosmic_wraith, health: 1.0, damage: 1.0 }
+      boss: { enabled: true, mob: cosmic_wraith, health: 1.0, damage: 1.0, with: { cosmic_shade: 2, astral_archer: 1 } }
 
   reaper_arena:
     kind: arena
@@ -260,7 +207,7 @@ types:
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: hollow_reaper, health: 1.0, damage: 1.0 }
+      boss: { enabled: true, mob: hollow_reaper, health: 1.0, damage: 1.0, with: { restless_dead: 2, grave_archer: 1 } }
 
   frost_arena:
     kind: arena
@@ -293,7 +240,7 @@ types:
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: frost_jarl, health: 1.0, damage: 1.0 }
+      boss: { enabled: true, mob: frost_jarl, health: 1.0, damage: 1.0, with: { frozen_thrall: 2, frost_wisp: 1 } }
 
   storm_arena:
     kind: arena
@@ -326,7 +273,7 @@ types:
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: storm_ronin, health: 1.0, damage: 1.0 }
+      boss: { enabled: true, mob: storm_ronin, health: 1.0, damage: 1.0, with: { storm_disciple: 3 } }
 
   venom_arena:
     kind: arena
@@ -359,7 +306,7 @@ types:
         everyone: ["give <player> minecraft:diamond 2", "xp add <player> 5 levels"]
         top: ["give <player> minecraft:netherite_scrap 1"]
       chests: { enabled: true, appear: clear, rolls: 2, loot: *standard-loot }
-      boss: { enabled: true, mob: venom_stalker, health: 1.0, damage: 1.0 }
+      boss: { enabled: true, mob: venom_stalker, health: 1.0, damage: 1.0, with: { blighted_husk: 2, venom_spider: 1 } }
 
   # One themed dungeon per boss: its minions in the rooms, its blocks, and the boss in the last room. Rooms fill
   # with mobs as players walk in (mobs.progressive). Without a boss, a dungeon is cleared when every room's mobs

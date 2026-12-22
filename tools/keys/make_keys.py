@@ -21,17 +21,6 @@ PACK = os.path.join(HERE, "..", "looks", "femmobs")
 # Each type's key has its own bow (the part you hold), drawn as a 9x9 mask: '#' metal, 'a' accent, 'g' gem,
 # 'G' gem highlight, '.' empty. The shaft starts at (6, 6) and runs to the bottom right; the teeth are on its end.
 BOWS = {
-    # The Pit: a shield.
-    "arena": """
-.#######.
-#aaaaaaa#
-#a##g##a#
-#a#gGg#a#
-#a##g##a#
-#aa###aa#
-.#aaaaa#.
-..##a##..
-....#....""",
     # Dreadbound's Crypt: a skull with gem eyes.
     "dreadbound_crypt": """
 ..#####..
@@ -135,7 +124,6 @@ a###G###a
 
 # type key -> (name, metal colour, accent colour, name gradient)
 TYPES = {
-    "arena": ("The Pit", (112, 106, 100), (205, 150, 52), ("#f59e0b", "#78350f")),
     "dreadbound_crypt": ("Dreadbound's Crypt", (214, 208, 188), (96, 112, 80), ("#a3b18a", "#4b5d3a")),
     "champion_hall": ("Champion's Hall", (226, 182, 62), (226, 230, 240), ("#fde68a", "#d97706")),
     "molten_forge": ("Molten Forge", (255, 196, 70), (226, 74, 30), ("#fb923c", "#b91c1c")),
@@ -153,7 +141,6 @@ BOWS["grand_maze"] = BOWS["endless_maze"] = BOWS["maze"]
 # The boss arenas: (arena key, name, the dungeon whose bow and colours it shares). Their keys get a crossguard across
 # the shaft, so an arena key reads as a sword-key next to the same boss's dungeon key.
 ARENAS = [
-    ("dreadbound_arena", "Dreadbound's Pit", "dreadbound_crypt"),
     ("champion_arena", "Champion's Colosseum", "champion_hall"),
     ("molten_arena", "Molten Crucible", "molten_forge"),
     ("cosmic_arena", "Starfall Ring", "cosmic_rift"),
@@ -166,7 +153,7 @@ for _key, _name, _dungeon in ARENAS:
     BOWS[_key] = BOWS[_dungeon]
     _n, _metal, _accent, _grad = TYPES[_dungeon]
     TYPES[_key] = (_name, _metal, _accent, _grad)
-CROSSGUARD = {"dreadbound_arena", "champion_arena", "molten_arena", "cosmic_arena", "reaper_arena", "frost_arena", "storm_arena", "venom_arena"}
+CROSSGUARD = {"champion_arena", "molten_arena", "cosmic_arena", "reaper_arena", "frost_arena", "storm_arena", "venom_arena"}
 
 # difficulty -> (label for the name, gem colour, teeth)
 DIFFICULTIES = {

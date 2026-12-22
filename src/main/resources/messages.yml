@@ -154,7 +154,7 @@ instances:
   # Arriving. <time> = the time limit (or no-time-limit).
   enter-title: "<gradient:#ff7eb6:#c084fc><type></gradient>"
   enter-subtitle: "<difficulty> <gray>· <time></gray>"
-  # A rolling arena (pool: in instances.yml) picked what you'll fight. <pool> = its name (The Pit), <type> = the
+  # A rolling arena (pool: in instances.yml) picked what you'll fight. <pool> = its name, <type> = the
   # arena it rolled, <boss> = that arena's boss.
   arena-roll: "<gold>🎲 <white><pool></white> rolled <white><boss></white>: welcome to <white><type></white>!</gold>"
   # A scheduled boss arena (event-schedule.boss-arenas in config.yml), to the whole server; the [Join] button

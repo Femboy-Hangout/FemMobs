@@ -7,50 +7,6 @@ categories:
     description: ["Open arenas, dungeons and mazes", "Right-click to start"]
 
 items:
-  arena_key_easy:
-    name: "<!italic><gradient:#f59e0b:#78350f>The Pit Key</gradient> <dark_gray>(</dark_gray><green>Easy</green><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>The Pit</white> at <green>Easy</green><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/arena_easy
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
-  arena_key_normal:
-    name: "<!italic><gradient:#f59e0b:#78350f>The Pit Key</gradient> <dark_gray>(</dark_gray><yellow>Normal</yellow><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>The Pit</white> at <yellow>Normal</yellow><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/arena_normal
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
-  arena_key_hard:
-    name: "<!italic><gradient:#f59e0b:#78350f>The Pit Key</gradient> <dark_gray>(</dark_gray><red>Hard</red><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>The Pit</white> at <red>Hard</red><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/arena_hard
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
-  arena_key_nightmare:
-    name: "<!italic><gradient:#f59e0b:#78350f>The Pit Key</gradient> <dark_gray>(</dark_gray><dark_red><bold>Nightmare</bold></dark_red><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>The Pit</white> at <dark_red><bold>Nightmare</bold></dark_red><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/arena_nightmare
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
   dreadbound_crypt_key_easy:
     name: "<!italic><gradient:#a3b18a:#4b5d3a>Dreadbound's Crypt Key</gradient> <dark_gray>(</dark_gray><green>Easy</green><dark_gray>)</dark_gray>"
     lore:
@@ -531,50 +487,6 @@ items:
       - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
     material: PAPER
     texture: item/keys/endless_maze_nightmare
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
-  dreadbound_arena_key_easy:
-    name: "<!italic><gradient:#a3b18a:#4b5d3a>Dreadbound's Pit Key</gradient> <dark_gray>(</dark_gray><green>Easy</green><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>Dreadbound's Pit</white> at <green>Easy</green><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/dreadbound_arena_easy
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
-  dreadbound_arena_key_normal:
-    name: "<!italic><gradient:#a3b18a:#4b5d3a>Dreadbound's Pit Key</gradient> <dark_gray>(</dark_gray><yellow>Normal</yellow><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>Dreadbound's Pit</white> at <yellow>Normal</yellow><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/dreadbound_arena_normal
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
-  dreadbound_arena_key_hard:
-    name: "<!italic><gradient:#a3b18a:#4b5d3a>Dreadbound's Pit Key</gradient> <dark_gray>(</dark_gray><red>Hard</red><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>Dreadbound's Pit</white> at <red>Hard</red><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/dreadbound_arena_hard
-    max-stack-size: 16
-    glow: true
-    category: Instance Keys
-    player-menu: false
-  dreadbound_arena_key_nightmare:
-    name: "<!italic><gradient:#a3b18a:#4b5d3a>Dreadbound's Pit Key</gradient> <dark_gray>(</dark_gray><dark_red><bold>Nightmare</bold></dark_red><dark_gray>)</dark_gray>"
-    lore:
-      - "<!italic><gray>Right-click to open <white>Dreadbound's Pit</white> at <dark_red><bold>Nightmare</bold></dark_red><gray>.</gray>"
-      - "<!italic><dark_gray>Nearby players can join you. Used up when the run starts.</dark_gray>"
-    material: PAPER
-    texture: item/keys/dreadbound_arena_nightmare
     max-stack-size: 16
     glow: true
     category: Instance Keys

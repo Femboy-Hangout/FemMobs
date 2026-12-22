@@ -95,6 +95,8 @@ class InstanceRewards(
     /** This type's boss only: more health (as less damage taken) and more damage dealt, on top of the difficulty. */
     val bossHealth: Double = 1.0,
     val bossDamage: Double = 1.0,
+    /** Mobs that come in with the boss (`boss.with`), scaled like the waves; replaces a scheduled arena's battle escort. */
+    val bossWith: List<Pair<StructureMob, Int>> = emptyList(),
 )
 
 class InstanceType(
@@ -344,6 +346,7 @@ fun loadInstanceSettings(yaml: ConfigurationSection, bundled: ConfigurationSecti
                 boss = boss,
                 bossHealth = (r?.getDouble("boss.health", 1.0) ?: 1.0).coerceIn(0.1, 10.0),
                 bossDamage = (r?.getDouble("boss.damage", 1.0) ?: 1.0).coerceIn(0.1, 10.0),
+                bossWith = mobMap(r?.getConfigurationSection("boss.with"), "$at.rewards.boss.with"),
             ),
             difficulties = allowed,
             pool = t.getStringList("pool").map { it.lowercase() },
@@ -1335,7 +1338,8 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         if (entity == null) { run.bossDead = true; return }
         run.bossId = entity.uniqueId
         notify(run, "boss", Placeholder.unparsed("mob", boss.name))
-        battleOf(run)?.let { spawnEscort(run, it) }
+        val with = run.type.rewards.bossWith
+        if (with.isNotEmpty()) spawnWithBoss(run, with) else battleOf(run)?.let { spawnEscort(run, it) }
     }
 
     // ---------------------------------------------------------------- scaling
@@ -1360,6 +1364,16 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
     /** Wave size for [players]: a scheduled arena like its battle's mobs (mobs-per-player), a key run +50% per extra player. */
     private fun waveScale(run: Run, players: Int): Double =
         if (run.scheduled) plugin.eventScaling.mobMultiplier(players.coerceAtLeast(1), battleOf(run)?.mobsPerPlayer) else 1 + (players - 1).coerceAtLeast(0) / 2.0
+
+    /** The arena's own `boss.with` mobs, scaled like its waves, along the arena's edge. */
+    private fun spawnWithBoss(run: Run, with: List<Pair<StructureMob, Int>>) {
+        val scale = waveScale(run, run.active().size) * run.difficulty.mobs
+        val spots = run.layout.spawns.shuffled(run.random)
+        var i = 0
+        with.forEach { (mob, amount) ->
+            repeat(Math.round(amount * scale).toInt().coerceAtLeast(1)) { spawn(run, mob, run.at(spots[i++ % spots.size])) }
+        }
+    }
 
     /** A scheduled arena's boss comes with its battle's escort (scaled the same way), along the arena's edge. */
     private fun spawnEscort(run: Run, battle: EventSpec) {

@@ -169,8 +169,9 @@ event-schedule:
 # for cooldown-minutes, and players who walk in meanwhile get one message saying when its mobs return.
 # Turn it on or off in-game: /structure toggle [type], or /femmobs gui -> World mobs.
 # Structure mobs carry the tags femmobs.structure and femmobs.structure.<type> (for FemItems drops).
+# Off out of the box (it also brings FemMobs mobs into some structures); a server that has it on keeps it on.
 structures:
-  enabled: true
+  enabled: false
   # Only in these worlds (names); [] = every world.
   worlds: []
   # How often (seconds) FemMobs checks which players are inside a structure.
