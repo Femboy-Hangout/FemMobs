@@ -250,7 +250,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
         state.spec.particle?.let { particle ->
             if (state.spec.particleCount > 0) {
                 boss.world.spawnParticle(particle, boss.location.add(0.0, boss.height / 2, 0.0), state.spec.particleCount,
-                    boss.width / 2, boss.height / 3, boss.width / 2, 0.01)
+                    boss.width / 2, boss.height / 3, boss.width / 2, 0.01, particleData(particle))
             }
         }
         state.bar?.let { bar -> updateBar(state, bar, fraction, max) }
@@ -338,7 +338,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 val hit = nearbyTargets(boss, ability.radius)
                 if (hit.isEmpty()) return false
                 world.spawnParticle(Particle.EXPLOSION, boss.location, 3, 1.0, 0.2, 1.0, 0.0)
-                world.spawnParticle(ability.particle ?: Particle.LAVA, boss.location, 30, ability.radius / 2, 0.2, ability.radius / 2, 0.02)
+                (ability.particle ?: Particle.LAVA).let { world.spawnParticle(it, boss.location, 30, ability.radius / 2, 0.2, ability.radius / 2, 0.02, particleData(it)) }
                 world.playSound(boss.location, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.7f)
                 hit.forEach { player ->
                     if (ability.damage > 0) hurt(player, ability.damage, boss)
@@ -363,7 +363,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
             AbilityType.AURA -> {
                 val hit = nearbyTargets(boss, ability.radius)
                 if (hit.isEmpty()) return false
-                world.spawnParticle(ability.particle ?: ability.effect?.let { Particle.WITCH } ?: Particle.FLAME, boss.location.add(0.0, 1.0, 0.0), 40, ability.radius / 2, 0.6, ability.radius / 2, 0.02)
+                (ability.particle ?: ability.effect?.let { Particle.WITCH } ?: Particle.FLAME).let { world.spawnParticle(it, boss.location.add(0.0, 1.0, 0.0), 40, ability.radius / 2, 0.6, ability.radius / 2, 0.02, particleData(it)) }
                 world.playSound(boss.location, Sound.ENTITY_EVOKER_CAST_SPELL, 1f, 0.6f)
                 hit.forEach { player ->
                     applyExtras(player, ability)
@@ -384,7 +384,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 val effect = ability.effect!!
                 if (boss.hasPotionEffect(effect)) return false
                 boss.addPotionEffect(PotionEffect(effect, ability.durationTicks, ability.level - 1, false, true, false))
-                world.spawnParticle(ability.particle ?: Particle.ANGRY_VILLAGER, boss.location.add(0.0, boss.height, 0.0), 8, 0.4, 0.3, 0.4, 0.0)
+                (ability.particle ?: Particle.ANGRY_VILLAGER).let { world.spawnParticle(it, boss.location.add(0.0, boss.height, 0.0), 8, 0.4, 0.3, 0.4, 0.0, particleData(it)) }
                 world.playSound(boss.location, Sound.ENTITY_RAVAGER_ROAR, 1f, 1.2f)
                 true
             }
@@ -438,7 +438,7 @@ class BossFeature(private val plugin: FemMobsPlugin) {
                 StepAction.FIRE -> hit.forEach { it.fireTicks = maxOf(it.fireTicks, (step.amount * 20).roundToInt()); did = true }
                 StepAction.FREEZE -> hit.forEach { it.freezeTicks = maxOf(it.freezeTicks, it.maxFreezeTicks + (step.amount * 40).roundToInt()); did = true }
                 StepAction.LIGHTNING -> hit.forEach { world.strikeLightningEffect(it.location); did = true }
-                StepAction.PARTICLE -> hit.forEach { world.spawnParticle(step.particle!!, it.location.add(0.0, it.height / 2, 0.0), step.count, step.spread, step.spread / 2, step.spread, 0.02) }
+                StepAction.PARTICLE -> hit.forEach { world.spawnParticle(step.particle!!, it.location.add(0.0, it.height / 2, 0.0), step.count, step.spread, step.spread / 2, step.spread, 0.02, particleData(step.particle!!)) }
                 StepAction.SOUND -> hit.forEach { world.playSound(it.location, step.sound!!, step.volume, step.pitch) }
                 StepAction.PROJECTILE -> {
                     repeat(step.count) { shot ->

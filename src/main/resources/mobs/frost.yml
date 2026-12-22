@@ -57,7 +57,7 @@ frost_jarl:
     abilities:
       - { type: slam, cooldown: 9, radius: 5, damage: 7, power: 0.8, freeze-seconds: 3, particle: SNOWFLAKE, message: "<aqua><mob> shatters the ground with ice!" }
       - { type: aura, cooldown: 12, radius: 6, effect: slowness, level: 2, duration: 3, particle: SNOWFLAKE }
-      - { type: aura, cooldown: 18, below-health: 60, radius: 6, effect: mining_fatigue, level: 1, duration: 6, freeze-seconds: 2, particle: SNOWFLAKE, message: "<aqua>A blizzard surrounds <mob>!" }
+      - { type: aura, cooldown: 18, below-health: 60, radius: 6, effect: mining_fatigue, level: 1, duration: 6, freeze-seconds: 2, particle: ITEM_SNOWBALL, message: "<aqua>A blizzard surrounds <mob>!" }
       - { type: summon, at-health: [75], summon: frost_wisp, count: 2, radius: 4, message: "<aqua>Frost wisps gather around <mob>!" }
       - { type: summon, at-health: [50], summon: frozen_thrall, count: 2, radius: 4, message: "<aqua><mob> raises its frozen thralls!" }
       - { type: summon, at-health: [25], summon: frozen_thrall, count: 3, radius: 4, message: "<aqua><mob> raises its frozen thralls!" }

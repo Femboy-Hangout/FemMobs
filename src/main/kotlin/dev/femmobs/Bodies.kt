@@ -154,7 +154,7 @@ class BodyFeature(private val plugin: FemMobsPlugin) : Listener {
         val task = mob.scheduler.runAtFixedRate(plugin, {
             val at = mob.location.add(0.0, aura.height * (mob.getAttribute(Attribute.SCALE)?.value ?: 1.0), 0.0)
             aura.particles.forEach { particle ->
-                runCatching { mob.world.spawnParticle(particle, at, aura.count, aura.spread, aura.spread, aura.spread, 0.01) }
+                runCatching { mob.world.spawnParticle(particle, at, aura.count, aura.spread, aura.spread, aura.spread, 0.01, particleData(particle)) }
             }
         }, { auras.remove(mob.uniqueId) }, 1L, aura.everyTicks.toLong()) ?: return
         auras[mob.uniqueId] = task
