@@ -182,11 +182,11 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - All texts are in messages.yml (`admin.npcs.menu.*`, `admin.dialogs.build.*`, new help lines).
 - Tested: build and unit tests (message keys); on a throwaway Paper 26.3 server with a copy of the live configs every `/dialog` building command was run from the console and wrote the expected `made-in-game.yml`. The clickable menus haven't been clicked through by a player yet.
 - Live (2026-12-23): 2.6.20 in `plugins/` (2.6.19 kept as `FemMobs-2.6.19.jar.old`), one `plm reload FemMobs`: no warnings or errors.
-- Open: the `feat/native-crossplay-support` branch (ViaVersion support, instance forms for Bedrock) isn't merged and also calls itself 2.6.20, so it needs a new version number and a rebase first.
 
 ### 2.6.21 (2026-12-23): native ViaVersion & Bedrock instance forms
 - Added optional native ViaVersion API integration (`ViaSupport.kt`, `compileOnly("com.viaversion:viaversion-api:5.13.2")`, soft-depend `ViaVersion` in `paper-plugin.yml`). Java clients older than MC 1.21.6 (protocol `< 771`) now gracefully fall back from native `player.showDialog(...)` windows to chat conversations in `Dialogs.kt`; `/femmobs status` and `/npc debug` report ViaVersion status and Java protocol version.
 - Added Cumulus `SimpleForm` difficulty picker and multi-lobby `/instance join` picker plus Bedrock-safe command hints in `Instances.kt`, and hardened `BedrockForms.simple`/`modal` against missing Cumulus classes.
+- Live (2026-12-23): 2.6.21 replaced 2.6.20 a few minutes later (kept as `FemMobs-2.6.20.jar.old`), one `plm reload FemMobs`: Bedrock forms on through Floodgate, no warnings or errors. ViaVersion isn't installed there. Boot-tested first on Paper 26.3 with a copy of the live configs; the Bedrock instance forms haven't been seen by a Bedrock player yet.
 
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
