@@ -176,6 +176,12 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Live (2026-12-23): 2.6.19 in `plugins/` (2.6.17 kept as `FemMobs-2.6.17.jar.old`), one `plm reload FemMobs`: enabled with no warnings or errors.
 - Open: not yet seen in a real run; check the log line after the next Reaper's Circle.
 
+### 2.6.20 (2026-12-23): NPC menu and dialogs made with commands
+- `/npc create` now opens a step-by-step chat menu (Look, Gear, On click, Extras, Done), like the trader builder; `/npc edit <id> [step]` opens it again. `NpcMenu.kt` keeps no draft: every button runs an existing `/npc set|equip|action|movehere` command, and those commands draw the menu again when the player has it open on that NPC. So nothing can be lost on a reload and the validation stays in one place. Java chat only (Bedrock admins get a pointer to `/npc set`).
+- `/dialog create|edit|line|button|title|style|then|delete` (`DialogBuilder.kt`): dialogs made in game, all in `dialogs/made-in-game.yml`. Only that file is ever written (hand-written files keep their comments); a dialog from another file is refused with a pointer to its file. After a change only the dialogs are read again (`DialogFeature.reloadDialogs`), so running events keep going. `/dialog create <id> <npc>` also gives the dialog to that NPC (the NPC menu's [New dialog] button), through `DialogFeature.onCreatedForNpc`. Lines with `if:` written by hand into that file keep their conditions when their text is changed.
+- All texts are in messages.yml (`admin.npcs.menu.*`, `admin.dialogs.build.*`, new help lines).
+- Tested: build and unit tests (message keys). Not yet clicked through on a server.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

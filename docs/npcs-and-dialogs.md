@@ -12,7 +12,8 @@ NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-
 
 | Command | What it does |
 | --- | --- |
-| `/npc create <id> [name]` | Spawns an NPC where you stand, facing your direction, with your skin. Ids use `a-z`, `0-9`, `_` and `-`. The name is MiniMessage (`<gold>Jack`; `&6` codes work too). |
+| `/npc create <id> [name]` | Spawns an NPC where you stand, facing your direction, with your skin, and opens its menu (below). Ids use `a-z`, `0-9`, `_` and `-`. The name is MiniMessage (`<gold>Jack`; `&6` codes work too). |
+| `/npc edit <id> [step]` | Opens the NPC's step-by-step chat menu: `look`, `gear`, `click`, `extras`, `done` (`close` closes it). |
 | `/npc set <id> <option> <value>` | Changes one setting (see the table below). `none` clears a value. The NPC respawns with it right away. |
 | `/npc equip <id> <slot>` | Gives the NPC a copy of the item in your hand: `hand`, `off_hand`, `head`, `chest`, `legs`, `feet`. With an empty hand the slot is cleared. |
 | `/npc action <id> [add <action> \| remove <n> \| clear]` | Lists, adds or removes the NPC's click actions. |
@@ -55,6 +56,18 @@ NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-
 
 Actions run on a right-click (`/npc action <id> add <action>`) and from dialog buttons; the list is under [Actions](#actions).
 
+### The NPC menu
+
+`/npc create` and `/npc edit` show a menu in chat with clickable buttons, in five steps (click a step's name to jump to it):
+
+- **Look:** name, skin (yours, a player's, an image URL, a file from `skins/`, or the default), slim arms, type, size, pose.
+- **Gear:** hold an item and click `[Use hand]` for each slot (an empty hand clears it).
+- **On click:** the FemQuests questline, the dialog (or `[New dialog]`, which makes one with `/dialog create` and gives it to the NPC), and click actions (message, command, console command, sound).
+- **Extras:** glowing and its color, looking at players, name tag, the line under the name, solid, click cooldown, permission.
+- **Done:** a summary, plus move here, teleport, copy, all settings, remove.
+
+The menu keeps no draft: each button runs the matching `/npc set`, `/npc equip` or `/npc action` command, which saves the NPC right away, and the menu is drawn again. So everything it does can be typed too, and closing it loses nothing. Buttons for things you type (a name, a skin, a message) fill the command into chat for you to finish. Bedrock chat can't click, so Bedrock admins use the commands.
+
 ## Dialogs and conversations
 
 Dialogs are what NPCs say. Each `.yml` file in `plugins/FemMobs/dialogs/` (subfolders too) holds any number of them; one file per NPC works well. FemMobs ships none: [examples/dialogs.yml](examples/dialogs.yml) shows every option, with comments and a conversation that remembers you; copy it into the folder to start from it. Edit them and run `/femmobs reload`.
@@ -67,6 +80,23 @@ A dialog is shown either as a **conversation in chat** (`style: chat`, the defau
 | `/dialog open <dialog> [player]` | Opens a dialog for you or another player (also from the console, command blocks or other plugins). |
 | `/dialog memory <player> [set <flag> \| unset <flag> \| clear]` | What conversations remember about a player (a name or UUID). |
 | `/dialog import` | Converts FancyDialogs `.json` dialogs (from `plugins/FancyDialogs/data/dialogs/` and `plugins/FemMobs/dialogs/import/`) into `dialogs/fancydialogs.yml`. |
+
+### Making dialogs with commands
+
+Simple dialogs can be made in game, without editing files. They're saved in `dialogs/made-in-game.yml`, which FemMobs rewrites on every change (so it keeps no comments); dialogs in your other files can be opened and tried but only changed in the file. Each change takes effect right away, without `/femmobs reload`. For a player the dialog's editor (with clickable buttons) is shown after every change.
+
+| Command | What it does |
+| --- | --- |
+| `/dialog create <id> [npc]` | A new dialog with one line and a Goodbye button. With an NPC id it becomes that NPC's dialog. |
+| `/dialog edit <id>` | The dialog's editor: title, style, lines, buttons and what comes after, all clickable. |
+| `/dialog line <id> add <text>` | Adds a line. `set <n> <text>`, `remove <n>`, `up <n>` and `down <n>` change one. `<player>` or `{player}` is the player's name. |
+| `/dialog button <id> add <label> \| <action> [\| <action> ...]` | Adds a button, e.g. `Goodbye \| close` or `Tell me more \| dialog jack_more`. Actions are the ones under [Actions](#actions). With no action it just closes. `remove`, `up`, `down <n>` change one. |
+| `/dialog title <id> <text\|none>` | The window title (`none`: the NPC's name). |
+| `/dialog style <id> <chat\|window\|default>` | Chat lines or a dialog window (`default`: `dialogs.default-style`). |
+| `/dialog then <id> <action\|none>` | What happens after the lines, e.g. `quest` to go straight on to the NPC's questline. |
+| `/dialog delete <id>` | Deletes a dialog made in game. |
+
+Conditions, memory, fields and redirects are still written in the files.
 
 ```yaml
 jack_hello:

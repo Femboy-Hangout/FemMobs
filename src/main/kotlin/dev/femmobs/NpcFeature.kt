@@ -92,6 +92,27 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     val count get() = npcs.size
 
+    /** The step-by-step chat menu (`/npc create`, `/npc edit`); its buttons run the commands below. */
+    private val menu = NpcMenu(
+        lookup = { id -> npcs[id] ?: npcs.values.firstOrNull { it.id.equals(id, true) } },
+        skinFiles = { skins.files() },
+        dialogIds = { dialogs.ids() },
+        questsAvailable = { quests.available },
+        questlines = { quests.questlines() },
+    )
+
+    init {
+        // "New dialog" in the menu: /dialog create <id> <npc> makes the dialog and gives it to the NPC.
+        dialogs.onCreatedForNpc = { sender, npcId, dialogId ->
+            val n = npcs[npcId] ?: npcs.values.firstOrNull { it.id.equals(npcId, true) }
+            if (n == null) sender.reply("admin.npcs.unknown", "npc" to npcId)
+            else { put(n.copy(dialog = dialogId)); sender.reply("admin.npcs.set", "npc" to n.id, "option" to "dialog", "value" to dialogId) }
+        }
+    }
+
+    /** Draws [sender]'s menu again after a change to [id], if they have it open on that NPC. */
+    private fun refreshMenu(sender: CommandSender, id: String) { if (sender is Player) menu.refresh(sender, id) }
+
     /** `npcs.glow-when-quest-ready` and its color, from config.yml. */
     @Volatile private var readyGlow = true
     @Volatile private var readyColor: NamedTextColor? = NamedTextColor.GOLD
@@ -463,6 +484,9 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         values.filter { it.lowercase().startsWith(b.remainingLowerCase) }.forEach(b::suggest)
         b.buildFuture()
     }
+    private val stepSuggestions = SuggestionProvider<CommandSourceStack> { _, b ->
+        (NpcMenu.Step.entries.map { it.name.lowercase() } + "close").filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest); b.buildFuture()
+    }
     private val slotSuggestions = SuggestionProvider<CommandSourceStack> { _, b ->
         listOf("hand", "off_hand", "head", "chest", "legs", "feet").filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest); b.buildFuture()
     }
@@ -478,6 +502,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 .executes { ctx -> create(ctx.sender, ctx.str("id"), ctx.str("name")) })))
         .then(Commands.literal("remove").then(Commands.argument("id", StringArgumentType.word()).suggests(npcSuggestions)
             .executes { ctx -> remove(ctx.sender, ctx.str("id")) }))
+        .then(Commands.literal("edit").then(Commands.argument("id", StringArgumentType.word()).suggests(npcSuggestions)
+            .executes { ctx -> edit(ctx.sender, ctx.str("id"), null) }
+            .then(Commands.argument("step", StringArgumentType.word()).suggests(stepSuggestions)
+                .executes { ctx -> edit(ctx.sender, ctx.str("id"), ctx.str("step")) })))
         .then(Commands.literal("list").executes { ctx -> list(ctx.sender) })
         .then(Commands.literal("info").then(Commands.argument("id", StringArgumentType.word()).suggests(npcSuggestions)
             .executes { ctx -> info(ctx.sender, ctx.str("id")) }))
@@ -520,6 +548,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         sender.sendMessage(Msg.text("admin.npcs.title", "count" to npcs.size, tone = Msg.Tone.INFO))
         listOf(
             "/npc create <id> [name]" to "admin.npcs.help-create",
+            "/npc edit <id>" to "admin.npcs.help-edit",
             "/npc set <id> <option> <value>" to "admin.npcs.help-set",
             "/npc equip <id> <slot>" to "admin.npcs.help-equip",
             "/npc action <id> add <action>" to "admin.npcs.help-action",
@@ -552,7 +581,19 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val npc = NpcSpec(id = id.lowercase(), name = name ?: id, skin = defaultSkinOf(sender), world = "", x = 0.0, y = 0.0, z = 0.0, yaw = 0f, pitch = 0f)
             .at(sender.location)
         put(npc)
-        sender.reply("admin.npcs.created", "npc" to npc.id, "command" to "/npc set ${npc.id} <option> <value>")
+        sender.reply("admin.npcs.created", "npc" to npc.id, "command" to "/npc edit ${npc.id}")
+        menu.show(sender, npc.id, NpcMenu.Step.LOOK)
+        return 1
+    }
+
+    private fun edit(sender: CommandSender, id: String, step: String?): Int {
+        if (sender !is Player) { sender.reply("admin.traders.only-players"); return 0 }
+        if (step.equals("close", true)) { menu.close(sender); sender.reply("admin.npcs.menu.closed", "npc" to id, "command" to "/npc edit $id"); return 1 }
+        val n = find(sender, id) ?: return 0
+        val at = step?.let { s -> NpcMenu.Step.entries.firstOrNull { it.name.equals(s, true) } ?: run {
+            sender.reply("admin.npcs.menu.unknown-step", "step" to s, "steps" to NpcMenu.Step.entries.joinToString(", ") { it.name.lowercase() }); return 0
+        } }
+        menu.show(sender, n.id, at)
         return 1
     }
 
@@ -560,6 +601,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val npc = find(sender, id) ?: return 0
         npcs = LinkedHashMap(npcs).apply { remove(npc.id) }
         despawn(npc.id)
+        menu.forget(npc.id)
         save()
         sender.reply("admin.npcs.deleted", "npc" to npc.id)
         return 1
@@ -612,6 +654,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val n = find(sender, id) ?: return 0
         put(n.at(sender.location))
         sender.reply("admin.npcs.moved", "npc" to n.id)
+        refreshMenu(sender, n.id)
         return 1
     }
 
@@ -670,6 +713,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         }
         put(updated)
         sender.reply("admin.npcs.set", "npc" to n.id, "option" to option, "value" to value.ifEmpty { t("admin.bedrock.none") })
+        refreshMenu(sender, n.id)
         return 1
     }
 
@@ -694,6 +738,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             put(current.copy(equipment = equipment))
             if (item.type.isAir) sender.reply("admin.npcs.slot-cleared", "npc" to n.id, "slot" to slotName.lowercase())
             else sender.reply("admin.npcs.slot-set", "npc" to n.id, "slot" to slotName.lowercase())
+            menu.refresh(sender, n.id)
         }, null)
         return 1
     }
@@ -713,6 +758,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val updated = n.copy(actions = change(n.actions))
         npcs = LinkedHashMap(npcs).apply { put(n.id, updated) }
         save()
+        if (sender is Player && menu.isOpen(sender, n.id)) { menu.refresh(sender, n.id); return 1 }
         return listActions(sender, n.id)
     }
 

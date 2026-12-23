@@ -325,6 +325,14 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     val count get() = dialogs.size
     fun ids(): Set<String> = dialogs.keys
     fun has(id: String) = id in dialogs
+    fun spec(id: String): DialogSpec? = dialogs[id]
+
+    /** `/dialog create <id> <npc>`: set by the NPC feature to give the new dialog to that NPC. */
+    @Volatile var onCreatedForNpc: ((CommandSender, String, String) -> Unit)? = null
+    private val builder = DialogBuilder(this, plugin)
+
+    /** Reads the dialog files again (after a /dialog change), leaving settings and memory alone. */
+    fun reloadDialogs() { dialogs = loader.load(folder) }
 
     fun load() {
         // Each bundled file is copied once (also to servers that already have dialogs); deleted ones stay deleted.
@@ -639,7 +647,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     private fun CommandContext<CommandSourceStack>.str(name: String) = StringArgumentType.getString(this, name)
     private val CommandContext<CommandSourceStack>.sender: CommandSender get() = source.sender
 
-    fun command(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("dialog")
+    fun command(): LiteralArgumentBuilder<CommandSourceStack> = builder.addTo(Commands.literal("dialog"))
         .executes { ctx -> help(ctx.sender); 1 }
         .then(Commands.literal("list").executes { ctx -> list(ctx.sender) })
         .then(Commands.literal("open").then(Commands.argument("dialog", StringArgumentType.word()).suggests(dialogSuggestions)
@@ -659,6 +667,14 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
         sender.sendMessage(Msg.text("admin.dialogs.title", "count" to dialogs.size, tone = Msg.Tone.INFO))
         listOf(
             "/dialog list" to "admin.dialogs.help-list",
+            "/dialog create <id> [npc]" to "admin.dialogs.help-create",
+            "/dialog edit <id>" to "admin.dialogs.help-edit",
+            "/dialog line <id> add <text>" to "admin.dialogs.help-line",
+            "/dialog button <id> add <label> | <action>" to "admin.dialogs.help-button",
+            "/dialog title <id> <text>" to "admin.dialogs.help-title",
+            "/dialog style <id> <chat|window|default>" to "admin.dialogs.help-style",
+            "/dialog then <id> <quest|none>" to "admin.dialogs.help-then",
+            "/dialog delete <id>" to "admin.dialogs.help-delete",
             "/dialog open <dialog> [player]" to "admin.dialogs.help-open",
             "/dialog memory <player> [set|unset|clear]" to "admin.dialogs.help-memory",
             "/dialog import" to "admin.dialogs.help-import",

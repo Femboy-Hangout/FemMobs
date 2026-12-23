@@ -58,7 +58,7 @@ After editing a file, run `/femmobs reload`. It stops running events first. If t
 - **Start an event:** `/event start grunt_invasion 30` spawns an invasion within 30 blocks of you. `/event list` lists the events and what's running, and `/event stop` ends them all, scheduled boss arenas included.
 - **Run events automatically:** set `event-schedule.enabled: true` in `config.yml` and `/femmobs reload`. `/event schedule` shows the next one. Scheduled bosses open a boss arena for the whole server with a [Join] button instead of spawning in the world.
 - **Make your own mob:** copy a profile in one of the files in `mobs/` (or make a new `.yml` file there), change its name, stats and gear, `/femmobs reload`, then `/mob <your_mob>`. Give it a `scoreboard-tags` entry such as `forsaken.my_mob` and add a FemItems `mobs:` rule with that `entity-tag` for its drops. See [Mob profiles](docs/mob-profiles.md).
-- **Place an NPC:** `/npc create guide <gold>Guide`, then `/npc set guide dialog <dialog>` or `/npc set guide quest <questline>`. See [NPCs and dialogs](docs/npcs-and-dialogs.md).
+- **Place an NPC:** `/npc create guide <gold>Guide` spawns it where you stand and opens a step-by-step chat menu (look, gear, what a click does, extras); `/npc edit guide` opens it again. Dialogs can be made the same way with `/dialog create`. See [NPCs and dialogs](docs/npcs-and-dialogs.md).
 - **Make a trader:** `/villager create my_trader` and follow the buttons in chat. See [Custom traders](docs/traders.md).
 
 ## For players
@@ -94,8 +94,8 @@ Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`
 | `/structure [list]`, `/structure toggle [type]`, `/structure reset` | `femmobs.admin` | Structure respawns: status, on/off, reset the one you're in. |
 | `/stacking [toggle]` | `femmobs.admin` | Mob stacking status, or on/off. |
 | `/villager ...` | `femmobs.admin` | Custom traders: `create`, `edit`, `spawn`, `apply`, `list`, `delete`. |
-| `/npc ...` | `femmobs.admin` | NPCs: `create`, `set`, `equip`, `action`, `movehere`, `tp`, `copy`, `info`, `list`, `remove`, `import quests`, `skins`. |
-| `/dialog ...` | `femmobs.admin` | Dialogs: `list`, `open <dialog> [player]`, `memory <player>`, `import`. |
+| `/npc ...` | `femmobs.admin` | NPCs: `create`, `edit` (the chat menu), `set`, `equip`, `action`, `movehere`, `tp`, `copy`, `info`, `list`, `remove`, `import quests`, `skins`. |
+| `/dialog ...` | `femmobs.admin` | Dialogs: `list`, `open <dialog> [player]`, `memory <player>`, `import`; made with commands: `create`, `edit`, `line`, `button`, `title`, `style`, `then`, `delete`. |
 | `/femmobs reload` | `femmobs.admin` | Stops events, then reloads `config.yml`, `messages.yml`, `mobs/`, `events/`, `instances.yml`, `traders.yml`, `npcs.yml` and `dialogs/`. |
 
 FemMobs' `/npc` replaces FancyNpcs' `/npc`. FancyNpcs' command stays available as `/fancynpcs:npc`.
