@@ -173,7 +173,8 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 ### 2.6.19 (2026-12-23): instance mobs can't get out
 - Reported on live: mobs ended up in the arena's world but outside the arena, and a Reaper's Circle run ran out of time with its wave unfinished. Causes: Lost Souls are vexes, which fly through walls and the barrier dome; and boss summons land up to their `radius` around the boss, which puts them past the wall when the boss stands at the edge. A mob outside can't be reached, so its wave never ends.
 - `keepInside` (Instances.kt), every run tick (1 s): each mob of the run is checked on its own entity scheduler, and one outside is teleported to a random spawn spot. An arena is the circle inside its wall (`size.radius` + 0.5) from the floor up to the barrier roof (the stands outside don't count); a dungeon or maze is its layout's bounding box. The first one per run is logged ("... got outside, put back").
-- Open: not yet run on a server; check the log line after the next Reaper's Circle.
+- Live (2026-12-23): 2.6.19 in `plugins/` (2.6.17 kept as `FemMobs-2.6.17.jar.old`), one `plm reload FemMobs`: enabled with no warnings or errors.
+- Open: not yet seen in a real run; check the log line after the next Reaper's Circle.
 
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
