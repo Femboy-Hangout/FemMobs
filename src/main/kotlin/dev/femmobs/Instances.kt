@@ -515,6 +515,8 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         var spawned = 0
         var returnAt = 0L
         val random = java.util.Random()
+        /** Mobs that left the arena (vexes through walls, summons past the wall) and were put back, for the log. */
+        @Volatile var strays = 0
 
         fun active(): List<Pair<Member, Player>> = members.values.filter { !it.out }.mapNotNull { m ->
             Bukkit.getPlayer(m.id)?.takeIf { it.isOnline && it.world == world }?.let { m to it }
@@ -1137,6 +1139,7 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         val active = run.active()
         if (active.isEmpty() && now - run.startedAt > 10_000) { fail(run, "fail-everyone-out"); return }
         if (now >= run.endsAt) { fail(run, "fail-time"); return }
+        keepInside(run)
         when (run.type.kind) {
             InstanceKind.ARENA -> tickArena(run, now, active.size)
             InstanceKind.DUNGEON -> tickDungeon(run, active.map { it.second })
@@ -1160,6 +1163,36 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
             Placeholder.unparsed("time", left?.let { "%d:%02d".format(it / 60, it % 60) } ?: "∞"),
         )))
         run.bar.progress(if (left == null) 1f else (left.toFloat() / run.type.timeLimitSeconds).coerceIn(0f, 1f))
+    }
+
+    /**
+     * Puts the run's mobs that got out back on a spawn spot: vexes fly through walls and the barrier dome, and a
+     * boss's summons land a few blocks around it, past the wall when it stands at the edge. A mob outside can't be
+     * reached, so its wave never ends and the run runs out of time. An arena is the circle inside its wall, below
+     * its roof; a dungeon or maze is its layout's box.
+     */
+    private fun keepInside(run: Run) {
+        if (run.layout.spawns.isEmpty()) return
+        val b = run.layout.bounds
+        val arena = run.type.kind == InstanceKind.ARENA
+        // Same numbers as layoutFor: the floor inside the wall, up to the barrier roof (the stands outside don't count).
+        val radius = run.type.size.getInt("radius", 18).coerceIn(8, 48) + 0.5
+        val roof = run.type.size.getInt("wall-height", 6).coerceIn(3, 20) + 12
+        for (id in run.mobs.toList()) {
+            val entity = Bukkit.getEntity(id) ?: continue
+            entity.scheduler.run(plugin, { _ ->
+                if (!entity.isValid || entity.isDead || run.state != State.RUNNING) return@run
+                val l = entity.location
+                val x = l.x - run.origin.x; val y = l.y - run.origin.y; val z = l.z - run.origin.z
+                val inside = l.world == run.world &&
+                    if (arena) y >= -0.5 && y < roof && x * x + z * z <= radius * radius
+                    else y >= b.minY - 0.5 && y < b.maxY && x >= b.minX && x < b.maxX + 1 && z >= b.minZ && z < b.maxZ + 1
+                if (inside) return@run
+                val spot = run.at(run.layout.spawns[ThreadLocalRandom.current().nextInt(run.layout.spawns.size)])
+                entity.teleportAsync(spot)
+                if (run.strays++ == 0) plugin.logger.info("Instance ${run.id} (${run.type.name}): ${plugin.profileOf(entity)?.key ?: entity.type.name.lowercase()} got outside, put back (later ones aren't logged).")
+            }, null)
+        }
     }
 
     private fun Run.waveCount(): Int = if (type.wavesEnabled) type.waves.size else 1

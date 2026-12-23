@@ -66,6 +66,7 @@ A run's structure is built in steps so the server doesn't freeze, even for the b
 ## During a run
 
 - A boss bar shows the type, progress (wave, rooms entered), mobs alive and time left. `time-limit-minutes` (0 = none) fails the run when it runs out.
+- Mobs stay inside: once a second, any of the run's mobs that got out (vexes fly through walls, a boss's summons can land past the wall) is put back on a spawn spot. In an arena that's anywhere outside the wall or above the barrier roof.
 - **Deaths.** `death.keep-items: true` keeps items and XP. `death.lives` is how many times a player respawns at the start; after that they're sent back. 0 = back on the first death.
 - Nothing can be broken or placed, buckets can't be emptied or filled (cauldrons included), all except in creative, and explosions don't break blocks.
 - `/instance leave` sends a player back early. Logging out counts as leaving; on their next join they're sent back to where they came from. The run fails when nobody is left inside.
