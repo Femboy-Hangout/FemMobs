@@ -171,8 +171,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         dialogs = DialogFeature(this, dataFolder)
         dialogs.load()
         Bedrock.init(this)
-        // After start-up (Floodgate enables around the same time): say whether Bedrock players get forms.
-        Bukkit.getGlobalRegionScheduler().runDelayed(this, { logger.info(Bedrock.status()) }, 20L)
+        ViaSupport.init(this)
+        // After start-up (Floodgate/ViaVersion enable around the same time): report crossplay status.
+        Bukkit.getGlobalRegionScheduler().runDelayed(this, {
+            logger.info(Bedrock.status())
+            logger.info(ViaSupport.status())
+        }, 20L)
         npcs = NpcFeature(this, dataFolder, dialogs)
         npcs.load()
         events.applySchedule()
@@ -291,6 +295,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             "active" to structures.activeCount, "alive" to structures.aliveTotal, "max" to settings.structures.maxMobsTotal, "resting" to structures.restingCount))
         sender.sendMessage(Msg.detailText("admin.status.stacking", "state" to onOffText(settings.stacking.enabled)))
         sender.sendMessage(Msg.detailText("admin.status.bedrock", "summary" to Bedrock.summary()))
+        sender.sendMessage(Msg.detailText("admin.status.viaversion", "summary" to ViaSupport.summary()))
         return Command.SINGLE_SUCCESS
     }
 

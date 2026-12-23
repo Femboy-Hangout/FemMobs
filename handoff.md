@@ -184,6 +184,10 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Live (2026-12-23): 2.6.20 in `plugins/` (2.6.19 kept as `FemMobs-2.6.19.jar.old`), one `plm reload FemMobs`: no warnings or errors.
 - Open: the `feat/native-crossplay-support` branch (ViaVersion support, instance forms for Bedrock) isn't merged and also calls itself 2.6.20, so it needs a new version number and a rebase first.
 
+### 2.6.21 (2026-12-23): native ViaVersion & Bedrock instance forms
+- Added optional native ViaVersion API integration (`ViaSupport.kt`, `compileOnly("com.viaversion:viaversion-api:5.13.2")`, soft-depend `ViaVersion` in `paper-plugin.yml`). Java clients older than MC 1.21.6 (protocol `< 771`) now gracefully fall back from native `player.showDialog(...)` windows to chat conversations in `Dialogs.kt`; `/femmobs status` and `/npc debug` report ViaVersion status and Java protocol version.
+- Added Cumulus `SimpleForm` difficulty picker and multi-lobby `/instance join` picker plus Bedrock-safe command hints in `Instances.kt`, and hardened `BedrockForms.simple`/`modal` against missing Cumulus classes.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

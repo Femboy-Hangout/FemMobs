@@ -102,9 +102,9 @@ object Bedrock {
     /** Short status line for `/femmobs status`, e.g. "Geyser + Floodgate" or "none". */
     fun summary(): String = formatBackends(hasGeyser(), hasFloodgate())
 
-    /** Human-readable client description for `/npc debug`, e.g. "Bedrock (Geyser, Android, Touch)" or "Java". */
+    /** Human-readable client description for `/npc debug`, e.g. "Bedrock (Geyser, Android, Touch)" or "Java (1.21.4 / protocol 769)". */
     fun describe(player: Player): String {
-        val backend = backendOf(player) ?: return "Java"
+        val backend = backendOf(player) ?: return ViaSupport.describeJava(player)
         val uuid = player.uniqueId
         val (device, input) = when (backend) {
             Backend.GEYSER -> runCatching { GeyserBridge.clientInfo(uuid) }.getOrNull() ?: (null to null)
@@ -309,14 +309,15 @@ object BedrockForms {
         }
     }
 
-    /** Sends a [SimpleForm] with plain/§-colored text buttons. */
-    fun simple(player: Player, title: String, content: String = "", buttons: List<Button>, closed: (() -> Unit)? = null) {
-        val form = SimpleForm.builder().title(title).content(content)
-        buttons.forEach { b -> form.button(formatButtonLabel(b.label, b.subtext)) }
-        form.validResultHandler { response -> buttons.getOrNull(response.clickedButtonId())?.click?.invoke() }
-        if (closed != null) form.closedOrInvalidResultHandler(Runnable { closed() })
-        send(player, form.build())
-    }
+    /** Sends a [SimpleForm] with plain/§-colored text buttons. Returns true if dispatched. */
+    fun simple(player: Player, title: String, content: String = "", buttons: List<Button>, closed: (() -> Unit)? = null): Boolean =
+        attempt(player, "simple") {
+            val form = SimpleForm.builder().title(title).content(content)
+            buttons.forEach { b -> form.button(formatButtonLabel(b.label, b.subtext)) }
+            form.validResultHandler { response -> buttons.getOrNull(response.clickedButtonId())?.click?.invoke() }
+            if (closed != null) form.closedOrInvalidResultHandler(Runnable { closed() })
+            send(player, form.build())
+        }
 
     /** Sends a [CustomForm] with optional top [content] label and [fields]; [onSubmit] receives key → string value. */
     fun custom(
@@ -361,19 +362,20 @@ object BedrockForms {
         return send(player, form.build())
     }
 
-    /** Sends a two-button [ModalForm] confirmation prompt. */
-    fun modal(player: Player, title: String, content: String, yesLabel: String, noLabel: String, onYes: () -> Unit, onNo: (() -> Unit)? = null) {
-        val form = ModalForm.builder()
-            .title(title)
-            .content(content)
-            .button1(yesLabel)
-            .button2(noLabel)
-            .validResultHandler { response ->
-                if (response.clickedFirst()) onYes() else onNo?.invoke()
-            }
-        if (onNo != null) form.closedOrInvalidResultHandler(Runnable { onNo() })
-        send(player, form.build())
-    }
+    /** Sends a two-button [ModalForm] confirmation prompt. Returns true if dispatched. */
+    fun modal(player: Player, title: String, content: String, yesLabel: String, noLabel: String, onYes: () -> Unit, onNo: (() -> Unit)? = null): Boolean =
+        attempt(player, "modal") {
+            val form = ModalForm.builder()
+                .title(title)
+                .content(content)
+                .button1(yesLabel)
+                .button2(noLabel)
+                .validResultHandler { response ->
+                    if (response.clickedFirst()) onYes() else onNo?.invoke()
+                }
+            if (onNo != null) form.closedOrInvalidResultHandler(Runnable { onNo() })
+            send(player, form.build())
+        }
 
     /** Sends [form] through Geyser (if running locally and aware of the player) or Floodgate (including proxy setups). */
     private fun send(player: Player, form: Form): Boolean {

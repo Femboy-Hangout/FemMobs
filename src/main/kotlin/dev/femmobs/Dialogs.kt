@@ -468,7 +468,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
                     "server", "send_to_server" -> sendToServer(player, value)
                     "close" -> {
                         if (Bedrock.isBedrock(player)) Bedrock.closeForm(player)
-                        else runCatching { player.closeDialog() }
+                        else if (ViaSupport.supportsDialogs(player)) runCatching { player.closeDialog() }
                     }
                     "" -> {}
                     else -> plugin.logger.warning("Unknown action '$raw' (NPC ${ctx.npc?.id ?: "-"})")
@@ -509,7 +509,9 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
             // Bedrock players can't click chat answers: anything to answer comes as a Bedrock form.
             (buttons.isNotEmpty() || style == DialogStyle.WINDOW) && Bedrock.isBedrock(player) ->
                 showBedrock(player, dialog, ctx, session, title, lines + footer, buttons, if (style == DialogStyle.WINDOW) inputs else emptyList(), style)
-            style == DialogStyle.WINDOW -> showWindow(player, dialog, ctx, session, title, lines + footer, buttons, inputs)
+            // Older ViaVersion Java clients (< 1.21.6 / protocol 771) don't support native Dialog windows: degrade to chat.
+            style == DialogStyle.WINDOW && ViaSupport.supportsDialogs(player) ->
+                showWindow(player, dialog, ctx, session, title, lines + footer, buttons, inputs)
             else -> showChat(player, ctx, session, title, lines, buttons, footer)
         }
         // After the lines: e.g. `then: quest` continues straight into the FemQuests conversation.
@@ -685,7 +687,7 @@ class DialogFeature(private val plugin: FemMobsPlugin, dataFolder: File) : Liste
     private fun list(sender: CommandSender): Int {
         if (dialogs.isEmpty()) { sender.reply("admin.dialogs.none"); return 1 }
         val sorted = dialogs.values.sortedWith(compareBy({ it.file }, { it.id }))
-        if (sender is Player && Bedrock.isBedrock(sender)) {
+        if (sender is Player && Bedrock.isBedrock(sender) && BedrockForms.usable()) {
             val buttons = sorted.map { d ->
                 val meta = meta(d)
                 BedrockForms.Button(d.id, meta) {
