@@ -712,9 +712,33 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         val levels = type.difficulties.mapNotNull { s.difficulties[it] }
         if (fixed != null) { openLobby(player, type, fixed, refund); return }
         if (levels.size <= 1) { openLobby(player, type, levels.firstOrNull() ?: s.difficulties.values.first(), refund); return }
-        // Several difficulties: the player clicks one. The key is held until then (back after a minute, or on logout).
+        // Several difficulties: Bedrock gets a Cumulus SimpleForm; Java gets clickable chat buttons.
         val choice = Choice(nextChoice++, type, player.uniqueId, refund, System.currentTimeMillis() + 60_000)
         choices[choice.id] = choice
+        if (Bedrock.isBedrock(player) && BedrockForms.usable()) {
+            val prompt = BedrockForms.text(mini.deserialize(text("choose-difficulty", type), Placeholder.unparsed("type", type.name)))
+            val buttons = levels.map { level ->
+                val label = BedrockForms.text(mini.deserialize(level.label))
+                val detail = "x${level.mobs} mobs · x${level.health} HP · x${level.rewards} rewards"
+                BedrockForms.Button(label, detail) {
+                    Bukkit.getGlobalRegionScheduler().execute(plugin) {
+                        choose(player, choice.id, level.key)
+                    }
+                }
+            }
+            val sent = BedrockForms.simple(
+                player = player,
+                title = type.name,
+                content = prompt,
+                buttons = buttons,
+                closed = {
+                    Bukkit.getGlobalRegionScheduler().execute(plugin) {
+                        cancelChoice(player, choice.id)
+                    }
+                },
+            )
+            if (sent) return
+        }
         var line = mini.deserialize(Msg.prefix + text("choose-difficulty", type), Placeholder.unparsed("type", type.name))
         levels.forEach { level ->
             line = line.append(Component.space()).append(
@@ -722,6 +746,14 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
                     .clickEvent(ClickEvent.runCommand("/instance difficulty ${choice.id} ${level.key}")))
         }
         player.sendMessage(line)
+    }
+
+    private fun cancelChoice(player: Player, id: Int) {
+        val choice = choices.remove(id)?.takeIf { it.player == player.uniqueId } ?: return
+        if (player.isOnline) {
+            player.scheduler.run(plugin, { give(player, choice.refund) }, null)
+            say(player, "choice-expired", choice.type, Placeholder.unparsed("type", choice.type.name))
+        }
     }
 
     private fun choose(player: Player, id: Int, levelKey: String) {
@@ -773,12 +805,20 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         val button = mini.deserialize(text("join-button", type), resolver)
             .clickEvent(ClickEvent.runCommand("/instance join ${lobby.id}"))
         val line = mini.deserialize(text("lobby-open", type), resolver).append(Component.space()).append(button)
+        val bedrockLine = mini.deserialize(text("lobby-open", type), resolver)
+            .append(mini.deserialize(" <gray>(/instance join ${lobby.id})</gray>"))
         Bukkit.getOnlinePlayers().filter { p ->
             p != leader && (s.announceRadius <= 0 || (p.world == leader.world && p.location.distance(leader.location) <= s.announceRadius))
-        }.forEach { it.sendMessage(line) }
+        }.forEach { p -> p.sendMessage(if (Bedrock.isBedrock(p)) bedrockLine else line) }
         // The leader is in already: they get a button to start right away (no waiting when alone).
-        leader.sendMessage(mini.deserialize(Msg.prefix + text("lobby-leader", type), resolver).append(Component.space())
-            .append(mini.deserialize(text("start-button", type), resolver).clickEvent(ClickEvent.runCommand("/instance go ${lobby.id}"))))
+        val leaderLine = if (Bedrock.isBedrock(leader)) {
+            mini.deserialize(Msg.prefix + text("lobby-leader", type), resolver)
+                .append(mini.deserialize(" <gray>(/instance go ${lobby.id})</gray>"))
+        } else {
+            mini.deserialize(Msg.prefix + text("lobby-leader", type), resolver).append(Component.space())
+                .append(mini.deserialize(text("start-button", type), resolver).clickEvent(ClickEvent.runCommand("/instance go ${lobby.id}")))
+        }
+        leader.sendMessage(leaderLine)
         lobby.task = Bukkit.getGlobalRegionScheduler().runDelayed(plugin, { launch(lobby) }, s.joinWindowSeconds * 20L)
         updateLobbies(System.currentTimeMillis())
     }
@@ -843,7 +883,9 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         )
         val button = mini.deserialize(text("join-button", type), resolver).clickEvent(ClickEvent.runCommand("/instance join ${lobby.id}"))
         val line = mini.deserialize(text("scheduled-open", type), resolver).append(Component.space()).append(button)
-        Bukkit.getOnlinePlayers().forEach { it.sendMessage(line) }
+        val bedrockLine = mini.deserialize(text("scheduled-open", type), resolver)
+            .append(mini.deserialize(" <gray>(/instance join)</gray>"))
+        Bukkit.getOnlinePlayers().forEach { p -> p.sendMessage(if (Bedrock.isBedrock(p)) bedrockLine else line) }
         Bukkit.getConsoleSender().sendMessage(line)
         lobby.task = Bukkit.getGlobalRegionScheduler().runDelayed(plugin, { launch(lobby) }, joinSeconds * 20L)
         return null
@@ -1878,9 +1920,20 @@ class InstanceFeature(private val plugin: FemMobsPlugin, private val dataFolder:
         }
     }
 
-    /** /instance join without an id: the open lobby there is, or the scheduled one if there are several. */
+    /** /instance join without an id: the open lobby there is, or a Bedrock form / scheduled one if there are several. */
     private fun joinOpen(player: Player) {
         val open = lobbies.values.toList()
+        if (open.size > 1 && Bedrock.isBedrock(player) && BedrockForms.usable()) {
+            val now = System.currentTimeMillis()
+            val buttons = open.sortedBy { it.id }.map { lobby ->
+                val secs = ((lobby.startsAt - now) / 1000).coerceAtLeast(0)
+                val diff = BedrockForms.text(mini.deserialize(lobby.difficulty.label))
+                BedrockForms.Button("#${lobby.id} ${lobby.type.name}", "$diff · starts in ${secs}s") {
+                    Bukkit.getGlobalRegionScheduler().execute(plugin) { join(player, lobby.id) }
+                }
+            }
+            if (BedrockForms.simple(player, t("instances.help-title"), "", buttons)) return
+        }
         val pick = open.singleOrNull() ?: open.filter { it.scheduled }.maxByOrNull { it.id }
         if (pick == null) {
             if (open.isEmpty()) say(player, "no-lobby")
