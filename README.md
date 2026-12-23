@@ -25,7 +25,7 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
   - [Mob profiles](docs/mob-profiles.md): stats, gear, effects, custom looks, messages
   - [Bosses](docs/bosses.md): abilities, minion waves, loot, fight reports
   - [Server events](docs/events.md): starting, scaling with players, rewards, automatic schedule
-  - [Structure respawns and mob stacking](docs/world-mobs.md)
+  - [Structure respawns, mob stacking and mob spawners](docs/world-mobs.md)
   - [Instances: arenas, dungeons and mazes](docs/instances.md): generated runs in temporary worlds, keys, waves, rewards
   - [Custom traders](docs/traders.md)
   - [NPCs and dialogs](docs/npcs-and-dialogs.md): NPCs, skins, conversations, quest givers

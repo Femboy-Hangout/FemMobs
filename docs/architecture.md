@@ -16,6 +16,7 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + mobs/ + events
    ├─ FightRecorder     FightReports.kt   anonymous fight reports, /femmobs fights
    ├─ StructureFeature  Structures.kt     structure respawns
    ├─ StackFeature      Stacker.kt        mob stacking
+   ├─ SpawnerFeature    Spawners.kt       FemItems' mob spawners spawn FemMobs mobs
    ├─ TraderFeature     TraderFeature.kt  /villager builder (Trader.kt: data and traders.yml)
    ├─ NpcFeature        NpcFeature.kt     packet NPCs (Npc.kt: data and npcs.yml; NpcPackets.kt: the packet entity;
    │                                       Skins.kt: MineSkin uploads), QuestBridge to FemQuests, Bedrock ready cues
@@ -44,6 +45,7 @@ Shared maps are `ConcurrentHashMap`; settings are swapped whole on reload.
 
 Everything about a mob is on the entity, so it survives restarts and chunk unloads:
 
+- **FemItems mob spawners:** `SpawnerFeature` reads PDC `femitems:spawner_mob` (a mob id) on the spawner block, and FemItems calls `femItemsSpawnerMobs()` on `FemMobsPlugin` by reflection (keep the name and signature).
 - **Scoreboard tags:** the profile's `scoreboard-tags` (`forsaken.<profile>`, which FemItems matches), `femmobs.spawned`, `femmobs.event.<event>`, `femmobs_<run id>` (which event run owns it), `femmobs.minion`, `femmobs.structure`, `femmobs.structure.<type>`, `femmobs.trader`.
 - **PDC:** `femmobs:loot_winner` on a dying boss, `femmobs:stack` / `stack_source` on stacked mobs, and others per feature.
 

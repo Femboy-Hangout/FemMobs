@@ -188,6 +188,12 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Added Cumulus `SimpleForm` difficulty picker and multi-lobby `/instance join` picker plus Bedrock-safe command hints in `Instances.kt`, and hardened `BedrockForms.simple`/`modal` against missing Cumulus classes.
 - Live (2026-12-23): 2.6.21 replaced 2.6.20 a few minutes later (kept as `FemMobs-2.6.20.jar.old`), one `plm reload FemMobs`: Bedrock forms on through Floodgate, no warnings or errors. ViaVersion isn't installed there. Boot-tested first on Paper 26.3 with a copy of the live configs; the Bedrock instance forms haven't been seen by a Bedrock player yet.
 
+### 2.7.0 (2026-12-23): base for mob spawners
+- FemItems 2.67.0 has spawners.yml and `/femitems spawner <id> [player]`: vanilla spawners with their settings filled in and the mob id in PDC `femitems:spawner_mob` on the block. `SpawnerFeature` (Spawners.kt) cancels `PreSpawnerSpawnEvent` for those and spawns the profile there with spawn reason SPAWNER (so FemItems' `ignore-spawners` works) and `removeWhenFarAway`. `femItemsSpawnerMobs()` gives FemItems the ids and entity types; FemItems needs the type so the vanilla spawner runs and counts nearby mobs right.
+- Why: spawners for the skyblock. All settings (delay, amount, ranges, light) live in FemItems; FemMobs only swaps the mob.
+- Tested: FemItems' live fake-player suite with this jar on Paper and Folia 26.3: a spawner from the command, placed, spawns the FemMobs mob (with `ignore-light`, at night) and no plain one.
+- Open: stacking of spawner mobs (the stacker leaves FemMobs profiles alone outside structures), Silk Touch, how players get one, whether bosses should be allowed, and spawn eggs (one used on a placed spawner changes its type, so the limit on nearby mobs counts the wrong mob). Not on live.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

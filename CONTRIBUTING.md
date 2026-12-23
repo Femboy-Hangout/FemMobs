@@ -42,7 +42,7 @@ Start here if you're new to the code. Read these next:
 | A mob profile field or mob look | [docs/mob-profiles.md](docs/mob-profiles.md) |
 | A boss ability, boss setting, boss loot or fight reports | [docs/bosses.md](docs/bosses.md) |
 | An event field, scaling, rewards or the schedule | [docs/events.md](docs/events.md) |
-| Structure respawns or mob stacking | [docs/world-mobs.md](docs/world-mobs.md) |
+| Structure respawns, mob stacking or mob spawners | [docs/world-mobs.md](docs/world-mobs.md) |
 | Traders | [docs/traders.md](docs/traders.md) |
 | NPCs, dialogs, actions, conditions | [docs/npcs-and-dialogs.md](docs/npcs-and-dialogs.md) |
 | A new feature area | A new page in `docs/`, linked from the README's Contents |

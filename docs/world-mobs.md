@@ -1,4 +1,4 @@
-# Structure respawns and mob stacking
+# Structure respawns, mob stacking and mob spawners
 
 [Back to the README](../README.md)
 
@@ -21,3 +21,10 @@ The `mob-stacking:` section (**off out of the box**: `mob-stacking.enabled: fals
 - New mobs merge as they spawn. Every `check-interval-seconds`, mobs near players that walked together merge too (0 = only at spawn).
 - `max-stack.natural` is kept low on purpose: vanilla's mob cap counts a stack as one mob, so big natural stacks would mean many more mobs at night.
 - A stack can't be named with a name tag. The count is saved on the mob, so stacks survive restarts.
+
+## Mob spawners
+
+With FemItems 2.67.0 or newer you can make spawners for your FemMobs mobs, with their own delay, amount and range. They're set up in FemItems' `spawners.yml` and handed out with `/femitems spawner <id> [player]`: see [FemItems' mob spawners page](https://github.com/Femboy-Hangout/FemItems/blob/main/docs/mob-spawners.md).
+
+- Spawner mobs despawn when nobody is near, even if the profile says `persistent: true`, and they don't stack.
+- A spawner whose mob no longer exists spawns nothing, and the console says so once.
