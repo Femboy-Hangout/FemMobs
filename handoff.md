@@ -192,7 +192,12 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - FemItems 2.67.0 has spawners.yml and `/femitems spawner <id> [player]`: vanilla spawners with their settings filled in and the mob id in PDC `femitems:spawner_mob` on the block. `SpawnerFeature` (Spawners.kt) cancels `PreSpawnerSpawnEvent` for those and spawns the profile there with spawn reason SPAWNER (so FemItems' `ignore-spawners` works) and `removeWhenFarAway`. `femItemsSpawnerMobs()` gives FemItems the ids and entity types; FemItems needs the type so the vanilla spawner runs and counts nearby mobs right.
 - Why: spawners for the skyblock. All settings (delay, amount, ranges, light) live in FemItems; FemMobs only swaps the mob.
 - Tested: FemItems' live fake-player suite with this jar on Paper and Folia 26.3: a spawner from the command, placed, spawns the FemMobs mob (with `ignore-light`, at night) and no plain one.
-- Open: stacking of spawner mobs (the stacker leaves FemMobs profiles alone outside structures), Silk Touch, how players get one, whether bosses should be allowed, and spawn eggs (one used on a placed spawner changes its type, so the limit on nearby mobs counts the wrong mob). Not on live.
+- Open: stacking of spawner mobs (the stacker leaves FemMobs profiles alone outside structures), how players get one, and spawn eggs (one used on a placed spawner changes its type, so the limit on nearby mobs counts the wrong mob). Not on live.
+
+### 2.7.1 (2026-12-24): no bosses in spawners
+- `femItemsSpawnerMobs()` leaves out profiles with a `boss:` section, so FemItems refuses to hand out a spawner for one. `SpawnerFeature` also refuses to spawn one (with one console warning), for spawners placed before their mob became a boss.
+- FemItems 2.68.0 gives placed spawners back with Silk Touch; nothing needed here.
+- Tested: FemItems' live fake-player suite with this jar on Paper and Folia 26.3.
 
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).

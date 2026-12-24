@@ -27,6 +27,10 @@ class SpawnerFeature(private val plugin: FemMobsPlugin) : Listener {
             if (warned.add(mob)) plugin.logger.warning("A mob spawner wants '$mob', which isn't a mob here (anymore). It spawns nothing.")
             return
         }
+        if (profile.boss != null) {
+            if (warned.add(mob)) plugin.logger.warning("A mob spawner wants '$mob', which is a boss. Bosses can't go in spawners, so it spawns nothing.")
+            return
+        }
         plugin.spawnProfile(profile, event.spawnLocation, SpawnReason.SPAWNER) {
             // Like any spawner mob, it goes away when nobody is near, whatever the profile says.
             it.removeWhenFarAway = true

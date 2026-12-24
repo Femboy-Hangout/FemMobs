@@ -1857,9 +1857,9 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     /**
      * Called by FemItems (by reflection, so keep the name and signature): every mob id with its entity type, for
-     * `/femitems spawner`.
+     * `/femitems spawner`. Bosses are left out: they can't go in a spawner.
      */
-    fun femItemsSpawnerMobs(): Map<String, org.bukkit.entity.EntityType> = settings.profiles.mapValues { it.value.entityType }
+    fun femItemsSpawnerMobs(): Map<String, org.bukkit.entity.EntityType> = settings.profiles.filterValues { it.boss == null }.mapValues { it.value.entityType }
 
     // ---------------------------------------------------------------- messaging
 
