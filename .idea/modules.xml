@@ -4,6 +4,8 @@
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/modules/FemMobs.main.iml" filepath="$PROJECT_DIR$/.idea/modules/FemMobs.main.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/modules/FemMobs.test.iml" filepath="$PROJECT_DIR$/.idea/modules/FemMobs.test.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/dev.femmobs.FemMobs.main.iml" filepath="$PROJECT_DIR$/.idea/modules/dev.femmobs.FemMobs.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/dev.femmobs.FemMobs.test.iml" filepath="$PROJECT_DIR$/.idea/modules/dev.femmobs.FemMobs.test.iml" />
     </modules>
   </component>
 </project>

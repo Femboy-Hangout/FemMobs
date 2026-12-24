@@ -42,8 +42,10 @@ class PacketNpc private constructor(val spec: NpcSpec, private val entity: Entit
     /** Eye height above [y], scale included. */
     val eyeHeight: Double = entity.eyeHeight.toDouble()
 
+    /** Sends the NPC, replacing any copy the client still has: Geyser may ignore an add for an id it already knows. */
     fun show(player: Player) {
         val packets = ArrayList<Packet<in ClientGamePacketListener>>()
+        packets += ClientboundRemoveEntitiesPacket(entity.id)
         packets += ClientboundAddEntityPacket(entity.id, entity.uuid, entity.x, entity.y, entity.z, entity.xRot, entity.yRot,
             entity.type, 0, Vec3.ZERO, entity.yHeadRot.toDouble())
         entity.entityData.nonDefaultValues?.let { packets += ClientboundSetEntityDataPacket(entity.id, it) }
