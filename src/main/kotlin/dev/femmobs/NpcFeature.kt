@@ -78,11 +78,11 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         /** Questlines (lowercase) with a quest ready to turn in, asked from FemQuests about once a second. */
         var ready: Set<String> = emptySet()
         var ticks = 0
-        /** Set when the client dropped every entity (world change, respawn); the next tick starts over. */
+        /** Set on a world change or respawn; the next tick removes every NPC and starts over. */
         @Volatile var reset = false
         /** Set on a teleport: the next tick removes every NPC and sends them again a moment later. */
         @Volatile var resend = false
-        /** Chunks the client just dropped (with any NPC in them), from PlayerChunkUnloadEvent. */
+        /** Chunks the client just dropped, from PlayerChunkUnloadEvent. NPCs in them must be removed: see [tick]. */
         val unloaded: MutableSet<Long> = ConcurrentHashMap.newKeySet()
         @Volatile var waitUntil = System.currentTimeMillis() + 1000
         /** Next time every shown NPC is sent again, in case the client lost one some way we didn't notice. */
@@ -275,10 +275,16 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         if (view.task == null) views.remove(uuid, view)
     }
 
+    /**
+     * Never forget a shown NPC without [PacketNpc.hide]: a client keeps its entities when a chunk unloads and on a
+     * respawn in the same dimension. A leftover copy blocks the NPC once it's rebuilt (new entity id, same UUID),
+     * because clients ignore a second entity with a UUID they already have.
+     */
     private fun tick(player: Player, view: View) {
         val now = System.currentTimeMillis()
         if (view.reset) {
-            // The client already forgot them: no remove packets, just show them again after a moment.
+            // After a world change the client has none of them and ignores the removes; after a respawn it may.
+            view.shown.values.forEach { it.hide(player) }
             view.shown.clear(); view.facing.clear(); view.glowing.clear(); view.reset = false
             view.waitUntil = now + 1000
         }
@@ -290,11 +296,11 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             view.waitUntil = maxOf(view.waitUntil, now + 500)
         }
         if (view.unloaded.isNotEmpty()) {
-            // The client forgot the entities in chunks it dropped: stop counting those NPCs as shown.
+            // Take the NPCs in dropped chunks off the client; they're shown again when their chunk is back.
             val dropped = HashSet(view.unloaded)
             view.unloaded.removeAll(dropped)
             view.shown.entries.removeIf { (id, n) ->
-                (n.chunkKey in dropped).also { if (it) { view.facing.remove(id); view.glowing.remove(id) } }
+                (n.chunkKey in dropped).also { if (it) { n.hide(player); view.facing.remove(id); view.glowing.remove(id) } }
             }
         }
         if (now < view.waitUntil) return
