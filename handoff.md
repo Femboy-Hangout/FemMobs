@@ -188,11 +188,14 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Added Cumulus `SimpleForm` difficulty picker and multi-lobby `/instance join` picker plus Bedrock-safe command hints in `Instances.kt`, and hardened `BedrockForms.simple`/`modal` against missing Cumulus classes.
 - Live (2026-12-23): 2.6.21 replaced 2.6.20 a few minutes later (kept as `FemMobs-2.6.20.jar.old`), one `plm reload FemMobs`: Bedrock forms on through Floodgate, no warnings or errors. ViaVersion isn't installed there. Boot-tested first on Paper 26.3 with a copy of the live configs; the Bedrock instance forms haven't been seen by a Bedrock player yet.
 
-### 2.6.22 (2026-12-24, not released): NPCs disappearing
+### 2.6.22 (2026-12-24): NPCs disappearing
 - Clients (checked in the 26.3 client jar) keep their entities when a chunk unloads and on a same-dimension respawn. FemMobs assumed they were gone and forgot them without a remove packet. If the NPC was then rebuilt (`/npc` edit, skin ready, plugin reload: new entity id, same UUID), the client ignored the new one ("Duplicate entity UUID" in the client log), every 20-second resend included. Now `tick` always hides an NPC before forgetting it.
 - `PacketNpc.show` starts its bundle with a remove packet, so a resend replaces the copy on Geyser too (from memory Geyser ignores an add for a known id; not verified).
 - Build stays on Gradle: Maven was looked at, but Paper's server classes (`NpcPackets.kt`) come from paperweight-userdev, which is Gradle-only.
-- Open: not yet seen with a real player, Java or Bedrock. If one still goes missing, run `/npc debug <player>` and look for "Duplicate entity UUID" in that player's client log.
+- Tested: build and unit tests, against Paper 26.3 and 26.4.1 build 83.
+- Live (2026-12-24): 2.6.22 in `plugins/` on fem-smp (2.6.21 kept as `FemMobs-2.6.21.jar.old`), loaded with a full restart: no FemMobs warnings or errors, on Paper 26.3 build 277 and then 278. Released from `main`; `next` doesn't have it yet.
+- The bus driver was missing after that restart for another reason: `npcs.yml` had him in `world` instead of `spawn` (same coordinates). `/npc movehere bus_driver` put him back. `/npc debug` only lists NPCs in the player's own world, so an NPC missing from it may be saved in the wrong world.
+- Open: the fix itself hasn't been checked with a real player, Java or Bedrock (walk away until the chunk unloads, have someone edit the NPC, come back). If one still goes missing, run `/npc debug <player>` and look for "Duplicate entity UUID" in that player's client log.
 
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
