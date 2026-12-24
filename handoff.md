@@ -193,7 +193,7 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - `PacketNpc.show` starts its bundle with a remove packet, so a resend replaces the copy on Geyser too (from memory Geyser ignores an add for a known id; not verified).
 - Build stays on Gradle: Maven was looked at, but Paper's server classes (`NpcPackets.kt`) come from paperweight-userdev, which is Gradle-only.
 - Tested: build and unit tests, against Paper 26.3 and 26.4.1 build 83.
-- Live (2026-12-24): 2.6.22 in `plugins/` on fem-smp (2.6.21 kept as `FemMobs-2.6.21.jar.old`), loaded with a full restart: no FemMobs warnings or errors, on Paper 26.3 build 277 and then 278. Released from `main`; `next` doesn't have it yet.
+- Live (2026-12-24): 2.6.22 in `plugins/` on fem-smp (2.6.21 kept as `FemMobs-2.6.21.jar.old`), loaded with a full restart: no FemMobs warnings or errors, on Paper 26.3 build 277 and then 278. Released from `main` and merged into `next`.
 - The bus driver was missing after that restart for another reason: `npcs.yml` had him in `world` instead of `spawn` (same coordinates). `/npc movehere bus_driver` put him back. `/npc debug` only lists NPCs in the player's own world, so an NPC missing from it may be saved in the wrong world.
 - Open: the fix itself hasn't been checked with a real player, Java or Bedrock (walk away until the chunk unloads, have someone edit the NPC, come back). If one still goes missing, run `/npc debug <player>` and look for "Duplicate entity UUID" in that player's client log.
 
