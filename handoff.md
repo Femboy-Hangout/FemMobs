@@ -208,6 +208,13 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - FemItems 2.68.0 gives placed spawners back with Silk Touch; nothing needed here.
 - Tested: FemItems' live fake-player suite with this jar on Paper and Folia 26.3.
 
+### 2.8.0 (2026-12-25): NPCs that lead to a server
+- `/npc set <id> server <name>`: a click sends the player there and the line under the name shows its player count, or "maintenance" (`npc-server:` in messages.yml). For the hub, which moves from FancyNpcs to FemMobs NPCs. Replaces the separate FemStatus plugin.
+- The jar is now a Velocity plugin too (`src/proxy`, id `femmobs`): every 2 seconds it sends all player counts and the Maintenance plugin's status (by reflection) on `femmobs:servers` to servers with players. Clients can't send on that channel through the proxy.
+- The line changes in place (`PacketNpc.describe` / `sendLine`), without respawning the NPC.
+- Tested: build and unit tests (Paper 26.3 dev bundle); on a throwaway Paper 26.3 server with a fake player sending the proxy's messages itself: description until the first message, count, new count, maintenance, a garbage message, the click (Connect), a reload, and clearing the option. The proxy half on Velocity 4.4.2-SNAPSHOT build 2 with Maintenance 5.1.1: counts, maintenance on and off for one server, the click (refused by Maintenance, then let through), and a client's own fake status being dropped. Not run on Folia or 26.4.
+- Open: nobody has seen the line in a real game yet. When the hub moves over: jar on the hub and the proxy, proxy restart, then remove FemStatus from both and the old hologram.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

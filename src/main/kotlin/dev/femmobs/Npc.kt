@@ -15,7 +15,7 @@ import java.util.logging.Logger
 
 /**
  * One NPC from npcs.yml. Immutable: edits make a copy, so region threads always read a complete NPC.
- * [actions] run on right-click; with none, the NPC opens [dialog], else its FemQuests [quest].
+ * [actions] run on right-click; with none, the NPC opens [dialog], else its FemQuests [quest], else sends to [server].
  */
 data class NpcSpec(
     val id: String,
@@ -40,6 +40,8 @@ data class NpcSpec(
     val equipment: Map<EquipmentSlot, ItemStack> = emptyMap(),
     val dialog: String? = null,
     val quest: String? = null,
+    /** A server on the proxy: its player count or maintenance shows instead of [description]. */
+    val server: String? = null,
     val actions: List<String> = emptyList(),
     val cooldownMs: Long = 1000,
     val permission: String? = null,
@@ -97,6 +99,7 @@ class NpcStore(private val file: File, private val logger: Logger) {
             equipment = equipment,
             dialog = s.getString("dialog")?.takeIf { it.isNotBlank() },
             quest = s.getString("quest")?.takeIf { it.isNotBlank() },
+            server = s.getString("server")?.takeIf { it.isNotBlank() },
             actions = s.getStringList("actions"),
             cooldownMs = (s.getDouble("cooldown-seconds", 1.0) * 1000).toLong(),
             permission = s.getString("permission")?.takeIf { it.isNotBlank() },
@@ -132,6 +135,7 @@ class NpcStore(private val file: File, private val logger: Logger) {
             n.equipment.forEach { (slot, item) -> yaml.set("$p.equipment.${slotName(slot)}", writeItem(item)) }
             yaml.set("$p.dialog", n.dialog)
             yaml.set("$p.quest", n.quest)
+            yaml.set("$p.server", n.server)
             if (n.actions.isNotEmpty()) yaml.set("$p.actions", n.actions)
             yaml.set("$p.cooldown-seconds", n.cooldownMs / 1000.0)
             yaml.set("$p.permission", n.permission)

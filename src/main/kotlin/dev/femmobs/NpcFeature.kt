@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.SuggestionProvider
+import dev.femmobs.proxy.NetworkStatus
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.datacomponent.item.ResolvableProfile
@@ -73,6 +74,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private class View {
         val shown = HashMap<String, PacketNpc>()
         val facing = HashMap<String, Int>()
+        /** The [PacketNpc.lineVersion] this player has of each NPC. */
+        val lines = HashMap<String, Int>()
         /** NPCs glowing for this player because a quest of theirs is ready to turn in. */
         val glowing = HashSet<String>()
         /** Questlines (lowercase) with a quest ready to turn in, asked from FemQuests about once a second. */
@@ -92,6 +95,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
 
     val count get() = npcs.size
 
+    /** Every server's player count and maintenance, from FemMobs on the proxy; null until it's heard. */
+    @Volatile private var network: NetworkStatus? = null
+    @Volatile private var badStatusLogged = false
+
     /** The step-by-step chat menu (`/npc create`, `/npc edit`); its buttons run the commands below. */
     private val menu = NpcMenu(
         lookup = { id -> npcs[id] ?: npcs.values.firstOrNull { it.id.equals(id, true) } },
@@ -102,12 +109,35 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     )
 
     init {
+        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, NetworkStatus.CHANNEL) { _, _, data -> onNetworkStatus(data) }
         // "New dialog" in the menu: /dialog create <id> <npc> makes the dialog and gives it to the NPC.
         dialogs.onCreatedForNpc = { sender, npcId, dialogId ->
             val n = npcs[npcId] ?: npcs.values.firstOrNull { it.id.equals(npcId, true) }
             if (n == null) sender.reply("admin.npcs.unknown", "npc" to npcId)
             else { put(n.copy(dialog = dialogId)); sender.reply("admin.npcs.set", "npc" to n.id, "option" to "dialog", "value" to dialogId) }
         }
+    }
+
+    private fun onNetworkStatus(data: ByteArray) {
+        val now = try { NetworkStatus.read(data) } catch (e: java.io.IOException) {
+            if (!badStatusLogged) plugin.logger.warning("Unreadable server status from the proxy (is FemMobs the same version there?): ${e.message}")
+            badStatusLogged = true
+            return
+        }
+        val before = network
+        if (now == before) return
+        network = now
+        for (npc in npcs.values) {
+            val server = npc.server ?: continue
+            if (now.server(server) != before?.server(server)) built[npc.id]?.describe(line(npc))
+        }
+    }
+
+    /** The small line under the name: the NPC's server's status once the proxy has sent it, else its description. */
+    private fun line(npc: NpcSpec): Component? {
+        val status = npc.server?.let { network?.server(it) } ?: return npc.description?.let(::parse)
+        return if (status.maintenance) Texts.parse("npc-server.maintenance", "server" to npc.server)
+            else Texts.parse("npc-server.online", "server" to npc.server, "count" to status.players)
     }
 
     /** Draws [sender]'s menu again after a change to [id], if they have it open on that NPC. */
@@ -141,7 +171,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         npcs = loaded
         // Rebuild what changed (or everything on the first load); drop NPCs that are gone.
         old.keys.filter { it !in loaded }.forEach(::despawn)
-        loaded.values.filter { old[it.id] != it || built[it.id] == null || (glowChanged && it.quest != null) }.forEach(::rebuild)
+        loaded.values.filter { old[it.id] != it || built[it.id] == null || it.server != null || (glowChanged && it.quest != null) }.forEach(::rebuild)
         loaded.values.forEach { npc ->
             npc.dialog?.takeIf { !dialogs.has(it) }?.let { plugin.logger.warning("NPC '${npc.id}' uses unknown dialog '$it'") }
         }
@@ -220,7 +250,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         if (entity is Mannequin) {
             runCatching { entity.profile = profile(npc) }.onFailure { plugin.logger.warning("NPC '${npc.id}': bad skin '${npc.skin}': ${it.message}") }
             runCatching { entity.isImmovable = true }
-            runCatching { entity.description = npc.description?.let(::parse) }
+            runCatching { entity.description = line(npc) }
         }
     }
 
@@ -323,6 +353,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             if (id in view.shown || !near(npc) || !player.isChunkSent(npc.chunkKey)) continue
             npc.show(player)
             view.shown[id] = npc
+            view.lines[id] = -1 // it may have changed while it was being sent
             view.glowing.remove(id)
         }
 
@@ -342,6 +373,8 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         if (pulse) view.ready = if (readyGlow) quests.ready(player) else emptySet()
         val bedrock = Bedrock.isBedrock(player)
         for ((id, npc) in view.shown) {
+            val lineVersion = npc.lineVersion
+            if (npc.spec.server != null && view.lines.put(id, lineVersion) != lineVersion) npc.sendLine(player)
             val quest = npc.spec.quest
             val questReady = quest != null && quest.lowercase() in view.ready
             val wantGlow = questReady && !npc.spec.glowing
@@ -451,6 +484,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             when {
                 npc.dialog != null -> listOf("dialog ${npc.dialog}")
                 npc.quest != null -> listOf("quest")
+                npc.server != null -> listOf("server ${npc.server}")
                 else -> emptyList()
             }
         }
@@ -482,6 +516,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "glow-color" -> NamedTextColor.NAMES.keys().toList()
             "dialog" -> dialogs.ids().toList() + "none"
             "quest" -> quests.questlines() + "none"
+            "server" -> network?.servers()?.keys.orEmpty().sorted() + "none"
             "show-name", "look-at-players", "glowing", "collidable", "slim" -> listOf("true", "false")
             "skin" -> skins.files() + Bukkit.getOnlinePlayers().map { it.name } + "none"
             "permission", "description" -> listOf("none")
@@ -618,6 +653,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         sender.sendMessage(Msg.text("admin.npcs.title", "count" to npcs.size, tone = Msg.Tone.INFO))
         npcs.values.sortedBy { it.id }.forEach { n ->
             val does = listOfNotNull(n.dialog?.let { t("admin.npcs.does-dialog", "dialog" to it) }, n.quest?.let { t("admin.npcs.does-quest", "quest" to it) },
+                n.server?.let { t("admin.npcs.does-server", "server" to it) },
                 n.actions.size.takeIf { it > 0 }?.let { t("admin.npcs.does-actions", "count" to it) }).joinToString(", ").ifEmpty { t("admin.npcs.does-nothing") }
             val where = if (n.placed) "${n.world} ${n.x.toInt()} ${n.y.toInt()} ${n.z.toInt()}" else t("admin.npcs.not-placed")
             val viewers = views.values.count { n.id in it.shown }
@@ -648,11 +684,19 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "glowing" to "${n.glowing}${n.glowColor?.let { " ($it)" } ?: ""}", "scale" to "${n.scale}",
             "pose" to (n.pose?.name?.lowercase() ?: t("admin.npcs.pose-standing")), "collidable" to "${n.collidable}",
             "equipment" to n.equipment.entries.joinToString { (slot, item) -> "${NpcStore.slotName(slot)}: ${item.type.name.lowercase()}" }.ifEmpty { none },
-            "dialog" to (n.dialog ?: none), "quest" to (n.quest ?: none),
+            "dialog" to (n.dialog ?: none), "quest" to (n.quest ?: none), "server" to (n.server?.let(::serverInfo) ?: none),
             "actions" to if (n.actions.isEmpty()) t("admin.npcs.info-no-actions") else n.actions.joinToString(" | "),
             "cooldown" to "${n.cooldownMs / 1000.0}s", "permission" to (n.permission ?: none),
         ).forEach { (k, v) -> sender.sendMessage(Msg.detail("$k: $v")) }
         return 1
+    }
+
+    /** "smp (7 online)", "smp (in maintenance)", or why there's no status. */
+    private fun serverInfo(server: String): String {
+        val now = network ?: return t("admin.npcs.server-not-heard", "server" to server)
+        val status = now.server(server) ?: return t("admin.npcs.server-unknown", "server" to server)
+        return if (status.maintenance) t("admin.npcs.server-maintenance", "server" to server)
+            else t("admin.npcs.server-online", "server" to server, "count" to status.players)
     }
 
     private fun moveHere(sender: CommandSender, id: String): Int {
@@ -709,6 +753,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 "quest" -> n.copy(quest = if (none) null else value).also {
                     if (!none && quests.available && quests.questlines().none { q -> q.equals(value, true) }) sender.reply("admin.npcs.note-no-questline", "quest" to value)
                 }
+                "server" -> n.copy(server = if (none) null else value)
                 "cooldown" -> n.copy(cooldownMs = (value.removeSuffix("s").toDouble() * 1000).toLong().coerceAtLeast(0))
                 "permission" -> n.copy(permission = if (none) null else value)
                 else -> { sender.reply("admin.npcs.unknown-option", "option" to option, "options" to OPTIONS.keys.joinToString(", ")); return 0 }
@@ -753,7 +798,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val n = find(sender, id) ?: return 0
         sender.sendMessage(Msg.text("admin.npcs.actions-title", "npc" to n.id, tone = Msg.Tone.INFO))
         if (n.actions.isEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.actions-none", "opens" to (n.dialog?.let { t("admin.npcs.does-dialog", "dialog" to it) }
-            ?: n.quest?.let { t("admin.npcs.does-quest", "quest" to it) } ?: t("admin.events.nothing"))))
+            ?: n.quest?.let { t("admin.npcs.does-quest", "quest" to it) } ?: n.server?.let { t("admin.npcs.does-server", "server" to it) } ?: t("admin.events.nothing"))))
         n.actions.forEachIndexed { i, a -> sender.sendMessage(Msg.detail("${i + 1}. $a")) }
         sender.sendMessage(Msg.commandText("/npc action ${n.id} add <action>", "admin.npcs.actions-add", fill = "/npc action ${n.id} add"))
         return 1
@@ -909,7 +954,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         private val OPTIONS = linkedMapOf(
             "name" to "", "skin" to "", "slim" to "", "type" to "", "show-name" to "", "description" to "",
             "look-at-players" to "", "look-distance" to "", "glowing" to "", "glow-color" to "", "scale" to "",
-            "pose" to "", "collidable" to "", "dialog" to "", "quest" to "", "cooldown" to "", "permission" to "",
+            "pose" to "", "collidable" to "", "dialog" to "", "quest" to "", "server" to "", "cooldown" to "", "permission" to "",
         )
 
         internal fun formatTextureSkin(value: String?, signature: String?): String? {

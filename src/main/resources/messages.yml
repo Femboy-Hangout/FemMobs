@@ -113,6 +113,11 @@ stacking:
   # A player tried to use a name tag on a stack. "" turns it off (it's still refused).
   rename-refused: "You can't name a stack of mobs. Kill it down to one first."
 
+# The line under an NPC that leads to a server (/npc set <id> server <name>). <server>, <count>.
+npc-server:
+  online: "<#B5EAD7>● ᴏɴʟɪɴᴇ: <#FFF1C5><count> ᴘʟᴀʏᴇʀꜱ"
+  maintenance: "<#FFB7B2>● ᴍᴀɪɴᴛᴇɴᴀɴᴄᴇ"
+
 # NPC conversations (dialogs/). How they look is set under dialogs: in config.yml.
 dialogs:
   # A 'quest' button when FemQuests isn't there.
@@ -842,6 +847,11 @@ admin:
     none: "No NPCs yet. Make one with <command>."
     does-dialog: "dialog <dialog>"
     does-quest: "quest <quest>"
+    does-server: "server <server>"
+    server-online: "<server> (<count> online)"
+    server-maintenance: "<server> (in maintenance)"
+    server-not-heard: "<server> (nothing heard from FemMobs on the proxy yet)"
+    server-unknown: "<server> (the proxy has no server with that name)"
     does-actions: "<count> action(s)"
     does-nothing: "does nothing yet"
     not-placed: "not placed"
@@ -976,6 +986,9 @@ admin:
       description: "Line under the name"
       description-hover: "Type the small line under a mannequin's name"
       description-clear-hover: "No line under the name"
+      server: "Leads to server"
+      server-hover: "Type a server's name on the proxy: a click goes there, and its player count or maintenance shows under the name"
+      server-clear-hover: "Doesn't lead to a server"
       collidable: "Solid"
       collidable-hover: "Players bump into it instead of walking through"
       cooldown: "Click cooldown"

@@ -189,6 +189,9 @@ class NpcMenu(
             join(label(t("admin.npcs.menu.description")), Component.text(n.description ?: t("admin.bedrock.none"), NamedTextColor.AQUA),
                 button(t("admin.npcs.menu.change"), "$set description ", t("admin.npcs.menu.description-hover"), suggest = true),
                 button(t("admin.traders.clear"), "$set description none", t("admin.npcs.menu.description-clear-hover"))),
+            join(label(t("admin.npcs.menu.server")), Component.text(n.server ?: t("admin.bedrock.none"), NamedTextColor.AQUA),
+                button(t("admin.npcs.menu.change"), "$set server ", t("admin.npcs.menu.server-hover"), suggest = true),
+                button(t("admin.traders.clear"), "$set server none", t("admin.npcs.menu.server-clear-hover"))),
             join(label(t("admin.npcs.menu.collidable")), onOff(n.collidable), button(t("admin.traders.toggle"), "$set collidable ${!n.collidable}", t("admin.npcs.menu.collidable-hover"))),
             join(listOf(label(t("admin.npcs.menu.cooldown")), Component.text("${n.cooldownMs / 1000.0}s", NamedTextColor.AQUA)) +
                 listOf(0.5, 1.0, 3.0, 10.0).map { s -> option("${trim(s)}s", n.cooldownMs == (s * 1000).toLong(), "$set cooldown $s", "${trim(s)}s") }),
@@ -223,6 +226,7 @@ class NpcMenu(
         n.dialog != null && n.quest != null -> t("admin.npcs.menu.does-dialog-quest", "dialog" to n.dialog, "quest" to n.quest)
         n.dialog != null -> t("admin.npcs.does-dialog", "dialog" to n.dialog)
         n.quest != null -> t("admin.npcs.does-quest", "quest" to n.quest)
+        n.server != null -> t("admin.npcs.does-server", "server" to n.server)
         else -> t("admin.npcs.does-nothing")
     }
 

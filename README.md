@@ -46,7 +46,8 @@ FemMobs doesn't roll loot itself. [FemItems](https://github.com/Femboy-Hangout/F
    /lp group admins permission set femmobs.admin true
    ```
 
-5. Optional: install [FemItems](https://github.com/Femboy-Hangout/FemItems) for boss loot and custom mob looks, [FemQuests](https://github.com/Femboy-Hangout/FemQuests) for quest-giving NPCs, and **Geyser-Spigot** and/or **Floodgate** for Bedrock player forms and NPC cues.
+5. Optional: on a Velocity network, put the same jar on the proxy as well, for NPCs that show another server's player count or maintenance ([NPCs that lead to a server](docs/npcs-and-dialogs.md#npcs-that-lead-to-a-server)).
+6. Optional: install [FemItems](https://github.com/Femboy-Hangout/FemItems) for boss loot and custom mob looks, [FemQuests](https://github.com/Femboy-Hangout/FemQuests) for quest-giving NPCs, and **Geyser-Spigot** and/or **Floodgate** for Bedrock player forms and NPC cues.
 
 After editing a file, run `/femmobs reload`. It stops running events first. If the new config has an error, the old one stays active and the error is shown.
 

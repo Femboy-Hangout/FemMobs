@@ -60,6 +60,23 @@ class PacketNpc private constructor(val spec: NpcSpec, private val entity: Entit
 
     fun hide(player: Player) = send(player, ClientboundRemoveEntitiesPacket(entity.id))
 
+    /** Goes up with every [describe], so each player's view knows when to send the new line. */
+    @Volatile var lineVersion = 0
+        private set
+
+    /** Changes the small line under the name (mannequins only). [sendLine] shows it to a player who has the NPC already. */
+    @Synchronized
+    fun describe(line: net.kyori.adventure.text.Component?) {
+        (entity.bukkitEntity as? org.bukkit.entity.Mannequin)?.description = line
+        lineVersion++
+    }
+
+    /** Everything but the flags, which hold this player's own glow. */
+    fun sendLine(player: Player) {
+        val data = entity.entityData.nonDefaultValues?.filter { it.id != FLAGS }.orEmpty()
+        if (data.isNotEmpty()) send(player, ClientboundSetEntityDataPacket(entity.id, data))
+    }
+
     /** Makes the NPC glow (or stop) for this player only, keeping its other flags. Its team decides the color. */
     fun glow(player: Player, on: Boolean) {
         val flags = (entity.entityData.nonDefaultValues?.firstOrNull { it.id == FLAGS }?.value as? Byte ?: 0).toInt()

@@ -1,0 +1,8 @@
+{
+  "id": "femmobs",
+  "name": "FemMobs",
+  "version": "${version}",
+  "description": "Player counts and maintenance for FemMobs NPCs that lead to a server.",
+  "main": "dev.femmobs.proxy.FemMobsProxy",
+  "dependencies": [{ "id": "maintenance", "optional": true }]
+}

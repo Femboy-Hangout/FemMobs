@@ -43,8 +43,19 @@ NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-
 | `collidable` | players bump into it | `false` |
 | `dialog` | the dialog a right-click opens | none |
 | `quest` | the FemQuests questline this NPC gives out | none |
+| `server` | a server's name on the proxy: a right-click goes there, and its player count or "maintenance" shows under the name (see [NPCs that lead to a server](#npcs-that-lead-to-a-server)) | none |
 | `cooldown` | seconds between clicks per player | `1` |
 | `permission` | only players with this permission can use the NPC | none |
+
+## NPCs that lead to a server
+
+`/npc set <id> server smp` makes an NPC for a hub: a right-click sends the player to `smp`, and the small line under the name shows how many players are on it, or that it's in maintenance.
+
+- Put the same FemMobs jar in the **Velocity** proxy's `plugins/` too and restart the proxy. There it only sends the player counts and what the [Maintenance](https://hangar.papermc.io/kennytv/Maintenance) plugin has in maintenance, every 2 seconds. Without Maintenance the NPCs just show the player counts.
+- Use the server's name from `velocity.toml`. `/npc info <id>` shows what the proxy says about it, or that nothing was heard.
+- The line replaces `description`; until the proxy has been heard, the NPC shows its `description`. The news travels through a player's connection, so that lasts about 2 seconds after the first player joins.
+- Maintenance for the whole network counts for every server.
+- The texts are `npc-server:` in `messages.yml`. Only mannequins can show the line; other types still send the player.
 
 ## Skins from images
 
@@ -52,7 +63,7 @@ NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-
 
 ## What a right-click does
 
- If the NPC has actions, they run in order. Without actions it opens its `dialog`, or else its `quest`. Each click also counts for FemQuests `talk` objectives under the NPC's id, its plain name and its questline.
+ If the NPC has actions, they run in order. Without actions it opens its `dialog`, or else its `quest`, or else sends the player to its `server`. Each click also counts for FemQuests `talk` objectives under the NPC's id, its plain name and its questline.
 
 Actions run on a right-click (`/npc action <id> add <action>`) and from dialog buttons; the list is under [Actions](#actions).
 
@@ -63,7 +74,7 @@ Actions run on a right-click (`/npc action <id> add <action>`) and from dialog b
 - **Look:** name, skin (yours, a player's, an image URL, a file from `skins/`, or the default), slim arms, type, size, pose.
 - **Gear:** hold an item and click `[Use hand]` for each slot (an empty hand clears it).
 - **On click:** the FemQuests questline, the dialog (or `[New dialog]`, which makes one with `/dialog create` and gives it to the NPC), and click actions (message, command, console command, sound).
-- **Extras:** glowing and its color, looking at players, name tag, the line under the name, solid, click cooldown, permission.
+- **Extras:** glowing and its color, looking at players, name tag, the line under the name, the server it leads to, solid, click cooldown, permission.
 - **Done:** a summary, plus move here, teleport, copy, all settings, remove.
 
 The menu keeps no draft: each button runs the matching `/npc set`, `/npc equip` or `/npc action` command, which saves the NPC right away, and the menu is drawn again. So everything it does can be typed too, and closing it loses nothing. Buttons for things you type (a name, a skin, a message) fill the command into chat for you to finish. Bedrock chat can't click, so Bedrock admins use the commands.

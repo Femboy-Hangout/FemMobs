@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "dev.femmobs"
-version = "2.7.1"
+version = "2.8.0"
 
 repositories {
     mavenCentral()
@@ -18,7 +18,13 @@ repositories {
     maven("https://repo.onarandombox.com/multiverse-releases")
 }
 
+// FemMobs on a Velocity proxy: its own source set, so Velocity's and Paper's libraries don't mix.
+val proxy = sourceSets.create("proxy")
+
 dependencies {
+    // Ends up in the jar, so the same jar runs on the servers and the proxy.
+    implementation(proxy.output)
+    "proxyCompileOnly"("com.velocitypowered:velocity-api:4.4.1")
     implementation(kotlin("stdlib"))
     // The dev bundle brings paper-api too. Built against the oldest supported Paper (26.3); check a newer one with
     // -PpaperBuild=26.4.1.build.83-alpha (the jar must keep working on both).
@@ -37,6 +43,13 @@ kotlin { jvmToolchain(25) }
 
 tasks.test { useJUnitPlatform() }
 
+tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
+
+tasks.named<ProcessResources>("processProxyResources") {
+    inputs.property("version", project.version)
+    filesMatching("velocity-plugin.json") { expand("version" to project.version) }
+}
+
 tasks.processResources {
     // Without this, a version bump alone keeps the old paper-plugin.yml (the task looks up to date).
     inputs.property("version", project.version)
@@ -44,6 +57,6 @@ tasks.processResources {
 }
 
 tasks.jar {
-    from(configurations.runtimeClasspath.map { files -> files.map { if (it.isDirectory) it else zipTree(it) } })
+    from(configurations.runtimeClasspath.map { files -> files.filter { it.exists() }.map { if (it.isDirectory) it else zipTree(it) } })
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
