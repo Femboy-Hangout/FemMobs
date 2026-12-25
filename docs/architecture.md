@@ -19,7 +19,8 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + mobs/ + events
    ├─ SpawnerFeature    Spawners.kt       FemItems' mob spawners spawn FemMobs mobs
    ├─ TraderFeature     TraderFeature.kt  /villager builder (Trader.kt: data and traders.yml)
    ├─ NpcFeature        NpcFeature.kt     packet NPCs (Npc.kt: data and npcs.yml; NpcPackets.kt: the packet entity;
-   │                                       Skins.kt: MineSkin uploads), QuestBridge to FemQuests, Bedrock ready cues
+   │                                       Skins.kt: MineSkin uploads; NpcDebug.kt: what
+   │                                       /npc debug reports), QuestBridge to FemQuests, Bedrock ready cues
    ├─ InstanceFeature   Instances.kt      arenas, dungeons and mazes in temporary worlds (InstanceLayouts.kt: the
    │                                       generators; MultiverseWorlds.kt: optional Multiverse-Core worlds)
    ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags

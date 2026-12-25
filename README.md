@@ -95,7 +95,7 @@ Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`
 | `/structure [list]`, `/structure toggle [type]`, `/structure reset` | `femmobs.admin` | Structure respawns: status, on/off, reset the one you're in. |
 | `/stacking [toggle]` | `femmobs.admin` | Mob stacking status, or on/off. |
 | `/villager ...` | `femmobs.admin` | Custom traders: `create`, `edit`, `spawn`, `apply`, `list`, `delete`. |
-| `/npc ...` | `femmobs.admin` | NPCs: `create`, `edit` (the chat menu), `set`, `equip`, `action`, `movehere`, `tp`, `copy`, `info`, `list`, `remove`, `import quests`, `skins`. |
+| `/npc ...` | `femmobs.admin` | NPCs: `create`, `edit` (the chat menu), `set`, `equip`, `action`, `movehere`, `tp`, `copy`, `info`, `list`, `remove`, `import quests`, `skins`, `debug [player]` (why someone can't see an NPC). |
 | `/dialog ...` | `femmobs.admin` | Dialogs: `list`, `open <dialog> [player]`, `memory <player>`, `import`; made with commands: `create`, `edit`, `line`, `button`, `title`, `style`, `then`, `delete`. |
 | `/femmobs reload` | `femmobs.admin` | Stops events, then reloads `config.yml`, `messages.yml`, `mobs/`, `events/`, `instances.yml`, `traders.yml`, `npcs.yml` and `dialogs/`. |
 
@@ -134,5 +134,5 @@ The console can run every command.
 | A boss dropped nothing | FemItems rolls the drops. Check FemItems' `mobs:` rule for the boss's tag (`forsaken.<profile>`) and use `/femitems debug`. The console logs `Boss loot: ... -> <player>` for each handout. |
 | Mobs look like purple-black cubes | `mob-looks.enabled` is on but the FemItems pack with the `femmobs:` content isn't live yet. Set it to `false` until it is. |
 | Event mobs left over after a restart | They're removed when their chunk loads. `/femmobs cleanup` removes the ones near players right away. |
-| An NPC isn't showing | `/npc list`: `[not placed]` means it has no location yet. Stand where it should be and run `/npc movehere <id>`. |
+| An NPC isn't showing | `/npc list`: `[not placed]` means it has no location yet. Stand where it should be and run `/npc movehere <id>`. Otherwise stand there and run `/npc debug`: it says why each NPC close by isn't shown, and points out an NPC saved in another world at the same spot. |
 | `/femmobs reload` fails | The old config stays active. The reply says what's wrong. |

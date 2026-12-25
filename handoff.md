@@ -194,7 +194,7 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Build stays on Gradle: Maven was looked at, but Paper's server classes (`NpcPackets.kt`) come from paperweight-userdev, which is Gradle-only.
 - Tested: build and unit tests, against Paper 26.3 and 26.4.1 build 83.
 - Live (2026-12-24): 2.6.22 in `plugins/` on fem-smp (2.6.21 kept as `FemMobs-2.6.21.jar.old`), loaded with a full restart: no FemMobs warnings or errors, on Paper 26.3 build 277 and then 278. Released from `main` and merged into `next`.
-- The bus driver was missing after that restart for another reason: `npcs.yml` had him in `world` instead of `spawn` (same coordinates). `/npc movehere bus_driver` put him back. `/npc debug` only lists NPCs in the player's own world, so an NPC missing from it may be saved in the wrong world.
+- The bus driver was missing after that restart for another reason: `npcs.yml` had him in `world` instead of `spawn` (same coordinates). `/npc movehere bus_driver` put him back. `/npc debug` only listed NPCs in the player's own world (2.8.1 also points out an NPC saved in another world at the same spot).
 - Open: the fix itself hasn't been checked with a real player, Java or Bedrock (walk away until the chunk unloads, have someone edit the NPC, come back). If one still goes missing, run `/npc debug <player>` and look for "Duplicate entity UUID" in that player's client log.
 
 ### 2.7.0 (2026-12-23): base for mob spawners
@@ -214,6 +214,13 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - The line changes in place (`PacketNpc.describe` / `sendLine`), without respawning the NPC.
 - Tested: build and unit tests (Paper 26.3 dev bundle); on a throwaway Paper 26.3 server with a fake player sending the proxy's messages itself: description until the first message, count, new count, maintenance, a garbage message, the click (Connect), a reload, and clearing the option. The proxy half on Velocity 4.4.2-SNAPSHOT build 2 with Maintenance 5.1.1: counts, maintenance on and off for one server, the click (refused by Maintenance, then let through), and a client's own fake status being dropped. Not run on Folia or 26.4.
 - Open: nobody has seen the line in a real game yet. When the hub moves over: jar on the hub and the proxy, proxy restart, then remove FemStatus from both and the old hologram.
+
+### 2.8.1 (2026-12-25): /npc debug says what's wrong
+- `/npc debug` didn't help with the bus driver who went missing on 12-24: he was saved in `world` instead of `spawn`, and the command only listed NPCs in the player's own world, so it said "No NPCs within 64 blocks" and nothing more.
+- Now (`NpcDebug.kt`, the pure `diagnoseNpcs`; `NpcFeature.debug` prints it): each NPC close by gets a reason in words (shown, older copy, no view, too far, chunk not sent, waiting after a teleport/respawn, or should show any moment). It also lists NPCs saved at about the same x/z in another world (with a clickable `/npc movehere`), NPCs in a world that isn't loaded, ones saved here that couldn't be built, and the nearest NPC in the world when nothing is close. `/npc debug` with no name checks yourself (the console gets told to name someone). Texts are `admin.npcs.debug-*` in messages.yml; `debug-none-near` became `debug-nearest` / `debug-none-in-world`.
+- Tested: `NpcDebugTest` (5 cases, including the wrong-world case), MessageKeysTest; headless boot on Paper 26.3 build 264 with the test server's configs: enabled cleanly, console `/npc debug` and `/npc debug <offline name>` answer, help shows `[player]`. Not seen in a client (the player lines need someone online).
+- Also checked: scheduled invasions on live have all run out of time since 12-22 with every mob "wasn't loaded". On the test server an invasion's 8 mobs were all there once their chunks were loaded 35 s later, so the mobs don't vanish: they wait in unloaded chunks 200-500 blocks from 0,0 and nobody goes there in the 10 minutes. Boss arenas have a [Join] button and get cleared. Open: a way to get players to invasions (a join/teleport button, spots near online players, or longer events).
+- Spawners (2.7.x) stay staff-only: they only come from `/femitems spawner` (`femitems.give`, op), and FemMobs does nothing to a spawner without FemItems' mob id on it.
 
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).

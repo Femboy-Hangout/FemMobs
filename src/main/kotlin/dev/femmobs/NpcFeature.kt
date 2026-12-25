@@ -12,6 +12,7 @@ import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.datacomponent.item.ResolvableProfile
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
@@ -574,7 +575,12 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 }))
             .then(Commands.literal("clear").executes { ctx -> editActions(ctx.sender, ctx.str("id")) { emptyList() } })))
         .then(Commands.literal("skins").executes { ctx -> listSkins(ctx.sender) })
-        .then(Commands.literal("debug").then(Commands.argument("player", StringArgumentType.string())
+        .then(Commands.literal("debug")
+            .executes { ctx ->
+                val self = ctx.sender as? Player
+                if (self == null) { ctx.sender.reply("admin.npcs.debug-who", "command" to "/npc debug <player>"); 0 } else debug(ctx.sender, self.name)
+            }
+            .then(Commands.argument("player", StringArgumentType.string())
             .suggests { _, b ->
                 Bukkit.getOnlinePlayers().map { it.name }.filter { it.lowercase().startsWith(b.remainingLowerCase.removePrefix("\"")) }
                     .forEach { b.suggest(StringArgumentType.escapeIfRequired(it)) }
@@ -600,7 +606,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "/npc remove <id>" to "admin.npcs.help-remove",
             "/npc import quests [here]" to "admin.npcs.help-import",
             "/npc skins" to "admin.npcs.help-skins",
-            "/npc debug <player>" to "admin.npcs.help-debug",
+            "/npc debug [player]" to "admin.npcs.help-debug",
         ).forEach { (c, key) -> sender.sendMessage(Msg.commandText(c, key)) }
         if (!quests.available) sender.sendMessage(Msg.detailText("admin.npcs.no-femquests-help"))
     }
@@ -897,33 +903,53 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         return generateSequence(2) { it + 1 }.map { "${base}_$it" }.first { it !in taken }
     }
 
-    /** What the server thinks [name] has on screen: for working out why someone can't see an NPC. */
+    /** Why [name] can or can't see the NPCs around them, and saved NPCs nobody can see (wrong world, not built). */
     private fun debug(sender: CommandSender, name: String): Int {
         val player = Bukkit.getPlayerExact(name) ?: Bukkit.getOnlinePlayers().firstOrNull { it.name.equals(name, true) }
             ?: run { sender.reply("admin.npcs.not-online", "player" to name); return 0 }
         val view = views[player.uniqueId]
         val loc = player.location
+        val now = System.currentTimeMillis()
         sender.sendMessage(Msg.text("admin.npcs.debug-title", "player" to player.name, tone = Msg.Tone.INFO))
         sender.sendMessage(Msg.detailText("admin.npcs.debug-client", "client" to Bedrock.describe(player)))
         if (view == null) sender.sendMessage(Msg.detailText("admin.npcs.debug-no-view"))
-        else {
-            val now = System.currentTimeMillis()
-            sender.sendMessage(Msg.detail("view: ${if (view.task?.isCancelled == true) "STOPPED" else "running"}, showing ${view.shown.size}, " +
-                "waiting ${((view.waitUntil - now).coerceAtLeast(0)) / 1000.0}s, reset ${view.reset}, resend ${view.resend}, next resend in ${((view.refreshAt - now).coerceAtLeast(0)) / 1000}s"))
-        }
+        else sender.sendMessage(Msg.detail("view: ${if (view.task?.isCancelled == true) "STOPPED" else "running"}, showing ${view.shown.size}, " +
+            "waiting ${((view.waitUntil - now).coerceAtLeast(0)) / 1000.0}s, reset ${view.reset}, resend ${view.resend}, next resend in ${((view.refreshAt - now).coerceAtLeast(0)) / 1000}s"))
         sender.sendMessage(Msg.detail("at ${loc.world.name} ${loc.blockX} ${loc.blockY} ${loc.blockZ}"))
-        val near = built.entries.filter { (_, n) -> n.world == loc.world.name }
-            .map { (id, n) -> Triple(id, n, Math.sqrt((n.x - loc.x) * (n.x - loc.x) + (n.y - loc.y) * (n.y - loc.y) + (n.z - loc.z) * (n.z - loc.z))) }
-            .filter { it.third <= VIEW_DISTANCE + 16 }.sortedBy { it.third }
-        if (near.isEmpty()) sender.sendMessage(Msg.detailText("admin.npcs.debug-none-near", "radius" to (VIEW_DISTANCE + 16).toInt()))
-        near.forEach { (id, n, distance) ->
-            val shown = view?.shown?.get(id)
-            val state = when {
-                shown == null -> "not shown"
-                shown !== n -> "shown (an older copy)"
-                else -> "shown"
-            }
-            sender.sendMessage(Msg.detail("$id: ${"%.1f".format(distance)} blocks, $state, chunk ${if (player.isChunkSent(n.chunkKey)) "sent" else "NOT sent"}"))
+        val points = npcs.values.map { n ->
+            NpcPoint(n.id, n.world, n.x, n.y, n.z, n.placed, n.placed && Bukkit.getWorld(n.world) != null, built[n.id] != null)
+        }
+        val findings = diagnoseNpcs(loc.world.name, loc.x, loc.y, loc.z, VIEW_DISTANCE, points,
+            hasView = view != null && view.task?.isCancelled != true,
+            waiting = view != null && (now < view.waitUntil || view.reset || view.resend),
+            shown = { id ->
+                val s = view?.shown?.get(id)
+                when { s == null -> NpcShown.NO; s === built[id] -> NpcShown.YES; else -> NpcShown.OLD_COPY }
+            },
+            chunkSent = { id -> built[id]?.let { player.isChunkSent(it.chunkKey) } == true })
+        val radius = (VIEW_DISTANCE + 16).toInt()
+        fun blocks(d: Double) = "%.1f".format(d)
+        fun moveHere(id: String) = Component.text("/npc movehere $id", NamedTextColor.YELLOW)
+            .clickEvent(ClickEvent.suggestCommand("/npc movehere $id"))
+        findings.forEach { f ->
+            sender.sendMessage(when (f) {
+                is NpcFinding.Near -> Msg.detailText("admin.npcs.debug-near", "npc" to f.id, "distance" to blocks(f.distance),
+                    "state" to Texts.parse(when (f.state) {
+                        NpcNearState.SHOWN -> "admin.npcs.debug-state-shown"
+                        NpcNearState.OLD_COPY -> "admin.npcs.debug-state-old-copy"
+                        NpcNearState.NO_VIEW -> "admin.npcs.debug-state-no-view"
+                        NpcNearState.TOO_FAR -> "admin.npcs.debug-state-too-far"
+                        NpcNearState.CHUNK_NOT_SENT -> "admin.npcs.debug-state-chunk"
+                        NpcNearState.WAITING -> "admin.npcs.debug-state-waiting"
+                        NpcNearState.PENDING -> "admin.npcs.debug-state-pending"
+                    }, "view" to VIEW_DISTANCE.toInt()))
+                is NpcFinding.NotBuilt -> Msg.detailText("admin.npcs.debug-not-built", "npc" to f.id, "distance" to blocks(f.distance))
+                is NpcFinding.OtherWorld -> Msg.detailText("admin.npcs.debug-other-world", "npc" to f.id, "world" to f.world,
+                    "here" to loc.world.name, "command" to moveHere(f.id))
+                is NpcFinding.WorldMissing -> Msg.detailText("admin.npcs.debug-world-missing", "npc" to f.id, "world" to f.world)
+                is NpcFinding.Nearest -> Msg.detailText("admin.npcs.debug-nearest", "radius" to radius, "npc" to f.id, "distance" to blocks(f.distance))
+                NpcFinding.NoneInWorld -> Msg.detailText("admin.npcs.debug-none-in-world", "radius" to radius)
+            })
         }
         return 1
     }
