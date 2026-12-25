@@ -222,6 +222,12 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Also checked: scheduled invasions on live have all run out of time since 12-22 with every mob "wasn't loaded". On the test server (26.3 and 26.4.1) an invasion's 8 mobs were all there once their chunks were loaded 35 s later, so the mobs don't vanish: they wait in unloaded chunks 200-500 blocks from 0,0 and nobody goes there in the 10 minutes. Boss arenas have a [Join] button and get cleared. Open: a way to get players to invasions (a join/teleport button, spots near online players, or longer events).
 - Spawners (2.7.x) stay staff-only: they only come from `/femitems spawner` (`femitems.give`, op), and FemMobs does nothing to a spawner without FemItems' mob id on it.
 
+### 2.8.2 (2026-12-25): arena buttons for Bedrock players
+- Bedrock players can't click chat. The player who opens an arena now gets a form (Start now / Wait for others); closing it or picking wait lets the timer run. Everyone else's [Join] line ends in "type /instance join" (no number needed: it joins the open run, or shows a form when several are open). Scheduled boss arenas use the same line.
+- The hint and form texts are in messages.yml (`instances.bedrock-join-hint`, `bedrock-start-hint`, `start-form-title/-text/-start/-wait`). Servers that don't have them get the bundled defaults, so no config change is needed.
+- Every other chat click in FemMobs, FemQuests and FemItems already had a form (dialogs, quests, difficulty pick, /instance join with several runs).
+- Tested: build and unit tests; boot on Paper 26.4.1 build 90 with the test server configs (enabled cleanly, `/femmobs reload` fine). The test server has no Geyser or Floodgate, so the form itself hasn't been seen on a Bedrock client yet.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

@@ -144,6 +144,15 @@ instances:
   # To the player who opened it (instead of the [Join] line), followed by the start-button.
   lobby-leader: "<gray>Opening <white><type></white> (<difficulty>): others nearby can join for <white><seconds>s</white>.</gray>"
   start-button: "<green><bold>[Start now]</bold></green>"
+  # Bedrock players can't click chat. They get these after lobby-open / scheduled-open and lobby-leader instead of
+  # the buttons. /instance join with no number joins the open run (or shows a form when there are several).
+  bedrock-join-hint: "<gray>(type <white>/instance join</white>)</gray>"
+  bedrock-start-hint: "<gray>(or type <white>/instance go <id></white> to start now)</gray>"
+  # The form a Bedrock leader gets when their run opens. Closing it or picking wait just lets the timer run.
+  start-form-title: "<type>"
+  start-form-text: "Others nearby can join for <seconds>s. Start now, or wait for them?"
+  start-form-start: "Start now"
+  start-form-wait: "Wait for others"
   # The boss bar counting down to the teleport, for everyone who'll go in. <seconds>.
   lobby-bar: "<gold>⚔ <type></gold> <gray>(</gray><difficulty><gray>) · teleporting in</gray> <white><seconds>s</white>"
   joined: "<gray>You'll go into <white><type></white> in <white><seconds>s</white>.</gray>"
