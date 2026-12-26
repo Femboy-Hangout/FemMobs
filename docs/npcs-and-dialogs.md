@@ -46,6 +46,15 @@ NPCs are saved in `plugins/FemMobs/npcs.yml`. Like FancyNpcs, they are **packet-
 | `server` | a server's name on the proxy: a right-click goes there, and its player count or "maintenance" shows under the name (see [NPCs that lead to a server](#npcs-that-lead-to-a-server)) | none |
 | `cooldown` | seconds between clicks per player | `1` |
 | `permission` | only players with this permission can use the NPC | none |
+| `protect` | nobody can change blocks this close to it (0 to 32 blocks, `off`, or `default`) | `npcs.protect-radius` for NPCs with a `quest`, else off |
+
+## Protected spots
+
+Blocks around every NPC with a `quest` are protected: 5 blocks in every direction, up and down too (`npcs.protect-radius` in `config.yml`, 0 turns it off). The spot belongs to the NPC, so it moves with `/npc movehere` and goes away with `/npc remove`. `/npc set <id> protect <blocks>` gives one NPC its own size, also one without a quest.
+
+Players can't break or place blocks there, empty or fill buckets, light fires, trample crops, or hang and break paintings and item frames. Explosions, fire, pistons, endermen, falling blocks, trees and water or lava from outside can't change it either. Doors, chests and buttons still work, and so does fighting. Admins (`femmobs.admin`) can build there in creative. Hostile mobs don't spawn there naturally (`npcs.protect-from-mobs`), but can walk in.
+
+Players can still claim the land with a claim plugin; the blocks in the spot stay locked for them too.
 
 ## NPCs that lead to a server
 

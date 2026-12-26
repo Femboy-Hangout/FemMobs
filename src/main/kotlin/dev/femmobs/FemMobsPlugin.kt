@@ -187,6 +187,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(stacker, this)
         server.pluginManager.registerEvents(simulation, this)
         server.pluginManager.registerEvents(npcs, this)
+        server.pluginManager.registerEvents(NpcProtection(this) { npcs.zones }, this)
         server.pluginManager.registerEvents(dialogs, this)
         server.pluginManager.registerEvents(instances, this)
         server.pluginManager.registerEvents(bodies, this)
@@ -1038,6 +1039,18 @@ class FemMobsPlugin : JavaPlugin(), Listener {
             config.set("events", null)
             changed = true
             logger.info("Moved $mobs mob profiles to mobs/ and $events events to events/ (config version 41). The old config.yml is saved as ${backup.name}.")
+        }
+        // Version 42: quest NPCs get a protected spot around them.
+        if (oldVersion in 1 until 42) {
+            val bundled = YamlConfiguration()
+            loadBundledConfig(bundled)
+            for (key in listOf("npcs.protect-radius", "npcs.protect-from-mobs")) {
+                if (config.contains(key, true)) continue
+                config.set(key, bundled.get(key))
+                config.setComments(key, bundled.getComments(key))
+                changed = true
+            }
+            logger.info("Config version 42: blocks around quest NPCs are protected (npcs.protect-radius).")
         }
         if (config.getInt("config-version", 0) < CONFIG_VERSION) { config.set("config-version", CONFIG_VERSION); changed = true }
         if (changed) saveConfigFile()
@@ -1909,7 +1922,7 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     internal companion object {
         const val PERMISSION = "femmobs.admin"
-        const val CONFIG_VERSION = 41
+        const val CONFIG_VERSION = 42
         /** Version 41 moved `mobs:` and `events:` out of config.yml into the mobs/ and events/ folders. */
         const val FOLDERS_VERSION = 41
         val BUNDLED_MOB_FILES = listOf("forsaken.yml", "molten.yml", "cosmic.yml", "reaper.yml", "frost.yml", "storm.yml", "venom.yml")

@@ -198,6 +198,9 @@ class NpcMenu(
             join(label(t("admin.npcs.menu.permission")), Component.text(n.permission ?: t("admin.bedrock.none"), NamedTextColor.AQUA),
                 button(t("admin.npcs.menu.change"), "$set permission ", t("admin.npcs.menu.permission-hover"), suggest = true),
                 button(t("admin.traders.clear"), "$set permission none", t("admin.npcs.menu.permission-clear-hover"))),
+            join(listOf(label(t("admin.npcs.menu.protect")), option(t("admin.npcs.menu.protect-default"), n.protect == null, "$set protect default", t("admin.npcs.menu.protect-default-hover"))) +
+                listOf(0, 3, 5, 8).map { r -> option(if (r == 0) t("admin.npcs.protect-off") else "$r", n.protect == r, "$set protect $r",
+                    if (r == 0) t("admin.npcs.protect-off") else t("admin.npcs.protect-blocks", "blocks" to r)) }),
         )
     }
 

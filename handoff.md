@@ -228,6 +228,13 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Every other chat click in FemMobs, FemQuests and FemItems already had a form (dialogs, quests, difficulty pick, /instance join with several runs).
 - Tested: build and unit tests; boot on Paper 26.4.1 build 90 with the test server configs (enabled cleanly, `/femmobs reload` fine). The test server has no Geyser or Floodgate, so the form itself hasn't been seen on a Bedrock client yet.
 
+### 2.9.0 (2026-12-26): protected spots around quest NPCs
+- Blocks within 5 of every NPC with a `quest` can't be changed (a cube, up and down too). `npcs.protect-radius` and `npcs.protect-from-mobs` in config.yml (config version 42 adds them to existing configs), `/npc set <id> protect <blocks|off|default>` and a row in the NPC menu for one NPC. The spot follows the NPC because it's worked out from npcs.yml, nothing extra is saved.
+- `NpcProtection.kt`: `NpcZones` is an immutable snapshot rebuilt whenever `npcs` changes; the listener only cancels, so claim plugins still count. Admins (`femmobs.admin`) can build in creative only.
+- Why: players could dig out or wall in the quest givers. Built for the new map.
+- Tested: `NpcZonesTest`; on a throwaway Paper 26.4.1 build 90 server with real explosions, TNT, water, pistons, falling sand, dispensers and natural spawns at the edge of a zone, each with the same thing outside it as a comparison; break and place as events from a stand-in player; the set/off/default/remove commands, a reload, and the 41 -> 42 config upgrade.
+- Open: not tried by a real player, and not run on Folia. Tilling, bone meal, item frames, fire and endermen are handled but weren't run. Claiming land over a spot is still possible (the blocks stay locked). Plugins that change blocks without firing events aren't stopped.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

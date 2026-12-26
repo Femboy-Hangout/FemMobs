@@ -1,7 +1,7 @@
 # FemMobs settings. The content lives in folders next to this file: mob profiles in mobs/, events in
 # events/, conversations in dialogs/, plus npcs.yml, traders.yml and instances.yml. Replace those to make a
 # different server; this file only holds how things behave. After editing, run /femmobs reload.
-config-version: 41
+config-version: 42
 
 # The world FemMobs uses when nothing else names one: the schedule's and no-spawn zones' default world, where
 # players go back from an instance when their old spot is gone, and so on. "" = the server's first world.
@@ -428,6 +428,12 @@ npcs:
   # Bedrock touch/controller clients often tap (attack) mannequin NPCs instead of right-clicking. When true,
   # left-clicking an NPC also talks to it for Bedrock players; Java players still only interact with right-click.
   bedrock-left-click: true
+  # Nobody can break or place blocks this close to an NPC that gives out a quest (blocks in every direction, up and
+  # down too). Water, lava, fire, pistons and explosions can't change it either. Doors and chests still work, and
+  # admins in creative can build. 0 turns it off. One NPC can differ: /npc set <id> protect <blocks|off|default>
+  protect-radius: 5
+  # Hostile mobs don't spawn naturally in those spots either. They can still walk in.
+  protect-from-mobs: true
   # Optional. Image skins (miner.png) are uploaded to MineSkin once; that works without a key. A free key
   # from https://account.mineskin.org raises the rate limit if you add many skins at once.
   mineskin-api-key: ""

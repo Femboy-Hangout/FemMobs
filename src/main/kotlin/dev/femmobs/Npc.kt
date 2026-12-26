@@ -45,6 +45,8 @@ data class NpcSpec(
     val actions: List<String> = emptyList(),
     val cooldownMs: Long = 1000,
     val permission: String? = null,
+    /** Blocks around it that can't be changed: 0 = none, null = `npcs.protect-radius` when it has a [quest], else none. */
+    val protect: Int? = null,
 ) {
     /** Null while the NPC isn't placed yet (no `location:` in npcs.yml; `/npc movehere` places it). */
     fun location(): Location? = if (!placed) null else Bukkit.getWorld(world)?.let { Location(it, x, y, z, yaw, pitch) }
@@ -103,6 +105,7 @@ class NpcStore(private val file: File, private val logger: Logger) {
             actions = s.getStringList("actions"),
             cooldownMs = (s.getDouble("cooldown-seconds", 1.0) * 1000).toLong(),
             permission = s.getString("permission")?.takeIf { it.isNotBlank() },
+            protect = if (s.contains("protect")) s.getInt("protect").coerceIn(0, NpcZones.MAX_RADIUS) else null,
         )
     }
 
@@ -139,6 +142,7 @@ class NpcStore(private val file: File, private val logger: Logger) {
             if (n.actions.isNotEmpty()) yaml.set("$p.actions", n.actions)
             yaml.set("$p.cooldown-seconds", n.cooldownMs / 1000.0)
             yaml.set("$p.permission", n.permission)
+            yaml.set("$p.protect", n.protect)
         }
         file.parentFile.mkdirs()
         file.writeText(yaml.saveToString())

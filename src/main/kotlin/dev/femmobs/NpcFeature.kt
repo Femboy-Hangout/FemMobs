@@ -55,6 +55,12 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private val saveLock = Any()
 
     @Volatile private var npcs: Map<String, NpcSpec> = emptyMap()
+        set(value) { field = value; zones = NpcZones.of(value.values, protectRadius) }
+    /** `npcs.protect-radius`: the zone of quest NPCs that don't set their own. */
+    @Volatile private var protectRadius = 0
+    /** The protected spots around NPCs, always matching [npcs]. Read by [NpcProtection] from any region's thread. */
+    @Volatile internal var zones: NpcZones = NpcZones.NONE
+        private set
 
     /** NPC id → its packet entity, rebuilt on every change. Players' [View]s notice and resend it. */
     private val built = ConcurrentHashMap<String, PacketNpc>()
@@ -159,6 +165,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         readyColor = plugin.config.getString("npcs.quest-ready-glow-color", "gold")?.lowercase()?.let { NamedTextColor.NAMES.value(it) }
         bedrockReadyParticles = plugin.config.getBoolean("npcs.bedrock-quest-ready-particles", true)
         bedrockLeftClick = plugin.config.getBoolean("npcs.bedrock-left-click", true)
+        protectRadius = plugin.config.getInt("npcs.protect-radius", 5).coerceIn(0, NpcZones.MAX_RADIUS)
         // A new glow color means new teams for the quest NPCs.
         val glowChanged = glowBefore != (readyGlow to readyColor)
         // First start: the server's quest givers (names, skins, items), not placed yet.
@@ -521,6 +528,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "show-name", "look-at-players", "glowing", "collidable", "slim" -> listOf("true", "false")
             "skin" -> skins.files() + Bukkit.getOnlinePlayers().map { it.name } + "none"
             "permission", "description" -> listOf("none")
+            "protect" -> listOf("default", "off", "3", "5", "8")
             else -> emptyList()
         }
         values.filter { it.lowercase().startsWith(b.remainingLowerCase) }.forEach(b::suggest)
@@ -693,6 +701,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "dialog" to (n.dialog ?: none), "quest" to (n.quest ?: none), "server" to (n.server?.let(::serverInfo) ?: none),
             "actions" to if (n.actions.isEmpty()) t("admin.npcs.info-no-actions") else n.actions.joinToString(" | "),
             "cooldown" to "${n.cooldownMs / 1000.0}s", "permission" to (n.permission ?: none),
+            "protect" to protectInfo(n),
         ).forEach { (k, v) -> sender.sendMessage(Msg.detail("$k: $v")) }
         return 1
     }
@@ -703,6 +712,11 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         val status = now.server(server) ?: return t("admin.npcs.server-unknown", "server" to server)
         return if (status.maintenance) t("admin.npcs.server-maintenance", "server" to server)
             else t("admin.npcs.server-online", "server" to server, "count" to status.players)
+    }
+
+    private fun protectInfo(n: NpcSpec): String {
+        val radius = NpcZones.radiusOf(n, protectRadius)
+        return if (radius == 0) t("admin.npcs.protect-off") else t("admin.npcs.protect-blocks", "blocks" to radius)
     }
 
     private fun moveHere(sender: CommandSender, id: String): Int {
@@ -762,6 +776,11 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
                 "server" -> n.copy(server = if (none) null else value)
                 "cooldown" -> n.copy(cooldownMs = (value.removeSuffix("s").toDouble() * 1000).toLong().coerceAtLeast(0))
                 "permission" -> n.copy(permission = if (none) null else value)
+                "protect" -> n.copy(protect = when {
+                    value.equals("default", true) -> null
+                    none -> 0
+                    else -> value.toInt().also { require(it in 0..NpcZones.MAX_RADIUS) { "use 0 to ${NpcZones.MAX_RADIUS}" } }
+                })
                 else -> { sender.reply("admin.npcs.unknown-option", "option" to option, "options" to OPTIONS.keys.joinToString(", ")); return 0 }
             }
         } catch (e: Exception) {
@@ -981,6 +1000,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             "name" to "", "skin" to "", "slim" to "", "type" to "", "show-name" to "", "description" to "",
             "look-at-players" to "", "look-distance" to "", "glowing" to "", "glow-color" to "", "scale" to "",
             "pose" to "", "collidable" to "", "dialog" to "", "quest" to "", "server" to "", "cooldown" to "", "permission" to "",
+            "protect" to "",
         )
 
         internal fun formatTextureSkin(value: String?, signature: String?): String? {

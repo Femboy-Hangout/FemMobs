@@ -21,6 +21,7 @@ FemMobsPlugin ── Settings (@Volatile snapshot of config.yml + mobs/ + events
    ├─ NpcFeature        NpcFeature.kt     packet NPCs (Npc.kt: data and npcs.yml; NpcPackets.kt: the packet entity;
    │                                       Skins.kt: MineSkin uploads; NpcDebug.kt: what
    │                                       /npc debug reports), QuestBridge to FemQuests, Bedrock ready cues
+   ├─ NpcProtection     NpcProtection.kt  protected blocks around NPCs (NpcZones: immutable, rebuilt by NpcFeature)
    ├─ InstanceFeature   Instances.kt      arenas, dungeons and mazes in temporary worlds (InstanceLayouts.kt: the
    │                                       generators; MultiverseWorlds.kt: optional Multiverse-Core worlds)
    ├─ DialogFeature     Dialogs.kt        dialogs, conversations, memory flags

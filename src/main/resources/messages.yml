@@ -113,6 +113,9 @@ stacking:
   # A player tried to use a name tag on a stack. "" turns it off (it's still refused).
   rename-refused: "You can't name a stack of mobs. Kill it down to one first."
 
+# Above the hotbar when a player tries to break or build next to a protected NPC (npcs.protect-radius). "" hides it.
+npc-protected: "<red>You can't change blocks this close to <npc>.</red>"
+
 # The line under an NPC that leads to a server (/npc set <id> server <name>). <server>, <count>.
 npc-server:
   online: "<#B5EAD7>● ᴏɴʟɪɴᴇ: <#FFF1C5><count> ᴘʟᴀʏᴇʀꜱ"
@@ -887,6 +890,8 @@ admin:
     bad-value: "Can't set <option> to '<value>': <error>."
     invalid-value: "invalid value"
     set: "Saved: <npc> <option> = <value>."
+    protect-off: "off"
+    protect-blocks: "<blocks> blocks around it"
     unknown-slot: "Unknown slot '<slot>'. Slots: <slots>."
     gone: "NPC '<npc>' no longer exists."
     slot-cleared: "Cleared <npc>'s <slot> slot."
@@ -1018,6 +1023,9 @@ admin:
       permission: "Permission"
       permission-hover: "Type the permission a player needs to use it"
       permission-clear-hover: "Anyone can use it"
+      protect: "Protected blocks"
+      protect-default: "default"
+      protect-default-hover: "npcs.protect-radius from config.yml if it gives out a quest, else off"
       where: "Where"
       move-here: "Move here"
       teleport: "Teleport to it"
