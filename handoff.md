@@ -241,6 +241,12 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - 2.10.0 has been on live since 2026-12-26, so `next` is merged into `main` with this version.
 - Tested: build and unit tests; boots on Paper 26.4.1 build 90 with FancyNpcs 2.13.0, FemItems 2.69.0 and FemQuests 1.6.9, and a click on an NPC works.
 
+### 2.11.1 (2026-12-26): fewer chests in the Endless Labyrinth
+- `endless_maze` in the bundled `instances.yml`: `dead-end-chance` 28 -> 12, `rolls` 4 -> 3, netherite scrap chance 5 -> 3, enchanted golden apple 2 -> 1. Finish rewards, mobs and boss are the same.
+- Why: about 124 dead ends meant around 35 chests, so a group of 5 that split up could take about 83 diamonds on Normal and 222 on Nightmare (plus 28 scrap and 11 enchanted golden apples), and they keep it even if the run fails. Now it's about 15 chests: 27 diamonds on Normal, 71 on Nightmare with 5 scrap and 2 enchanted golden apples.
+- Numbers come from a simulation of the maze generator (300 mazes) and the loot chances. The build and unit tests pass; not played on a server.
+- Open: a server that already has an `instances.yml` keeps its old values, so change them there by hand. The Grand Labyrinth (about 63 dead ends at 30%) may need a smaller cut too.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.
