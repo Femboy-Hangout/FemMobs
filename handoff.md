@@ -240,6 +240,14 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Not required on purpose: FemMobs has its own NPCs, and a required dependency would keep it from loading on servers without FancyNpcs.
 - Tested: boots with FancyNpcs 2.12.1 on Paper 26.3 build 264 (FancyNpcs first, `/npc` is FemMobs', `/fancynpcs:npc` still there), on 26.4.1 build 90 where that FancyNpcs version turns itself off (FemMobs loads fine), and without FancyNpcs.
 
+### 2.10.0 (2026-12-26): NPCs are sent as players, like FancyNpcs
+- Some players didn't see NPCs, or saw them vanish for a moment. FancyNpcs' code was compared with ours: it sends an NPC as a player (list entry, entity, its own team packet) and leaves it alone after that. We sent a mannequin, which clients before 1.21.9 don't have (the network lets older versions in), and removed and added every NPC again every 20 seconds.
+- Now NPCs of type `mannequin` are sent as players (`PlayerLook` and `PacketNpc` in NpcPackets.kt). The name, glow color and collision come from a team packet per NPC. The UUID is new for every build, so a leftover copy can't block it. The list entry is unlisted and dropped after 2 seconds. NPCs with `description` or `server` stay mannequins, because players have no line under their name.
+- The 20-second resend is gone. The first send waits 2 seconds after joining (was 1). A check every second gives anyone without an NPC view a new one; before, they saw nothing until they rejoined.
+- A skin given as a player name is looked up on the skin thread (`SkinService.ofPlayer`). `slim` does nothing for those and for `texture:` skins, since the model is part of the signed skin.
+- Tested on Paper 26.4.1 build 90 with FancyNpcs 2.13.0, FemItems 2.68.0 and FemQuests 1.6.9 installed and a protocol-level client: join, 22 seconds standing still (nothing sent again), away and back, death, Nether and back, a rename, a click.
+- Open: not seen by a real player yet, nor on an old Java client or Bedrock, so whether this was the reported problem isn't proven. Not run on Folia.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.

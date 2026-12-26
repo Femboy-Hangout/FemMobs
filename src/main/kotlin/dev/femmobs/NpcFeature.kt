@@ -45,7 +45,7 @@ import java.util.logging.Level
 
 /**
  * NPCs, packet-only like FancyNpcs: no entity exists in the world (nothing ticks, saves or keeps chunks loaded).
- * Each player within [VIEW_DISTANCE] blocks is sent the NPC (a player-shaped Mannequin by default) and sees it turn
+ * Each player within [VIEW_DISTANCE] blocks is sent the NPC (a player by default, see [PacketNpc]) and sees it turn
  * to look at them. npcs.yml is the only truth. Right-clicking one runs its actions (or opens its dialog / FemQuests
  * questline) through [DialogFeature].
  */
@@ -69,6 +69,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     /** What each online player currently has on screen. Only that player's own scheduler task touches it. */
     private val views = ConcurrentHashMap<UUID, View>()
     private val lastClick = ConcurrentHashMap<String, Long>()
+    private var watchdog: ScheduledTask? = null
     private val quests get() = dialogs.quests
     /** Image skins (`miner.png`, URLs) → MineSkin textures; NPCs wearing one are rebuilt once it's ready. */
     private val skins = SkinService(plugin, dataFolder) { skin, slim ->
@@ -78,7 +79,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         }
     }
 
-    private class View {
+    private class View(val player: Player) {
         val shown = HashMap<String, PacketNpc>()
         val facing = HashMap<String, Int>()
         /** The [PacketNpc.lineVersion] this player has of each NPC. */
@@ -94,9 +95,9 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         @Volatile var resend = false
         /** Chunks the client just dropped, from PlayerChunkUnloadEvent. NPCs in them must be removed: see [tick]. */
         val unloaded: MutableSet<Long> = ConcurrentHashMap.newKeySet()
-        @Volatile var waitUntil = System.currentTimeMillis() + 1000
-        /** Next time every shown NPC is sent again, in case the client lost one some way we didn't notice. */
-        var refreshAt = System.currentTimeMillis() + REFRESH_MS
+        @Volatile var waitUntil = System.currentTimeMillis() + JOIN_DELAY_MS
+        /** When to drop each NPC's player list entry (see [PacketNpc.forgetEntry]). */
+        val entryUntil = HashMap<PacketNpc, Long>()
         var task: ScheduledTask? = null
     }
 
@@ -184,9 +185,13 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             npc.dialog?.takeIf { !dialogs.has(it) }?.let { plugin.logger.warning("NPC '${npc.id}' uses unknown dialog '$it'") }
         }
         Bukkit.getOnlinePlayers().forEach(::watch)
+        // Joining starts a view; this catches anyone who ended up without one, who'd see no NPCs until they rejoined.
+        if (watchdog == null) watchdog = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, { Bukkit.getOnlinePlayers().forEach(::watch) }, 20L, 20L)
     }
 
     fun shutdown() {
+        watchdog?.cancel()
+        watchdog = null
         skins.shutdown()
         // Take them off everyone's screen (matters for a plugin reload; on a stop the clients disconnect anyway).
         for ((uuid, view) in views) {
@@ -235,20 +240,48 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     private fun rebuild(npc: NpcSpec) {
         val location = npc.location()
         if (location == null) { despawn(npc.id); return }
-        val made = runCatching { PacketNpc.create(npc, location, uuidOf(npc.id)) { configure(it, npc) } }
+        val made = runCatching { PacketNpc.create(npc, location, uuidOf(npc.id), playerLook(npc)) { configure(it, npc) } }
             .onFailure { plugin.logger.log(Level.WARNING, "Could not build NPC '${npc.id}' (${npc.type})", it) }.getOrNull()
         if (made == null) { despawn(npc.id); return }
         built.put(npc.id, made)?.let { byEntityId.remove(it.id) }
         byEntityId[made.id] = npc.id
         val entry = uuidOf(npc.id).toString()
-        Bukkit.getGlobalRegionScheduler().execute(plugin) { runCatching { team(npc, entry) } }
+        // A player-shaped NPC brings its own team with it.
+        Bukkit.getGlobalRegionScheduler().execute(plugin) {
+            runCatching { if (made.hasEntry) npcTeamOf(entry)?.removeEntry(entry) else team(npc, entry) }
+        }
     }
+
+    /**
+     * How the NPC looks as a player, or null when it's another entity: another `type`, or a mannequin with a line
+     * under its name (`description`, `server`), which players don't have.
+     */
+    private fun playerLook(npc: NpcSpec): PlayerLook? {
+        if (npc.type != EntityType.MANNEQUIN || npc.description != null || npc.server != null) return null
+        return PlayerLook(playerSkin(npc), parse(npc.name), teamColor(npc))
+    }
+
+    private fun playerSkin(npc: NpcSpec): SkinService.Texture? {
+        val skin = npc.skin ?: return null
+        if (skins.isImage(skin)) return skins.texture(skin, npc.slim)
+        if (skin.startsWith("texture:")) {
+            val parts = skin.removePrefix("texture:").split(':')
+            return SkinService.Texture(parts[0], parts.getOrNull(1)?.takeIf { it.isNotBlank() })
+        }
+        return skins.ofPlayer(skin, npc.slim)
+    }
+
+    /** The color it glows in: its own, or the quest-ready color (for one player at a time). */
+    private fun teamColor(npc: NpcSpec): NamedTextColor? =
+        npc.glowColor?.takeIf { npc.glowing } ?: readyColor?.takeIf { readyGlow && npc.quest != null && !npc.glowing }
 
     private fun configure(entity: Entity, npc: NpcSpec) {
         entity.isSilent = true
-        val name = parse(npc.name)
-        entity.customName(name)
-        entity.isCustomNameVisible = npc.showName && PlainTextComponentSerializer.plainText().serialize(name).isNotBlank()
+        if (entity !is Player) {
+            val name = parse(npc.name)
+            entity.customName(name)
+            entity.isCustomNameVisible = npc.showName && PlainTextComponentSerializer.plainText().serialize(name).isNotBlank()
+        }
         if (entity is LivingEntity) {
             entity.getAttribute(Attribute.SCALE)?.baseValue = npc.scale.coerceIn(0.0625, 16.0)
             entity.equipment?.let { eq -> npc.equipment.forEach { (slot, item) -> eq.setItem(slot, item.clone(), true) } }
@@ -290,8 +323,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
      */
     private fun team(npc: NpcSpec, entry: String) {
         val board = Bukkit.getScoreboardManager().mainScoreboard
-        // Quest NPCs glow (for one player at a time) when that player can turn a quest in: in this color.
-        val color = npc.glowColor?.takeIf { npc.glowing } ?: readyColor?.takeIf { readyGlow && npc.quest != null && !npc.glowing }
+        val color = teamColor(npc)
         val wanted = if (color == null && npc.collidable) null
             else TEAM + (color?.let { "_$it" } ?: "") + if (npc.collidable) "_solid" else ""
         npcTeamOf(entry)?.takeIf { it.name != wanted }?.removeEntry(entry)
@@ -306,8 +338,10 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
     /** Starts showing NPCs to [player]: a small task on the player's own scheduler, every 4 ticks. */
     private fun watch(player: Player) {
         val uuid = player.uniqueId
-        if (views.containsKey(uuid)) return
-        val view = View()
+        val old = views[uuid]
+        if (old != null && old.player === player && old.task?.isCancelled != true) return
+        old?.task?.cancel()
+        val view = View(player)
         views[uuid] = view
         view.task = player.scheduler.runAtFixedRate(plugin, { tick(player, view) }, { views.remove(uuid, view) }, 5L, 4L)
         if (view.task == null) views.remove(uuid, view)
@@ -361,19 +395,13 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
             if (id in view.shown || !near(npc) || !player.isChunkSent(npc.chunkKey)) continue
             npc.show(player)
             view.shown[id] = npc
+            if (npc.hasEntry) view.entryUntil[npc] = now + ENTRY_MS
             view.lines[id] = -1 // it may have changed while it was being sent
             view.glowing.remove(id)
         }
 
-        // Every REFRESH_MS the shown NPCs are sent again (the client swaps the copy it has for the new one, or gets
-        // it back if it lost it). Glow and facing are sent again right after, in the loops below.
-        if (now >= view.refreshAt) {
-            view.refreshAt = now + REFRESH_MS
-            for ((id, npc) in view.shown) {
-                npc.show(player)
-                view.facing.remove(id)
-                view.glowing.remove(id)
-            }
+        if (view.entryUntil.isNotEmpty()) view.entryUntil.entries.removeIf { (npc, until) ->
+            (now >= until).also { due -> if (due && view.shown[npc.spec.id] === npc) npc.forgetEntry(player) }
         }
 
         // Quest NPCs with a quest ready to turn in glow for this player, so they're easy to find.
@@ -933,7 +961,7 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         sender.sendMessage(Msg.detailText("admin.npcs.debug-client", "client" to Bedrock.describe(player)))
         if (view == null) sender.sendMessage(Msg.detailText("admin.npcs.debug-no-view"))
         else sender.sendMessage(Msg.detail("view: ${if (view.task?.isCancelled == true) "STOPPED" else "running"}, showing ${view.shown.size}, " +
-            "waiting ${((view.waitUntil - now).coerceAtLeast(0)) / 1000.0}s, reset ${view.reset}, resend ${view.resend}, next resend in ${((view.refreshAt - now).coerceAtLeast(0)) / 1000}s"))
+            "waiting ${((view.waitUntil - now).coerceAtLeast(0)) / 1000.0}s, reset ${view.reset}, resend ${view.resend}"))
         sender.sendMessage(Msg.detail("at ${loc.world.name} ${loc.blockX} ${loc.blockY} ${loc.blockZ}"))
         val points = npcs.values.map { n ->
             NpcPoint(n.id, n.world, n.x, n.y, n.z, n.placed, n.placed && Bukkit.getWorld(n.world) != null, built[n.id] != null)
@@ -992,8 +1020,9 @@ class NpcFeature(private val plugin: FemMobsPlugin, dataFolder: File, private va
         private const val TEAM = "femmobs_npc"
         /** Players this close get the NPC sent to them (FancyNpcs' default). */
         val VIEW_DISTANCE: Double get() = Tuning.current.npcViewDistance
-        /** How often NPCs already on a player's screen are sent to them again. */
-        private const val REFRESH_MS = 20_000L
+        /** NPCs are first sent this long after joining, and their player list entries go this long after (as in FancyNpcs). */
+        private const val JOIN_DELAY_MS = 2_000L
+        private const val ENTRY_MS = 2_000L
         private val VIEW_DISTANCE_SQ: Double get() = VIEW_DISTANCE * VIEW_DISTANCE
         private val ID = Regex("[A-Za-z0-9_-]{1,32}")
         private val OPTIONS = linkedMapOf(

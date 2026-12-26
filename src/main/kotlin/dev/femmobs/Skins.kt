@@ -89,6 +89,25 @@ class SkinService(
         return null
     }
 
+    /** The skin of the player called [name], or null while it's being looked up (or there's none). Any thread. */
+    fun ofPlayer(name: String, slim: Boolean): Texture? {
+        val k = key(name, slim)
+        resolved[k]?.let { return it }
+        if (!failed.containsKey(k) && pending.add(k)) queue.execute {
+            try {
+                val profile = org.bukkit.Bukkit.createProfile(name)
+                profile.complete(true)
+                val property = profile.properties.firstOrNull { it.name == "textures" } ?: error("no such player")
+                resolved[k] = Texture(property.value, property.signature)
+                onReady(name, slim)
+            } catch (e: Exception) {
+                failed[k] = e.message ?: e.javaClass.simpleName
+                plugin.logger.warning("The skin of player '$name' couldn't be loaded: ${e.message}. NPCs wearing it use the default skin; /femmobs reload retries.")
+            } finally { pending.remove(k) }
+        }
+        return null
+    }
+
     /** "ready", "uploading", "failed: ...", for /npc skins. */
     fun status(skin: String, slim: Boolean): String {
         val k = key(skin, slim)
