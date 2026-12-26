@@ -13,3 +13,4 @@ fights-summaries/
 simulations/
 *.log
 __pycache__/
+apikey
