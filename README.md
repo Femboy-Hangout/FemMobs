@@ -99,7 +99,7 @@ Each themed command also works under `/femmobs`, e.g. `/femmobs event start ...`
 | `/dialog ...` | `femmobs.admin` | Dialogs: `list`, `open <dialog> [player]`, `memory <player>`, `import`; made with commands: `create`, `edit`, `line`, `button`, `title`, `style`, `then`, `delete`. |
 | `/femmobs reload` | `femmobs.admin` | Stops events, then reloads `config.yml`, `messages.yml`, `mobs/`, `events/`, `instances.yml`, `traders.yml`, `npcs.yml` and `dialogs/`. |
 
-FemMobs' `/npc` replaces FancyNpcs' `/npc`. FancyNpcs' command stays available as `/fancynpcs:npc`.
+FemMobs' `/npc` replaces FancyNpcs' `/npc`. FancyNpcs' command stays available as `/fancynpcs:npc`. FancyNpcs isn't needed; when it's installed, it loads before FemMobs.
 
 The console can run every command.
 

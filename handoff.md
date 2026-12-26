@@ -235,6 +235,11 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Tested: `NpcZonesTest`; on a throwaway Paper 26.4.1 build 90 server with real explosions, TNT, water, pistons, falling sand, dispensers and natural spawns at the edge of a zone, each with the same thing outside it as a comparison; break and place as events from a stand-in player; the set/off/default/remove commands, a reload, and the 41 -> 42 config upgrade.
 - Open: not tried by a real player, and not run on Folia. Tilling, bone meal, item frames, fire and endermen are handled but weren't run. Claiming land over a spot is still possible (the blocks stay locked). Plugins that change blocks without firing events aren't stopped.
 
+### 2.9.1 (2026-12-26): FancyNpcs loads first
+- FancyNpcs is an optional dependency in `paper-plugin.yml` (`load: BEFORE`, `required: false`, no classpath: none of its classes are used). Before, nothing set the order, so which plugin got `/npc` could depend on it.
+- Not required on purpose: FemMobs has its own NPCs, and a required dependency would keep it from loading on servers without FancyNpcs.
+- Tested: boots with FancyNpcs 2.12.1 on Paper 26.3 build 264 (FancyNpcs first, `/npc` is FemMobs', `/fancynpcs:npc` still there), on 26.4.1 build 90 where that FancyNpcs version turns itself off (FemMobs loads fine), and without FancyNpcs.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.
