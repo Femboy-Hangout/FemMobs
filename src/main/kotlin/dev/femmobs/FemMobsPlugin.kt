@@ -191,7 +191,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(dialogs, this)
         server.pluginManager.registerEvents(instances, this)
         server.pluginManager.registerEvents(bodies, this)
-        server.pluginManager.registerEvents(SpawnerFeature(this), this)
         instances.start()
         val adminPermission = server.pluginManager.getPermission(PERMISSION)
         if (adminPermission == null) {
@@ -1534,17 +1533,12 @@ class FemMobsPlugin : JavaPlugin(), Listener {
 
     // ---------------------------------------------------------------- free spawning
 
-    internal fun spawnProfile(
-        profile: MobProfile,
-        location: Location,
-        reason: org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason = org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM,
-        extra: (LivingEntity) -> Unit = {},
-    ): LivingEntity {
+    internal fun spawnProfile(profile: MobProfile, location: Location, extra: (LivingEntity) -> Unit = {}): LivingEntity {
         @Suppress("UNCHECKED_CAST")
         val type = profile.entityType.entityClass as Class<LivingEntity>
         // randomizeData = false skips vanilla spawn randomization (random babies, chicken jockeys,
         // random armor and weapons), so the profile alone decides how the mob looks.
-        val entity = location.world.spawn(location, type, reason, false) { entity ->
+        val entity = location.world.spawn(location, type, false) { entity ->
             profile.applyTo(entity, logger)
             entity.addScoreboardTag(BossFeature.PROFILE_TAG_PREFIX + profile.key)
             extra(entity)
@@ -1865,14 +1859,6 @@ class FemMobsPlugin : JavaPlugin(), Listener {
      */
     fun femQuestsNpcLocation(questline: String): Location? =
         if (::npcs.isInitialized) npcs.questNpcLocation(questline) else null
-
-    // ---------------------------------------------------------------- FemItems
-
-    /**
-     * Called by FemItems (by reflection, so keep the name and signature): every mob id with its entity type, for
-     * `/femitems spawner`. Bosses are left out: they can't go in a spawner.
-     */
-    fun femItemsSpawnerMobs(): Map<String, org.bukkit.entity.EntityType> = settings.profiles.filterValues { it.boss == null }.mapValues { it.value.entityType }
 
     // ---------------------------------------------------------------- messaging
 

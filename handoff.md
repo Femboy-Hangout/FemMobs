@@ -248,6 +248,11 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Tested on Paper 26.4.1 build 90 with FancyNpcs 2.13.0, FemItems 2.68.0 and FemQuests 1.6.9 installed and a protocol-level client: join, 22 seconds standing still (nothing sent again), away and back, death, Nether and back, a rename, a click.
 - Open: not seen by a real player yet, nor on an old Java client or Bedrock, so whether this was the reported problem isn't proven. Not run on Folia.
 
+### 2.11.0 (2026-12-26): FemItems spawner support taken out for now
+- `Spawners.kt` and `femItemsSpawnerMobs()` (2.7.0, 2.7.1) are gone, together with FemItems 2.69.0, which drops `/femitems spawner`. Nothing used them on live. Revert this commit and FemItems' matching one to bring them back.
+- Vanilla spawners and the `spawner` limit in mob stacking are unchanged.
+- Also: 2.10.0 is on live since 2026-12-26, so `next` is merged into `main` with this version.
+
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
 - FemItems branch `skyblock-config` (2.54.0, pushed only after the live test passes): drops/ and recipes/ folders (ContentFiles.kt; bundled only on a true first start; config.yml's mobs:/recipes: still read, so live needs no migration), menu words in messages.yml (`menus:`, `jukebox.menu:`, MessageTexts.words), `advanced:` (decorations-per-chunk, particle-view-range). NOTE: the branch is based on local main, which has the unpushed 2.53.0 jukebox commit d38085a.
