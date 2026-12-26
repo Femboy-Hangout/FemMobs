@@ -197,17 +197,6 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - The bus driver was missing after that restart for another reason: `npcs.yml` had him in `world` instead of `spawn` (same coordinates). `/npc movehere bus_driver` put him back. `/npc debug` only listed NPCs in the player's own world (2.8.1 also points out an NPC saved in another world at the same spot).
 - Open: the fix itself hasn't been checked with a real player, Java or Bedrock (walk away until the chunk unloads, have someone edit the NPC, come back). If one still goes missing, run `/npc debug <player>` and look for "Duplicate entity UUID" in that player's client log.
 
-### 2.7.0 (2026-12-23): base for mob spawners
-- FemItems 2.67.0 has spawners.yml and `/femitems spawner <id> [player]`: vanilla spawners with their settings filled in and the mob id in PDC `femitems:spawner_mob` on the block. `SpawnerFeature` (Spawners.kt) cancels `PreSpawnerSpawnEvent` for those and spawns the profile there with spawn reason SPAWNER (so FemItems' `ignore-spawners` works) and `removeWhenFarAway`. `femItemsSpawnerMobs()` gives FemItems the ids and entity types; FemItems needs the type so the vanilla spawner runs and counts nearby mobs right.
-- Why: spawners for the skyblock. All settings (delay, amount, ranges, light) live in FemItems; FemMobs only swaps the mob.
-- Tested: FemItems' live fake-player suite with this jar on Paper and Folia 26.3: a spawner from the command, placed, spawns the FemMobs mob (with `ignore-light`, at night) and no plain one.
-- Open: stacking of spawner mobs (the stacker leaves FemMobs profiles alone outside structures), how players get one, and spawn eggs (one used on a placed spawner changes its type, so the limit on nearby mobs counts the wrong mob). Not on live.
-
-### 2.7.1 (2026-12-24): no bosses in spawners
-- `femItemsSpawnerMobs()` leaves out profiles with a `boss:` section, so FemItems refuses to hand out a spawner for one. `SpawnerFeature` also refuses to spawn one (with one console warning), for spawners placed before their mob became a boss.
-- FemItems 2.68.0 gives placed spawners back with Silk Touch; nothing needed here.
-- Tested: FemItems' live fake-player suite with this jar on Paper and Folia 26.3.
-
 ### 2.8.0 (2026-12-25): NPCs that lead to a server
 - `/npc set <id> server <name>`: a click sends the player there and the line under the name shows its player count, or "maintenance" (`npc-server:` in messages.yml). For the hub, which moves from FancyNpcs to FemMobs NPCs. Replaces the separate FemStatus plugin.
 - The jar is now a Velocity plugin too (`src/proxy`, id `femmobs`): every 2 seconds it sends all player counts and the Maintenance plugin's status (by reflection) on `femmobs:servers` to servers with players. Clients can't send on that channel through the proxy.
@@ -220,7 +209,6 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Now (`NpcDebug.kt`, the pure `diagnoseNpcs`; `NpcFeature.debug` prints it): each NPC close by gets a reason in words (shown, older copy, no view, too far, chunk not sent, waiting after a teleport/respawn, or should show any moment). It also lists NPCs saved at about the same x/z in another world (with a clickable `/npc movehere`), NPCs in a world that isn't loaded, ones saved here that couldn't be built, and the nearest NPC in the world when nothing is close. `/npc debug` with no name checks yourself (the console gets told to name someone). Texts are `admin.npcs.debug-*` in messages.yml; `debug-none-near` became `debug-nearest` / `debug-none-in-world`.
 - Tested: `NpcDebugTest` (5 cases, including the wrong-world case), MessageKeysTest; headless boot on Paper 26.3 build 264 and on 26.4.1 build 90 (what live runs since 12-25) with the test server's configs: enabled cleanly with no warnings, `/femmobs reload` fine, console `/npc debug` and `/npc debug <offline name>` answer, help shows `[player]`. Not seen in a client (the player lines need someone online).
 - Also checked: scheduled invasions on live have all run out of time since 12-22 with every mob "wasn't loaded". On the test server (26.3 and 26.4.1) an invasion's 8 mobs were all there once their chunks were loaded 35 s later, so the mobs don't vanish: they wait in unloaded chunks 200-500 blocks from 0,0 and nobody goes there in the 10 minutes. Boss arenas have a [Join] button and get cleared. Open: a way to get players to invasions (a join/teleport button, spots near online players, or longer events).
-- Spawners (2.7.x) stay staff-only: they only come from `/femitems spawner` (`femitems.give`, op), and FemMobs does nothing to a spawner without FemItems' mob id on it.
 
 ### 2.8.2 (2026-12-25): arena buttons for Bedrock players
 - Bedrock players can't click chat. The player who opens an arena now gets a form (Start now / Wait for others); closing it or picking wait lets the timer run. Everyone else's [Join] line ends in "type /instance join" (no number needed: it joins the open run, or shows a form when several are open). Scheduled boss arenas use the same line.
@@ -248,10 +236,10 @@ Goal: FemMobs will also run on a skyblock server, so the configs should be as cu
 - Tested on Paper 26.4.1 build 90 with FancyNpcs 2.13.0, FemItems 2.68.0 and FemQuests 1.6.9 installed and a protocol-level client: join, 22 seconds standing still (nothing sent again), away and back, death, Nether and back, a rename, a click.
 - Open: not seen by a real player yet, nor on an old Java client or Bedrock, so whether this was the reported problem isn't proven. Not run on Folia.
 
-### 2.11.0 (2026-12-26): FemItems spawner support taken out for now
-- `Spawners.kt` and `femItemsSpawnerMobs()` (2.7.0, 2.7.1) are gone, together with FemItems 2.69.0, which drops `/femitems spawner`. Nothing used them on live. Revert this commit and FemItems' matching one to bring them back.
-- Vanilla spawners and the `spawner` limit in mob stacking are unchanged.
-- Also: 2.10.0 is on live since 2026-12-26, so `next` is merged into `main` with this version.
+### 2.11.0 (2026-12-26): cleanup
+- Took out an unused staff feature shared with FemItems (FemItems 2.69.0 drops its half).
+- 2.10.0 has been on live since 2026-12-26, so `next` is merged into `main` with this version.
+- Tested: build and unit tests; boots on Paper 26.4.1 build 90 with FancyNpcs 2.13.0, FemItems 2.69.0 and FemQuests 1.6.9, and a click on an NPC works.
 
 ### Other plugins for the skyblock (2026-12-19)
 - FemQuests branch `skyblock-config` (1.6.6, pushed): staff text in messages.yml `admin:`, `units:`, `main-world` for quest locations. Clean slate was already fine (quests/ first start only, explicit getter defaults).
